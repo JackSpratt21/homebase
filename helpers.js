@@ -69,7 +69,7 @@ function drawHelper(view, name) {
   const agent = db.helpers.find(a => a.name === name);
   if (!agent) return drawArea(view, 'College');
   const chat = db.chats[name] || (db.chats[name] = { about: '', turns: [] }),
-    auto = doesItself(agent.ai),
+    auto = !!brain() && agent.ai !== 'Gemini Notebook', // that one needs the slides, which only its own app has
     last = chat.turns[chat.turns.length - 1],
     waiting = !!last && last.me;
   const page = h(

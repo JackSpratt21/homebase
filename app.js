@@ -248,7 +248,9 @@ const PAGES = {
   team: drawTeam,
   find: drawFind,
   settings: drawSettings,
-  helper: drawHelper
+  helper: drawHelper,
+  app: drawApp,
+  solo: drawApp
 };
 function draw(keep) {
   const view = $('view'),
@@ -258,6 +260,7 @@ function draw(keep) {
   if (sky) sky.stop();
   sky = null;
   view.textContent = '';
+  document.body.classList.toggle('in-app', r.page === 'app' || r.page === 'solo');
   (PAGES[r.page] || drawHome)(view, r.title);
   const page = view.querySelector('.page');
   if (page) page.scrollTop = top;
@@ -272,7 +275,7 @@ let wide = innerWidth > 700;
 window.onresize = () => {
   if (wide !== innerWidth > 700) {
     wide = !wide;
-    if (!editing) draw();
+    if (!editing && !document.body.classList.contains('in-app')) draw();
   }
 };
 
@@ -335,13 +338,14 @@ setInterval(() => {
   if (dayKey() !== wasDay) {
     wasDay = dayKey();
     loadWeather();
-    if (!editing) draw();
+    if (!editing && !document.body.classList.contains('in-app')) draw();
   }
 }, 1000);
 setInterval(loadWeather, 30 * 60000);
 draw();
 drawTimer();
 loadWeather();
+tidyKeys();
 say(
   greeting() +
     (db.lastMorning !== dayKey() && new Date().getHours() < 12 ? '. Tap My day to hear what is on.' : '.')

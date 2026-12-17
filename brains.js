@@ -187,7 +187,7 @@ function brainSettings() {
   show();
   const store = async e => {
     e.preventDefault();
-    keys = { use: use.value, gemini: key.value.trim(), pc: model.value.trim(), all: !!jobs.value };
+    keys = { ...keys, use: use.value, gemini: key.value.trim(), pc: model.value.trim(), all: !!jobs.value };
     saveKeys();
     if (!brain())
       return say(use.value ? 'Fill in the box first.' : 'Saved. The team is back to copy and paste.');

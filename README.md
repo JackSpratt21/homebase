@@ -12,6 +12,8 @@ There's also an AI team room. I tell the boss what I want, and it splits the job
 
 Each college topic starts with a short summary (general ones, written with AI) and I add my lecture notes under it. The College screen also has a Tutor for practice oral reviews, a Tester that looks for bugs, and a Lecture expert that answers from my slides.
 
+When the job is a website, app or tool, the boss hands over one HTML page. Homebase opens it in a sandboxed frame, checks it for errors, and saves it as a project with its own data. If it needs an API key there's a box to paste it in, and the key stays on the device.
+
 The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app.
 
 You can type or say things like:

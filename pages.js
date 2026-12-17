@@ -303,6 +303,7 @@ function drawInside(view, title) {
   const side = h(
     'nav',
     { className: 'areas' },
+    note.app ? h('button', { onclick: () => go('app', title) }, 'Open it') : null,
     h('button', { onclick: () => go('note', title) }, 'Read'),
     questions
       ? h(
@@ -487,6 +488,14 @@ function drawNote(view, title) {
     return drawEditor(page, note);
   }
   if (title === 'Gym') page.append(...gymPanel());
+  if (note.app) {
+    page.append(
+      h('button', { className: 'solid', onclick: () => go('app', title) }, 'Open it'),
+      h('div', { className: 'preview' }, runPage(note.app, note))
+    );
+    const box = keyBox(note.app, note, () => draw(true));
+    if (box) page.append(box);
+  }
   if (note.summary) page.append(soft('A general summary. Your lecturer may cover it differently.'));
   const body = h('div', { className: 'md' });
   body.innerHTML = markdown(note.text) || '<p class="soft">Empty note. Tap Edit to start writing.</p>';

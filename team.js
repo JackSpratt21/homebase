@@ -29,11 +29,14 @@ function messageFor(step) {
   const { goal } = db.job;
   if (step.kind === 'plan') {
     const list = db.agents.map(a => `${a.name} (${a.ai}): ${a.brief}`).join('\n');
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found.\n\nReply in plain text with one numbered line per agent and nothing else, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found`;
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found.\n\n${houseRules(db.job)}\n\nReply in plain text with one numbered line per agent and nothing else, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found`;
   }
-  if (step.kind === 'review')
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${workBefore(step)}\n\nPut this together into one finished result. Say if anything is missing or needs to be redone, and by which agent.\n\n${TEXT_ONLY}`;
-  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}\n\nThe whole job: ${goal}\n\nThe boss wants you to: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${TEXT_ONLY}`;
+  if (step.kind === 'review') {
+    const page = step.ask && jobPage(db.job).html; // the keys are never in here
+    const work = page ? `\n\nThe page as it is now:\n\n\`\`\`html\n${page}\n\`\`\`` : workBefore(step);
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'}\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. Then, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
+  }
+  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}\n\nThe whole job: ${goal}\n\nThe boss wants you to: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
 }
 
 // Reads lines like "2. Coder: make the page" out of the boss's answer
@@ -108,7 +111,8 @@ function edit(agent) {
 
 function newJob() {
   const goal = h('textarea', { rows: 5, placeholder: 'What do you want done?' }),
-    suits = h('p', { className: 'soft' });
+    suits = h('p', { className: 'soft' }),
+    type = h('select', null, ...Object.entries(KINDS).map(([v, text]) => h('option', { value: v }, text)));
   goal.setAttribute('aria-label', 'The job');
   goal.oninput = () => {
     const t = goal.value.trim();
@@ -121,6 +125,7 @@ function newJob() {
     }
     db.job = {
       goal: goal.value.trim(),
+      type: type.value,
       day: dayKey(),
       steps: [{ agent: 'Boss', ai: db.boss.ai, kind: 'plan', out: '', round: 0 }]
     };
@@ -132,6 +137,7 @@ function newJob() {
     h('h1', null, 'Tell the boss'),
     soft('The boss decides who does what.'),
     goal,
+    h('div', { className: 'form one' }, h('label', null, 'What should it be?', type)),
     suits,
     h('button', { className: 'solid', onclick: start }, 'Give it to the boss'),
     ...(db.jobs.length
@@ -440,46 +446,155 @@ function dropJob() {
     draw();
   }
 }
+// Gives the finished work back to the boss, to fix something or change it
+function askBoss(ask) {
+  const last = Math.max(...db.job.steps.map(roundOf));
+  db.job.steps.push({ agent: 'Boss', ai: db.boss.ai, kind: 'review', ask, out: '', round: last + 1 });
+  save();
+  carryOn();
+}
 function finished() {
   const job = db.job,
-    parts = job.steps.filter(s => s.out && s.kind !== 'plan').reverse();
+    parts = job.steps.filter(s => s.out && s.kind !== 'plan').reverse(),
+    page = jobPage(job),
+    boss = parts.find(s => s.kind === 'review');
   const keep = () => {
     db.jobs = [job, ...db.jobs.filter(j => j.goal !== job.goal)].slice(0, 20);
     db.job = null;
     save();
   };
   const toNote = () => {
+    const name = cleanTitle(firstUpper(job.goal)).slice(0, 50).trim(),
+      old = findNote(name);
+    const text = page.html
+      ? `${boss ? verdictOf(boss.out) : job.goal}`
+      : parts.map(s => `## ${s.agent}\n${s.out}`).join('\n\n');
     keep();
-    say(
-      makeNote(
-        job.goal.slice(0, 50),
-        'Projects',
-        null,
-        parts.map(s => `## ${s.agent}\n${s.out}`).join('\n\n')
-      )
-    );
+    if (old && db.notes[old].app && page.html) {
+      db.notes[old].text = text;
+      db.notes[old].app = page.html;
+      save();
+      go('note', old);
+      return say(`Updated "${old}". Anything you saved in it is still there.`);
+    }
+    const answer = makeNote(name, 'Projects', null, text),
+      note = !old && db.notes[findNote(name)];
+    if (note && page.html) {
+      Object.assign(note, {
+        app: page.html,
+        appData: job.appData || {},
+        appId: appId(job),
+        keyLinks: job.keyLinks,
+        stage: 'Done'
+      });
+      save();
+      go('note', findNote(name));
+    }
+    say(note && page.html ? 'Saved in your projects. Open it from there any time.' : answer);
   };
-  return [
-    h('h1', null, 'Job finished'),
-    soft(job.goal),
+  if (page.html)
+    job.keyLinks = Object.fromEntries(
+      keysNeeded(page.html, boss ? findPage(boss.out)?.verdict || '' : '').map(k => [k.name, k.url])
+    );
+  const buttons = h(
+    'div',
+    { className: 'row' },
+    page.html ? h('button', { className: 'solid', onclick: () => go('app') }, 'Open it') : null,
+    h('button', { className: page.html ? 'quiet' : 'solid', onclick: toNote }, 'Save as a project'),
     h(
-      'div',
-      { className: 'row' },
-      h('button', { className: 'solid', onclick: toNote }, 'Save as a project'),
-      h(
-        'button',
-        {
-          className: 'quiet',
-          onclick: () => {
-            keep();
-            draw();
-          }
-        },
-        'New job'
-      )
-    ),
-    ...parts.map((s, i) => answerBox(s, i === 0))
+      'button',
+      {
+        className: 'quiet',
+        onclick: () => {
+          keep();
+          draw();
+        }
+      },
+      'New job'
+    )
+  );
+  const change = h('textarea', { rows: 3, placeholder: 'What should be different?' });
+  change.setAttribute('aria-label', 'What to change');
+  const changes = [
+    h('h2', null, 'Want something changed?'),
+    change,
+    h(
+      'button',
+      {
+        className: 'quiet',
+        onclick: () =>
+          change.value.trim() ? askBoss(change.value.trim()) : say('Type what to change first.')
+      },
+      'Send it back to the boss'
+    )
   ];
+  const others = parts.filter(s => s !== boss).map(s => answerBox(s));
+  if (!page.html) {
+    const code = job.type !== 'answer' && parts.some(s => /```/.test(s.out));
+    return [
+      h('h1', null, 'Job finished'),
+      soft(job.goal),
+      page.cut || code
+        ? soft(
+            page.cut
+              ? 'The page was cut off before the end, so it will not open yet.'
+              : 'This is code you would have to set up yourself.'
+          )
+        : null,
+      page.cut || code
+        ? h(
+            'button',
+            {
+              className: 'solid',
+              onclick: () =>
+                askBoss(
+                  'Give me the finished thing as one complete HTML page that I can open and use straight away. Keep it short enough that nothing is cut off.'
+                )
+            },
+            'Make it something I can open'
+          )
+        : null,
+      buttons,
+      ...(boss ? [answerBox(boss, true)] : []),
+      ...changes,
+      ...others
+    ].filter(Boolean);
+  }
+  const check = h('p', { className: 'soft' }, 'Checking that it opens.'),
+    fix = h('button', { className: 'quiet', hidden: true }, 'Ask the boss to fix it');
+  const preview = runPage(page.html, job, (text, errors) => {
+    check.textContent = text;
+    fix.hidden = !errors.length;
+    fix.onclick = () =>
+      askBoss(
+        `It does not work properly. The browser says: ${errors.join(' | ')}. Find the cause and give me the whole fixed page.`
+      );
+  });
+  return [
+    h('h1', null, 'Ready to use'),
+    soft(job.goal),
+    page.cut ? soft('The newest version was cut off, so this is the one before it.') : null,
+    buttons,
+    keyBox(page.html, job, draw),
+    check,
+    fix,
+    h('div', { className: 'preview' }, preview),
+    ...(boss
+      ? [
+          h('h2', null, "The boss's verdict"),
+          h('div', { className: 'md', innerHTML: markdown(verdictOf(boss.out) || 'No verdict given.') })
+        ]
+      : []),
+    job.type === 'homebase'
+      ? h('p', { className: 'soft' }, 'To build this into Homebase, get the file and give it to Claude.')
+      : null,
+    job.type === 'homebase'
+      ? h('button', { className: 'quiet', onclick: () => sendPage(job.goal, page.html) }, 'Get the file')
+      : null,
+    ...changes,
+    ...(others.length ? [h('h2', null, 'What the team wrote')] : []),
+    ...others
+  ].filter(Boolean);
 }
 function agentForm(agent) {
   const boss = agent === db.boss,
