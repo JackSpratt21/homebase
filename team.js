@@ -126,6 +126,7 @@ function newJob() {
     };
     save();
     draw();
+    if (myTurns().length) runTeam();
   };
   return [
     h('h1', null, 'Tell the boss'),
@@ -174,8 +175,10 @@ function accept(step, text, by) {
   return true;
 }
 
-// Lets one free AI play every role. Agents in the same round are asked at the same time.
+// Runs every turn the connected AI can do, then stops at the first one that needs another AI.
+// Agents in the same round are asked at the same time.
 let running = null;
+const myTurns = () => currentSteps().filter(s => doesItself(s.ai));
 async function runTeam() {
   const job = db.job,
     me = new AbortController();
@@ -184,7 +187,7 @@ async function runTeam() {
     if (route().page === 'team' && !editingAgent) draw();
   };
   try {
-    for (let now = currentSteps(), tries = 0; now.length; now = currentSteps()) {
+    for (let now = myTurns(), tries = 0; now.length; now = myTurns()) {
       show();
       say(now.length > 1 ? `${names(now)} are working at the same time.` : `${now[0].agent} is working.`);
       const results = await Promise.allSettled(
@@ -202,6 +205,13 @@ async function runTeam() {
     }
     running = null;
     show();
+    const left = currentSteps();
+    if (left.length) {
+      const text = whoIsNext(left);
+      say(text);
+      if (route().page !== 'team') speak(text);
+      return;
+    }
     say('The job is finished.');
     if (route().page !== 'team') speak('Your team has finished the job.');
   } catch (e) {
@@ -248,6 +258,15 @@ function answerBox(s, open) {
   );
 }
 const names = steps => steps.map(s => s.agent).join(' and ');
+const whoIsNext = steps =>
+  `${steps.map(s => `${s.agent} in ${s.ai}`).join(' and ')} ${steps.length > 1 ? 'are' : 'is'} next.`;
+// Redraws after a turn, and lets the connected AI carry on if it can
+function carryOn() {
+  draw();
+  const now = currentSteps();
+  say(now.length ? whoIsNext(now) : 'The job is finished.');
+  if (!running && myTurns().length) runTeam();
+}
 const drafts = new Map(); // keeps what you pasted if the page is redrawn
 
 // One agent's box: copy the message, paste the answer
@@ -277,13 +296,7 @@ function agentTurn(step, several, auto) {
         `I could not find any tasks in that. Each line should start with a name, like "${workers()[0]}: ".`
       );
     drafts.delete(step);
-    draw();
-    const now = currentSteps();
-    say(
-      now.length
-        ? `${names(now)} ${now.length > 1 ? 'can work at the same time' : 'is up next'}.`
-        : 'The job is finished.'
-    );
+    carryOn();
   };
   const after = db.job.steps.filter(s => roundOf(s) > roundOf(step)),
     next = after.filter(s => roundOf(s) === roundOf(after[0]));
@@ -327,7 +340,7 @@ function agentTurn(step, several, auto) {
               onclick: () => {
                 step.skipped = true;
                 save();
-                draw();
+                carryOn();
               }
             },
             'Skip'
@@ -339,9 +352,10 @@ function turn(active) {
   const { steps } = db.job,
     step = active[0],
     plan = step.kind === 'plan',
-    auto = brain(),
-    several = active.length > 1,
     rounds = [...new Set(steps.map(roundOf))];
+  const mine = myTurns(),
+    others = active.filter(s => !mine.includes(s)),
+    several = active.length > 1;
   const top = plan
     ? soft('First')
     : soft(
@@ -370,26 +384,34 @@ function turn(active) {
       .reverse()
       .map(s => answerBox(s))
   ];
-  if (running)
-    return [
-      top,
-      h('h1', null, names(active)),
-      h('p', { className: 'working' }, `${auto} is doing ${several ? 'these together' : 'this one'}`),
-      h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here'),
-      ...rest
-    ];
+  const auto = !mine.length
+    ? []
+    : running
+      ? [
+          h('h1', null, names(mine)),
+          h(
+            'p',
+            { className: 'working' },
+            `${brain()} is doing ${mine.length > 1 ? 'these together' : 'this one'}`
+          ),
+          h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here')
+        ]
+      : [
+          h(
+            'button',
+            { className: 'solid', onclick: runTeam },
+            `Let ${brain() === 'My PC' ? 'my PC' : brain()} do ${mine.length > 1 ? 'these' : 'this'}`
+          ),
+          soft('Or do it by hand:'),
+          ...mine.map(s => agentTurn(s, several, true))
+        ];
   return [
     top,
-    ...(auto
-      ? [
-          h('button', { className: 'solid', onclick: runTeam }, plan ? 'Run the whole job' : 'Run the rest'),
-          soft(`${auto} plays every role. Or do it by hand:`)
-        ]
-      : []),
-    ...active.map(s => agentTurn(s, several, auto)),
-    auto
+    ...auto,
+    ...others.map(s => agentTurn(s, several, false)),
+    brain()
       ? null
-      : h('button', { className: 'quiet', onclick: () => go('settings') }, 'Make the team run by itself'),
+      : h('button', { className: 'quiet', onclick: () => go('settings') }, 'Let Gemini do its own jobs'),
     ...rest
   ].filter(Boolean);
 }

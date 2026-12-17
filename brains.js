@@ -9,7 +9,7 @@ const MODELS = [
   'gemini-3.5-flash',
   'gemini-3.1-flash-lite'
 ];
-let keys = { use: '', gemini: '', pc: '' };
+let keys = { use: '', gemini: '', pc: '', all: false };
 try {
   keys = { ...keys, ...JSON.parse(localStorage.getItem('homebase-keys')) };
 } catch (e) {
@@ -24,6 +24,9 @@ function saveKeys() {
 }
 const brain = () =>
   keys.use === 'Gemini' && keys.gemini ? 'Gemini' : keys.use === 'My PC' && keys.pc ? 'My PC' : '';
+// Gemini only does the jobs that are meant for Gemini, unless you let it do everyone's.
+// A model on the PC has no jobs of its own, so it does them all.
+const doesItself = ai => !!brain() && (brain() === 'My PC' || keys.all || ai === 'Gemini');
 
 const wait = (ms, signal) =>
   new Promise((done, stop) => {
@@ -125,10 +128,17 @@ function brainSettings() {
       placeholder: 'Paste your key'
     }),
     model = h('input', { value: keys.pc, placeholder: 'Such as qwen3:8b', autocapitalize: 'off' });
+  const jobs = h(
+    'select',
+    null,
+    h('option', { value: '', selected: !keys.all }, 'Only its own jobs'),
+    h('option', { value: 'all', selected: keys.all }, "Everyone's jobs")
+  );
   const gem = h(
     'div',
     null,
     h('label', null, 'Gemini key', key),
+    h('label', null, 'What Gemini does', jobs),
     h(
       'p',
       { className: 'soft' },
@@ -155,14 +165,18 @@ function brainSettings() {
   show();
   const store = async e => {
     e.preventDefault();
-    keys = { use: use.value, gemini: key.value.trim(), pc: model.value.trim() };
+    keys = { use: use.value, gemini: key.value.trim(), pc: model.value.trim(), all: !!jobs.value };
     saveKeys();
     if (!brain())
       return say(use.value ? 'Fill in the box first.' : 'Saved. The team is back to copy and paste.');
     say('Checking it works.');
     try {
       await ask('Reply with the word ready.', new AbortController().signal);
-      say(`${brain()} is connected. The team can run by itself.`);
+      say(
+        doesItself('Claude')
+          ? `${brain()} is connected. The team can run by itself.`
+          : 'Gemini is connected. It does its own jobs and stops for the others.'
+      );
     } catch (err) {
       say(err.message);
     }

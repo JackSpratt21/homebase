@@ -34,10 +34,10 @@ self.addEventListener('fetch', e => {
       .then(r => {
         if (r.ok) {
           const copy = r.clone();
-          caches.open('homebase').then(c => c.put(e.request, copy));
+          caches.open('homebase').then(c => c.put(e.request.url.split('?')[0], copy));
         }
         return r;
       })
-      .catch(() => caches.match(e.request))
+      .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });
