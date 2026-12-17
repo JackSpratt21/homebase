@@ -26,10 +26,14 @@ function meetingPrompt(agent, m) {
       .map(t => (t.me ? `Me: ${t.text}` : `${t.who}: ${t.text}`))
       .join('\n\n'),
     team = m.people.map(n => whoIs(memberOf(n))).join('; ');
-  const job = boss
+  const job = boss && m.kind === 'debrief'
+    ? `Give me the weekly debrief in under 180 words: what went well, what slipped, and the three things to focus on next week across college, gym and projects. Use what the team said. Be straight with me if I slacked.`
+    : m.kind === 'debrief' && !boss
+      ? `From your role only, look back at my week in under 80 words: one thing that went well, one thing to fix, and one thing you'd do next week. If my week has nothing for your role, say so in one line.`
+      : boss
     ? `Sum up the meeting for me: where the team agrees, where it disagrees, and what you recommend I do, in under 150 words. Name who said what when it matters. Be honest if the idea is weak.`
     : `Give me your own honest opinion from your role, in under 120 words. Speak as yourself, in the first person. If you disagree with someone, say who and why. Don't repeat what others already said. If the idea is a bad one, say so plainly.`;
-  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
+  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
 const canAuto = (agent, m) => !!brain() && (m.gemini || doesItself(agent.ai));
@@ -127,7 +131,9 @@ function drawOffice(view) {
     h('h1', null, 'The office'),
     soft(
       m
-        ? `Meeting: ${m.topic}`
+        ? m.kind === 'debrief'
+          ? 'Weekly debrief'
+          : `Meeting: ${short(m.topic, 120)}`
         : 'Ask the whole team what they think. Everyone gives their own view, then the boss sums it up. Tap someone to leave them out.'
     ),
     h('div', { className: 'desks' }, desk(db.boss, m, pick), ...db.agents.map(a => desk(a, m, pick)))
@@ -139,6 +145,11 @@ function drawOffice(view) {
       gemini = h('input', { type: 'checkbox', checked: !!brain() });
     topic.setAttribute('aria-label', 'What to discuss');
     page.append(
+      h(
+        'button',
+        { className: 'quiet', onclick: startDebrief },
+        debriefDue() ? 'Start the weekly debrief ›' : `Run the weekly debrief again (last one ${shortDate(db.lastDebrief)}) ›`
+      ),
       topic,
       brain()
         ? h('label', { className: 'tick' }, gemini, ` Let ${brain()} speak for everyone, so it runs by itself. Turn it off to ask each AI yourself.`)
@@ -177,7 +188,7 @@ function drawOffice(view) {
                 draw();
               }
             },
-            `${old.topic} (${shortDate(old.day)})`
+            `${old.kind === 'debrief' ? 'Weekly debrief' : short(old.topic, 80)} (${shortDate(old.day)})`
           )
         )
       );
@@ -187,6 +198,8 @@ function drawOffice(view) {
   page.append(
     ...m.turns.map(t => {
       const body = h('div', { className: 'md' });
+      if (t.me && m.kind === 'debrief' && t === m.turns[0])
+        return h('details', { className: 'turn me' }, h('summary', null, 'What the team was given about your week'), h('div', { className: 'md' }, t.text));
       if (t.me) body.textContent = t.text;
       else body.innerHTML = markdown(t.text);
       return h(
@@ -279,4 +292,82 @@ function drawOffice(view) {
       )
     );
   }
+}
+
+/* ----- Weekly debrief: the team looks back at college, gym and projects ----- */
+const weekAgo = () => {
+  const d = new Date();
+  d.setDate(d.getDate() - 7);
+  return d.toISOString().slice(0, 10);
+};
+const taskKey = t => `${t.title}: ${t.text}`;
+const debriefDue = () => !db.lastDebrief || daysUntil(db.lastDebrief) <= -6;
+
+function weekFacts() {
+  const since = weekAgo(),
+    all = Object.keys(db.notes)
+      .filter(t => db.notes[t].folder !== 'Daily')
+      .flatMap(tasksIn),
+    before = new Set(db.debriefDone || []),
+    doneNow = all.filter(t => t.done && !before.has(taskKey(t))),
+    open = all.filter(t => !t.done),
+    soon = open.filter(t => t.due && daysUntil(t.due) <= 7),
+    area = f => t => db.notes[t.title] && db.notes[t.title].folder === f,
+    list = (ts, none) => (ts.length ? ts.map(t => `- ${t.title}: ${t.text}${t.due ? ` (due ${t.due})` : ''}`).join('\n') : none);
+  const weights = (db.weights || []).filter(w => w.day >= since).sort((a, b) => a.day.localeCompare(b.day)),
+    gym = [
+      `Next session: ${SPLIT[db.gym.next]}. Last session logged: ${db.gym.last || 'none'}.`,
+      weights.length
+        ? `Weigh-ins this week: ${weights.map(w => `${w.day} ${w.kg} kg`).join(', ')}.`
+        : 'No weigh-ins this week.',
+      db.settings.goal ? `Goal: ${db.settings.goal} kg${db.settings.goalDate ? ' by ' + db.settings.goalDate : ''}.` : ''
+    ].join(' ');
+  const projects = inFolder('Projects')
+    .filter(t => !db.notes[t].parent && !t.startsWith('Meeting:'))
+    .map(t => {
+      const ts = tasksIn(t);
+      return `- ${t} (${db.notes[t].stage || 'Idea'}): ${ts.filter(x => x.done).length} of ${ts.length} tasks done`;
+    })
+    .join('\n');
+  const jobs = (db.jobs || []).filter(j => j.day >= since).map(j => `- ${j.goal}`);
+  return `It's ${dayKey()}. ${db.lastDebrief ? `Last debrief was ${db.lastDebrief}.` : 'This is our first weekly debrief.'}
+
+College, done since last debrief:
+${list(doneNow.filter(area('College')), '- nothing ticked off')}
+College, due in the next week or overdue:
+${list(soon.filter(area('College')), '- nothing')}
+
+Gym: ${gym}
+
+Projects:
+${projects || '- none'}
+Projects, done since last debrief:
+${list(doneNow.filter(t => !area('College')(t)), '- nothing ticked off')}
+Due in the next week or overdue:
+${list(soon.filter(t => !area('College')(t)), '- nothing')}
+
+Jobs the AI team did this week:
+${jobs.join('\n') || '- none'}`;
+}
+
+function startDebrief() {
+  const people = db.agents.map(a => a.name);
+  db.meeting = {
+    kind: 'debrief',
+    topic: 'Weekly debrief: look back at my week and help me plan the next one.\n\n' + weekFacts(),
+    day: dayKey(),
+    people,
+    gemini: !!brain(),
+    turns: [],
+    queue: []
+  };
+  db.meeting.turns.push({ me: true, text: db.meeting.topic });
+  db.lastDebrief = dayKey();
+  db.debriefDone = Object.keys(db.notes)
+    .flatMap(tasksIn)
+    .filter(t => t.done)
+    .map(taskKey);
+  save();
+  go('office');
+  startRound(db.meeting, people);
 }

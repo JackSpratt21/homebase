@@ -1201,3 +1201,37 @@ summary {
   margin-bottom: 12px;
   color: var(--soft);
 }
+.today {
+  width: 260px;
+}
+.today i {
+  display: block;
+  font-style: normal;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--soft);
+  margin-bottom: 4px;
+}
+.today-row {
+  display: block;
+  text-align: left;
+  width: 100%;
+  padding: 3px 0;
+}
+.today-row b {
+  font-size: 17px;
+  color: var(--ink);
+}
+.today-row:first-of-type b {
+  color: var(--first);
+  font-size: 19px;
+}
+.today-row span {
+  font-size: 14px;
+}
+@media (max-width: 700px) {
+  .today .today-row:nth-of-type(n + 3) {
+    display: none;
+  }
+}

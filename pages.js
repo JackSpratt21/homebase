@@ -176,6 +176,31 @@ function firstCorner(first) {
       )
     : corner('first', 'All clear', 'Nothing left to do');
 }
+// Home shows the next three things, with nothing from College (modules change each semester)
+function todayCorner(first) {
+  const all = homeItems()
+      .filter(i => i.kind !== 'college')
+      .sort((a, b) => a.rank - b.rank),
+    top = first && all.find(i => i.title === first.title),
+    next = (top ? [top, ...all.filter(i => i !== top)] : all).slice(0, 3);
+  const row = (top, under, onclick) =>
+    h('button', { className: 'today-row', onclick }, h('b', null, top), h('span', null, under));
+  return h(
+    'div',
+    { className: 'corner first today' },
+    h('i', null, 'Today'),
+    ...(next.length
+      ? next.map(i =>
+          row(
+            firstUpper(i.next || i.title),
+            i.next && i.next !== i.title ? `${i.title}${i.due ? ', ' + dueText(i.due) : ''}` : i.due ? dueText(i.due) : '',
+            i.open
+          )
+        )
+      : [row('All clear', 'Nothing left to do', null)]),
+    debriefDue() ? row('Weekly debrief', 'Your team looks back at the week', () => startDebrief()) : null
+  );
+}
 function drawHome(view) {
   const { first, scene } = homeScene(),
     done = db.gym.last === dayKey();
@@ -189,7 +214,7 @@ function drawHome(view) {
       () => go('note', 'Gym')
     ),
     areaNav('Everything'),
-    firstCorner(first)
+    todayCorner(first)
   );
   sky = new Orbit(box, scene);
   drawClock();
@@ -199,7 +224,7 @@ function refreshHome() {
   const { first, scene } = homeScene();
   sky.update(scene);
   drawClock();
-  document.querySelector('.corner.first').replaceWith(firstCorner(first));
+  document.querySelector('.corner.first').replaceWith(todayCorner(first));
 }
 
 function drawArea(view, area) {
