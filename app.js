@@ -308,28 +308,173 @@ $('toFind').onclick = () => go('find');
 $('hoover').onclick = () => say(runHoover());
 $('toSettings').onclick = () => go('settings');
 
-// Safari only allows the microphone after a tap. If it is blocked, the keyboard's own mic key still works.
+// Talking. Safari in a tab and Chrome can turn speech into text themselves, but an app added to
+// the iPad home screen isn't allowed to. There Homebase records you itself and Gemini writes down
+// what you said, using the free key from settings.
 const Listen = window.SpeechRecognition || window.webkitSpeechRecognition;
-$('mic').onclick = () => {
-  if (!Listen) {
-    $('command').focus();
-    return;
-  }
+const onHomeScreen =
+  navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+let recording = null;
+
+function micLive(on) {
+  $('mic').classList.toggle('live', on);
+}
+function noMic(why) {
+  micLive(false);
+  say(why || "I couldn't use the microphone. Tap the box and use the keyboard's mic key instead.");
+  $('command').focus();
+}
+
+function listenInBrowser() {
   const l = new Listen();
   l.lang = 'en-IE';
-  $('mic').classList.add('live');
-  l.onresult = e => handle(e.results[0][0].transcript, true);
-  l.onerror = () => {
-    say("I could not use the microphone here. Use the keyboard's mic key instead.");
-    $('command').focus();
+  let heard = false;
+  micLive(true);
+  l.onresult = e => {
+    heard = true;
+    handle(e.results[0][0].transcript, true);
   };
-  l.onend = () => $('mic').classList.remove('live');
+  l.onerror = e => {
+    if (heard || e.error === 'aborted') return;
+    if (e.error === 'no-speech') return say("I didn't hear anything. Tap the wave and try again.");
+    // The browser has speech-to-text but won't let this page use it, so record instead.
+    if (keys.gemini && navigator.mediaDevices?.getUserMedia) {
+      l.onend = null;
+      micLive(false);
+      return startRecording();
+    }
+    noMic();
+  };
+  l.onend = () => micLive(false);
   try {
     l.start();
   } catch (e) {
-    l.onerror();
-    l.onend();
+    noMic();
   }
+}
+
+// Plain 16 kHz WAV: every browser can make it and Gemini reads it.
+function toWav(chunks, rate) {
+  const want = 16000,
+    all = new Float32Array(chunks.reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.length;
+  }
+  const step = rate / want,
+    n = Math.floor(all.length / step),
+    buf = new DataView(new ArrayBuffer(44 + n * 2)),
+    text = (o, s) => [...s].forEach((ch, i) => buf.setUint8(o + i, ch.charCodeAt(0)));
+  text(0, 'RIFF');
+  buf.setUint32(4, 36 + n * 2, true);
+  text(8, 'WAVEfmt ');
+  buf.setUint32(16, 16, true);
+  buf.setUint16(20, 1, true);
+  buf.setUint16(22, 1, true);
+  buf.setUint32(24, want, true);
+  buf.setUint32(28, want * 2, true);
+  buf.setUint16(32, 2, true);
+  buf.setUint16(34, 16, true);
+  text(36, 'data');
+  buf.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const v = Math.max(-1, Math.min(1, all[Math.floor(i * step)]));
+    buf.setInt16(44 + i * 2, v < 0 ? v * 0x8000 : v * 0x7fff, true);
+  }
+  let bin = '';
+  const bytes = new Uint8Array(buf.buffer);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+async function startRecording() {
+  if (!keys.gemini)
+    return noMic(
+      'To talk to Homebase from the home screen, add your free Gemini key in Settings. Until then, tap the box and use the keyboard\'s mic key.'
+    );
+  if (!navigator.mediaDevices?.getUserMedia) return noMic();
+  // The audio has to be switched on during the tap, before anything is awaited, or Safari keeps it silent.
+  const Ctx = window.AudioContext || window.webkitAudioContext,
+    ctx = new Ctx();
+  ctx.resume().catch(() => {});
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (e) {
+    ctx.close();
+    return noMic(
+      e.name === 'NotAllowedError'
+        ? 'Homebase is not allowed to use the microphone. On the iPad go to Settings, Safari, Microphone and pick Ask or Allow, then try again.'
+        : undefined
+    );
+  }
+  const src = ctx.createMediaStreamSource(stream),
+    tap = ctx.createScriptProcessor(4096, 1, 1),
+    chunks = [],
+    started = Date.now();
+  let spoke = 0,
+    quietSince = 0;
+  tap.onaudioprocess = e => {
+    const d = new Float32Array(e.inputBuffer.getChannelData(0));
+    chunks.push(d);
+    let loud = 0;
+    for (let i = 0; i < d.length; i += 16) loud = Math.max(loud, Math.abs(d[i]));
+    const now = Date.now();
+    if (loud > 0.04) {
+      spoke = spoke || now;
+      quietSince = 0;
+    } else if (spoke && !quietSince) quietSince = now;
+    // Stops by itself after a second and a half of quiet, or after 30 seconds
+    if ((quietSince && now - quietSince > 1500) || now - started > 30000) finish();
+    else if (!spoke && now - started > 7000) finish(true);
+  };
+  src.connect(tap);
+  tap.connect(ctx.destination);
+  micLive(true);
+  say('Listening. Tap the wave again when you are done.');
+  let done = false;
+  async function finish(silent) {
+    if (done) return;
+    done = true;
+    recording = null;
+    tap.disconnect();
+    src.disconnect();
+    stream.getTracks().forEach(t => t.stop());
+    const rate = ctx.sampleRate;
+    ctx.close();
+    micLive(false);
+    if (silent || !chunks.length) return say("I didn't hear anything. Tap the wave and try again.");
+    say('Got it, working out what you said…');
+    try {
+      const text = await askGemini(
+        [
+          {
+            text:
+              'Write down exactly what is said in this recording, in plain text, with nothing added. ' +
+              'The speaker is Irish. If nobody speaks, reply with just: (nothing)'
+          },
+          { inline_data: { mime_type: 'audio/wav', data: toWav(chunks, rate) } }
+        ],
+        AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
+      );
+      const said = text.replace(/^["']|["']$/g, '').trim();
+      if (!said || /^\(?nothing\)?\.?$/i.test(said))
+        return say("I didn't catch that. Tap the wave and try again.");
+      $('command').value = '';
+      handle(said, true);
+    } catch (e) {
+      say((e.message || 'Something went wrong.') + ' You can still type, or use the keyboard\'s mic key.');
+    }
+  }
+  recording = () => finish();
+}
+
+$('mic').onclick = () => {
+  if (recording) return recording();
+  if (Listen && !onHomeScreen) return listenInBrowser();
+  if (navigator.mediaDevices?.getUserMedia) return startRecording();
+  noMic();
 };
 
 setInterval(() => {

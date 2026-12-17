@@ -46,7 +46,9 @@ async function askGemini(prompt, signal) {
         method: 'POST',
         signal,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys.gemini },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] })
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }]
+        })
       }
     );
     if (r.ok) {
