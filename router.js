@@ -6,9 +6,14 @@ const AIS = {
   Claude: { url: 'https://claude.ai/new', job: 'Code, writing' },
   Gemini: { url: 'https://gemini.google.com/app', job: 'Documents' },
   Grok: { url: 'https://grok.com', job: 'News, X' },
-  // These two are for the team, so they don't show when you ask a quick question
+  // These are for the team, so they don't show when you ask a quick question
   Stitch: { url: 'https://stitch.withgoogle.com', job: 'App screens', team: true },
-  Perplexity: { url: 'https://www.perplexity.ai', job: 'Sources', team: true }
+  Perplexity: { url: 'https://www.perplexity.ai', job: 'Sources', team: true },
+  Mistral: { url: 'https://chat.mistral.ai', job: 'Checks', team: true },
+  // Used to be called NotebookLM. Upload the slides there first, then it answers from them.
+  'Gemini Notebook': { url: 'https://notebooklm.google.com', job: 'Lecture slides', team: true },
+  // Keeps what you type on servers in China, so nothing private goes to this one
+  DeepSeek: { url: 'https://chat.deepseek.com', job: 'Code', team: true }
 };
 const RULES = [
   [
@@ -34,13 +39,31 @@ function pickAI(prompt) {
   return { ai: rule ? rule[0] : 'ChatGPT', prompt };
 }
 
-async function sendTo(ai, prompt, link) {
-  // Copy first. Once the other app opens, the browser blocks it.
-  let copied = true;
+// Copies without waiting, so the link below still counts as your own tap.
+// That's what lets an iPad or phone open the AI's app instead of its website.
+function copyNow(text) {
+  const box = h('textarea', { value: text, readOnly: true, className: 'copy-box' });
+  document.body.append(box);
+  box.select();
+  box.setSelectionRange(0, text.length);
+  let ok = false;
   try {
-    await navigator.clipboard.writeText(prompt);
+    ok = document.execCommand('copy');
   } catch (e) {
-    copied = false;
+    /* tries the newer way next */
+  }
+  box.remove();
+  return ok;
+}
+async function sendTo(ai, prompt, link) {
+  let copied = copyNow(prompt);
+  if (!copied) {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      copied = true;
+    } catch (e) {
+      /* tells you below */
+    }
   }
   window.open(link || AIS[ai].url, '_blank');
   say(copied ? `Copied. Paste it into ${ai}.` : `Opened ${ai}, but copying was blocked.`);

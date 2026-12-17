@@ -214,13 +214,29 @@ const AGENTS = [
     brief: 'Check the claims the others made. Give a source for each one.'
   },
   { name: 'Designer', ai: 'Stitch', brief: 'Design the screens, and give the HTML and CSS for them.' },
-  { name: 'Artist', ai: 'ChatGPT', brief: 'Make logos and pictures.' },
+  {
+    name: 'Artist',
+    ai: 'ChatGPT',
+    brief: 'Work out the logos and pictures. Describe each one and give an image prompt for it.'
+  },
   {
     name: 'Coder',
     ai: 'Claude',
     brief: 'Write the code. Explain anything I would have to defend in an interview.'
   },
+  {
+    name: 'Second coder',
+    ai: 'DeepSeek',
+    brief:
+      "Debug the Coder's work. Show each bug and the fixed lines. If there is no code yet, solve it your own way."
+  },
   { name: 'Reviewer', ai: 'Gemini', brief: 'Look for bugs, mistakes and missing parts. List the fixes.' },
+  {
+    name: 'Security checker',
+    ai: 'Mistral',
+    brief:
+      'Check this is safe to put on a public GitHub. Look for keys, passwords, private details and unsafe code, and show each fix.'
+  },
   {
     name: 'Writer',
     ai: 'ChatGPT',
@@ -239,6 +255,12 @@ const HELPERS = [
     ai: 'Claude',
     brief:
       'Act like an awkward user. Try strange inputs, empty boxes and double taps. List each problem, how to make it happen and how bad it is. Say what you only suspect and have not proved.'
+  },
+  {
+    name: 'Lecture expert',
+    ai: 'Gemini Notebook',
+    brief:
+      'Answer only from my lecture slides and say which lecture it came from. If the slides do not cover it, say so.'
   }
 ];
 function freshData() {
@@ -264,7 +286,7 @@ function freshData() {
     agents: structuredClone(AGENTS),
     helpers: structuredClone(HELPERS),
     chats: {},
-    version: 2,
+    version: 3,
     job: null,
     jobs: []
   };
@@ -281,7 +303,22 @@ function upgrade(saved) {
       );
     for (const name of ['Artist', 'Fact checker'])
       if (!d.agents.some(a => a.name === name)) d.agents.push({ ...AGENTS.find(a => a.name === name) });
-    d.version = 2;
+  }
+  if ((saved.version || 0) < 3 && saved.agents) {
+    const fresh = name => AGENTS.find(a => a.name === name),
+      artist = d.agents.find(a => a.name === 'Artist' && a.brief === 'Make logos and pictures.');
+    if (artist) artist.brief = fresh('Artist').brief;
+    if (!d.agents.some(a => a.name === 'Second coder'))
+      d.agents.splice(d.agents.findIndex(a => a.name === 'Coder') + 1 || d.agents.length, 0, {
+        ...fresh('Second coder')
+      });
+    if (!d.agents.some(a => a.name === 'Security checker'))
+      d.agents.splice(d.agents.findIndex(a => a.name === 'Reviewer') + 1 || d.agents.length, 0, {
+        ...fresh('Security checker')
+      });
+    if (!d.helpers.some(a => a.name === 'Lecture expert'))
+      d.helpers.push({ ...HELPERS.find(a => a.name === 'Lecture expert') });
+    d.version = 3;
   }
   return d;
 }

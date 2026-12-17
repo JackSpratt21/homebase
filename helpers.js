@@ -21,7 +21,7 @@ function helperMessage(agent, chat) {
           .join('\n\n')
           .slice(0, 14000)
       : '';
-  return `You are my ${agent.name}. ${agent.brief}${chat.about ? `\n\nThis is about: ${chat.about}` : ''}${notes ? `\n\nMy notes on it:\n${notes}` : ''}\n\nOur conversation so far:\n\n${chat.turns.map(t => `${t.me ? 'Me' : agent.name}: ${t.text}`).join('\n\n')}\n\nReply as the ${agent.name}.`;
+  return `You are my ${agent.name}. ${agent.brief}${chat.about ? `\n\nThis is about: ${chat.about}` : ''}${notes ? `\n\nMy notes on it:\n${notes}` : ''}\n\nOur conversation so far:\n\n${chat.turns.map(t => `${t.me ? 'Me' : agent.name}: ${t.text}`).join('\n\n')}\n\nReply as the ${agent.name}. ${TEXT_ONLY}`;
 }
 // Opens a helper already set to the module you were looking at
 function askHelper(name, about) {
@@ -82,7 +82,9 @@ function drawHelper(view, name) {
         ? 'Tries to break your work before your lecturer does.'
         : agent.name === 'Tutor'
           ? 'Teaches you and asks you questions, like an oral review.'
-          : agent.brief
+          : agent.name === 'Lecture expert'
+            ? 'Answers only from your slides. Upload them to Gemini Notebook first.'
+            : agent.brief
     )
   );
   view.append(page);

@@ -1037,3 +1037,29 @@ summary {
 .weigh-log b {
   font-weight: 500;
 }
+
+.agent-turn + .agent-turn {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.agent-turn textarea {
+  border: 1px solid var(--ring);
+  border-radius: 3px;
+  padding: 11px 14px;
+  margin: 12px 0 4px;
+}
+.agent-turn > .solid {
+  margin-top: 12px;
+}
+
+.copy-box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+  font-size: 16px;
+}

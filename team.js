@@ -1,15 +1,26 @@
 // The AI team room. You tell the boss what you want, the boss gives each agent a task,
 // and the work is passed along until the boss signs it off.
+// Steps with the same round number happen at the same time.
 // Roles are kept here, so they don't belong to any one AI's app.
 'use strict';
 
 let editingAgent = null;
 const workers = () => db.agents.map(a => a.name);
 const agentOf = step => (step.kind ? db.boss : db.agents.find(a => a.name === step.agent));
+const roundOf = step => step.round ?? db.job.steps.indexOf(step);
 const currentStep = () => db.job && db.job.steps.find(s => !s.out && !s.skipped);
+// Everyone whose turn it is right now
+const currentSteps = () => {
+  const first = currentStep();
+  return first ? db.job.steps.filter(s => !s.out && !s.skipped && roundOf(s) === roundOf(first)) : [];
+};
 
-function workSoFar() {
-  const done = db.job.steps.filter(s => s.out && s.kind !== 'plan');
+// Goes on the end of every message, because answers are copied across by hand
+const TEXT_ONLY =
+  "How to answer: reply only with text in this chat, all in one message that I can copy. Don't make images, files, canvases or artifacts. If a picture is needed, describe exactly what it should show and give me a prompt to paste into an image maker. Put any code in full in one code block, with nothing cut off. If a chart helps, write it as a Mermaid code block.";
+
+function workBefore(step) {
+  const done = db.job.steps.filter(s => s.out && s.kind !== 'plan' && roundOf(s) < roundOf(step));
   return done.length
     ? `\n\nWork so far:\n\n${done.map(s => `--- ${s.agent} (${s.ai}) ---\n${s.out}`).join('\n\n')}`
     : '';
@@ -18,28 +29,35 @@ function messageFor(step) {
   const { goal } = db.job;
   if (step.kind === 'plan') {
     const list = db.agents.map(a => `${a.name} (${a.ai}): ${a.brief}`).join('\n');
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}\n\nGive each agent you need one clear task, in the order they should work. Reply with one line per agent and nothing else, like this:\n${db.agents[0].name}: what they should do`;
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found.\n\nReply in plain text with one numbered line per agent and nothing else, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found`;
   }
   if (step.kind === 'review')
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${workSoFar()}\n\nPut this together into one finished result. Say if anything is missing or needs to be redone, and by which agent.`;
-  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step).brief}\n\nThe whole job: ${goal}\n\nThe boss wants you to: ${step.task}${workSoFar()}\n\nDo your part only. The next agent will read your answer, so be clear and complete. Answer in text, because pictures can't be passed on. If a chart or graph helps, write it as a Mermaid code block.`;
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${workBefore(step)}\n\nPut this together into one finished result. Say if anything is missing or needs to be redone, and by which agent.\n\n${TEXT_ONLY}`;
+  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}\n\nThe whole job: ${goal}\n\nThe boss wants you to: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${TEXT_ONLY}`;
 }
 
-// Reads lines like "Builder: make the page" out of the boss's answer
+// Reads lines like "2. Coder: make the page" out of the boss's answer
 function readPlan(text) {
   const steps = [];
+  let round = 0,
+    number = null;
   for (const line of text.split('\n')) {
     const m = line
       .replace(/[*_#`]/g, '')
-      .match(/^\s*(?:\d+[.)]|[-•])?\s*([^:(–]+?)\s*(?:\([^)]*\))?\s*[:–]\s*(.+)$/);
-    const agent = m && db.agents.find(a => a.name.toLowerCase() === m[1].trim().toLowerCase());
-    if (agent) steps.push({ agent: agent.name, ai: agent.ai, task: m[2].trim(), out: '' });
+      .match(/^\s*(?:(\d+)[.)]|[-•])?\s*([^:(–]+?)\s*(?:\([^)]*\))?\s*[:–]\s*(.+)$/);
+    const agent = m && db.agents.find(a => a.name.toLowerCase() === m[2].trim().toLowerCase());
+    if (!agent) continue;
+    const together = m[1] && m[1] === number && !steps.some(s => s.round === round && s.agent === agent.name);
+    if (!together) round++;
+    number = m[1] || null;
+    steps.push({ agent: agent.name, ai: agent.ai, task: m[3].trim(), out: '', round });
   }
   return steps;
 }
 
 function drawTeam(view) {
-  const step = currentStep(),
+  const active = currentSteps(),
+    step = active[0],
     box = h('div', { className: 'sky' }),
     panel = h('div', { className: 'desk' });
   const head = corner('tl', '‹ Home', db.job ? short(db.job.goal, 44) : 'AI team room', () => go('home'));
@@ -47,7 +65,7 @@ function drawTeam(view) {
   const planned = db.job && db.job.steps.length > 1;
   const items = db.agents.map(a => {
     const mine = db.job ? db.job.steps.filter(s => s.agent === a.name) : [],
-      now = !!step && !step.kind && step.agent === a.name;
+      now = active.some(s => !s.kind && s.agent === a.name);
     const kind = now
       ? 'now'
       : mine.length && mine.every(s => s.out || s.skipped)
@@ -65,7 +83,7 @@ function drawTeam(view) {
       open: () => edit(a)
     };
   });
-  if (db.agents.length < 10)
+  if (db.agents.length < 12)
     items.push({
       key: 'add',
       title: 'Add an agent',
@@ -80,7 +98,7 @@ function drawTeam(view) {
     margin: [40, 0, 0, 0]
   });
   panel.append(
-    ...(editingAgent ? agentForm(editingAgent) : !db.job ? newJob() : step ? turn(step) : finished())
+    ...(editingAgent ? agentForm(editingAgent) : !db.job ? newJob() : step ? turn(active) : finished())
   );
 }
 function edit(agent) {
@@ -104,7 +122,7 @@ function newJob() {
     db.job = {
       goal: goal.value.trim(),
       day: dayKey(),
-      steps: [{ agent: 'Boss', ai: db.boss.ai, kind: 'plan', out: '' }]
+      steps: [{ agent: 'Boss', ai: db.boss.ai, kind: 'plan', out: '', round: 0 }]
     };
     save();
     draw();
@@ -142,7 +160,13 @@ function accept(step, text, by) {
   if (step.kind === 'plan') {
     const tasks = readPlan(text);
     if (!tasks.length) return false;
-    steps.push(...tasks, { agent: 'Boss', ai: db.boss.ai, kind: 'review', out: '' });
+    steps.push(...tasks, {
+      agent: 'Boss',
+      ai: db.boss.ai,
+      kind: 'review',
+      out: '',
+      round: tasks[tasks.length - 1].round + 1
+    });
   }
   step.out = text;
   if (by) step.by = by;
@@ -150,7 +174,7 @@ function accept(step, text, by) {
   return true;
 }
 
-// Lets one free AI play every role, one after another
+// Lets one free AI play every role. Agents in the same round are asked at the same time.
 let running = null;
 async function runTeam() {
   const job = db.job,
@@ -160,14 +184,21 @@ async function runTeam() {
     if (route().page === 'team' && !editingAgent) draw();
   };
   try {
-    for (let step = currentStep(), tries = 0; step; step = currentStep()) {
+    for (let now = currentSteps(), tries = 0; now.length; now = currentSteps()) {
       show();
-      say(`${step.agent} is working.`);
-      const text = await ask(messageFor(step), me.signal);
+      say(now.length > 1 ? `${names(now)} are working at the same time.` : `${now[0].agent} is working.`);
+      const results = await Promise.allSettled(
+        now.map(async step => {
+          const text = await ask(messageFor(step), me.signal);
+          if (db.job !== job) return;
+          if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
+          if (!accept(step, text, brain()) && ++tries > 1)
+            throw new Error('The boss did not give a clear plan. Try wording the job differently.');
+        })
+      );
       if (db.job !== job) return;
-      if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
-      if (!accept(step, text, brain()) && ++tries > 1)
-        throw new Error('The boss did not give a clear plan. Try wording the job differently.');
+      const failed = results.find(r => r.status === 'rejected');
+      if (failed) throw failed.reason;
     }
     running = null;
     show();
@@ -216,52 +247,28 @@ function answerBox(s, open) {
     copy
   );
 }
-function turn(step) {
-  const { steps } = db.job,
-    next = steps[steps.indexOf(step) + 1],
-    plan = step.kind === 'plan',
-    auto = brain();
+const names = steps => steps.map(s => s.agent).join(' and ');
+const drafts = new Map(); // keeps what you pasted if the page is redrawn
+
+// One agent's box: copy the message, paste the answer
+function agentTurn(step, several, auto) {
+  const plan = step.kind === 'plan',
+    hint =
+      step.ai === 'Stitch'
+        ? 'In Stitch, export the code and paste it here'
+        : `Paste ${step.ai}'s answer here`;
   const what = plan
     ? 'Splits the job up and picks the agents.'
     : step.kind
       ? 'Checks everything and puts it together.'
       : step.task;
-  const top = [
-    plan ? soft('First') : soft(`Turn ${steps.indexOf(step)} of ${steps.length - 1}`),
-    h('h1', null, step.agent),
-    h('p', null, what)
-  ];
-  const rest = [
-    ...(plan
-      ? []
-      : [
-          h('h2', null, 'The plan'),
-          ...steps
-            .filter(s => s.task)
-            .map(s =>
-              h(
-                'p',
-                { className: s.out || s.skipped ? 'soft gone-by' : 'soft' },
-                h('b', null, s.agent),
-                ' ' + s.task
-              )
-            )
-        ]),
-    ...steps
-      .filter(s => s.out && !s.kind)
-      .reverse()
-      .map(s => answerBox(s))
-  ];
-  if (running)
-    return [
-      ...top,
-      h('p', { className: 'working' }, `${auto} is doing this one`),
-      h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here'),
-      ...rest
-    ];
-
-  const answer = h('textarea', { rows: auto ? 4 : 7, placeholder: `Paste ${step.ai}'s answer here` });
-  answer.setAttribute('aria-label', 'Answer');
+  const answer = h('textarea', {
+    rows: several || auto ? 4 : 7,
+    placeholder: hint,
+    value: drafts.get(step) || '',
+    oninput: () => drafts.set(step, answer.value)
+  });
+  answer.setAttribute('aria-label', `${step.agent}'s answer`);
   const pass = () => {
     const text = answer.value.trim();
     if (!text) return say(`Paste ${step.ai}'s answer first.`);
@@ -269,30 +276,33 @@ function turn(step) {
       return say(
         `I could not find any tasks in that. Each line should start with a name, like "${workers()[0]}: ".`
       );
+    drafts.delete(step);
     draw();
-    const now = currentStep();
-    say(now ? `${now.agent} is up next.` : 'The job is finished.');
+    const now = currentSteps();
+    say(
+      now.length
+        ? `${names(now)} ${now.length > 1 ? 'can work at the same time' : 'is up next'}.`
+        : 'The job is finished.'
+    );
   };
-  const copy = h(
-    'button',
-    {
-      className: auto ? 'quiet' : 'solid',
-      onclick: () => sendTo(step.ai, messageFor(step), agentOf(step)?.link)
-    },
-    `Copy and open ${step.ai}`
-  );
-  return [
-    ...top,
-    ...(auto
-      ? [
-          h('button', { className: 'solid', onclick: runTeam }, plan ? 'Run the whole job' : 'Run the rest'),
-          soft(`${auto} plays every role. Or do this turn by hand:`),
-          copy
-        ]
-      : [
-          copy,
-          h('button', { className: 'quiet', onclick: () => go('settings') }, 'Make the team run by itself')
-        ]),
+  const after = db.job.steps.filter(s => roundOf(s) > roundOf(step)),
+    next = after.filter(s => roundOf(s) === roundOf(after[0]));
+  return h(
+    'div',
+    { className: 'agent-turn' },
+    h('h1', null, step.agent),
+    h('p', null, what),
+    h(
+      'button',
+      {
+        className: auto ? 'quiet' : 'solid',
+        onclick: () => sendTo(step.ai, messageFor(step), agentOf(step)?.link)
+      },
+      `Copy and open ${step.ai}`
+    ),
+    step.ai === 'DeepSeek'
+      ? soft('DeepSeek keeps what you send in China, so nothing private in this one.')
+      : null,
     answer,
     h(
       'div',
@@ -300,7 +310,13 @@ function turn(step) {
       h(
         'button',
         { className: auto ? 'quiet' : 'solid', onclick: pass },
-        plan ? 'Hand out the work' : next ? `Pass to ${next.agent}` : 'Finish the job'
+        plan
+          ? 'Hand out the work'
+          : several
+            ? 'Save answer'
+            : next.length
+              ? `Pass to ${names(next)}`
+              : 'Finish the job'
       ),
       plan
         ? null
@@ -315,11 +331,67 @@ function turn(step) {
               }
             },
             'Skip'
-          ),
-      h('button', { className: 'quiet', onclick: dropJob }, 'Stop the job')
-    ),
-    ...rest
+          )
+    )
+  );
+}
+function turn(active) {
+  const { steps } = db.job,
+    step = active[0],
+    plan = step.kind === 'plan',
+    auto = brain(),
+    several = active.length > 1,
+    rounds = [...new Set(steps.map(roundOf))];
+  const top = plan
+    ? soft('First')
+    : soft(
+        `Round ${rounds.indexOf(roundOf(step))} of ${rounds.length - 1}${several ? '. These work at the same time, so start them all.' : ''}`
+      );
+  const rest = [
+    h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: dropJob }, 'Stop the job')),
+    ...(plan
+      ? []
+      : [
+          h('h2', null, 'The plan'),
+          ...steps
+            .filter(s => s.task)
+            .map(s =>
+              h(
+                'p',
+                { className: s.out || s.skipped ? 'soft gone-by' : 'soft' },
+                `${rounds.indexOf(roundOf(s))}. `,
+                h('b', null, s.agent),
+                ' ' + s.task
+              )
+            )
+        ]),
+    ...steps
+      .filter(s => s.out && !s.kind)
+      .reverse()
+      .map(s => answerBox(s))
   ];
+  if (running)
+    return [
+      top,
+      h('h1', null, names(active)),
+      h('p', { className: 'working' }, `${auto} is doing ${several ? 'these together' : 'this one'}`),
+      h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here'),
+      ...rest
+    ];
+  return [
+    top,
+    ...(auto
+      ? [
+          h('button', { className: 'solid', onclick: runTeam }, plan ? 'Run the whole job' : 'Run the rest'),
+          soft(`${auto} plays every role. Or do it by hand:`)
+        ]
+      : []),
+    ...active.map(s => agentTurn(s, several, auto)),
+    auto
+      ? null
+      : h('button', { className: 'quiet', onclick: () => go('settings') }, 'Make the team run by itself'),
+    ...rest
+  ].filter(Boolean);
 }
 function dropJob() {
   if (confirm('Stop this job and clear its answers?')) {

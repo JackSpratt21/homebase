@@ -8,7 +8,7 @@ Live version: https://jackspratt21.github.io/homebase/
 
 Everything I'm working on is a dot. The closer a dot is to the middle, the sooner it's due. Tapping a dot goes inside it, so a college module has its own orbit with its tasks, lectures and links.
 
-There's also an AI team room. I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok). Each one sees what the others did. There are two ways to run it: copy and paste through the normal free apps, or connect a free Gemini key (or a model on my PC with Ollama) and let it run by itself.
+There's also an AI team room. I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok, DeepSeek and a few more). Each one sees what was done before it, and agents that don't need each other can work at the same time, like one AI writing a feature while another debugs the last one. There are two ways to run it: copy and paste through the normal free apps, or connect a free Gemini key (or a model on my PC with Ollama) and let it run by itself.
 
 The College screen has two helpers of its own: a Tutor that gives practice oral reviews from my notes, and a Tester that looks for bugs.
 
