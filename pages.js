@@ -28,7 +28,7 @@ function noteItem(title) {
     ring: due ? ringFor(due) : doing ? 1 : 2,
     rank: due ? daysUntil(due) : doing ? 100 : 900,
     label: `${title}${next ? '. Next: ' + next.text : ''}`,
-    open: () => go('orbit', title)
+    open: () => go(title === 'Horse app' ? 'note' : 'orbit', title)
   };
 }
 function homeItems() {
@@ -41,7 +41,9 @@ function homeItems() {
         !HIDDEN.includes(t) &&
         t !== 'Gym' &&
         n.stage !== 'Done' &&
-        (n.folder === 'College' || openTasksOf(t).length)
+        // College modules stay in the College tab
+        n.folder !== 'College' &&
+        openTasksOf(t).length
       );
     })
     .map(noteItem);
@@ -488,6 +490,7 @@ function drawNote(view, title) {
     return drawEditor(page, note);
   }
   if (title === 'Gym') page.append(...gymPanel());
+  if (title === 'Horse app') page.append(...horsePanel());
   if (note.app) {
     page.append(
       h('button', { className: 'solid', onclick: () => go('app', title) }, 'Open it'),

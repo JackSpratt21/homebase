@@ -1113,3 +1113,22 @@ summary {
 .key-box {
   margin: 18px 0;
 }
+.chips a.chip {
+  flex: 1;
+  min-width: 124px;
+  padding: 8px 12px;
+  border: 1px solid var(--ring);
+  border-radius: 3px;
+  text-align: center;
+  color: inherit;
+  text-decoration: none;
+}
+.horse-live ul {
+  padding-left: 20px;
+}
+.horse-live li {
+  margin: 8px 0;
+}
+.horse-live a {
+  color: inherit;
+}

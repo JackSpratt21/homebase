@@ -76,6 +76,27 @@ function parseDate(text) {
 }
 
 /* ----- Starter notes: [folder, text, project stage]. After the first run, edit them in the app, not here ----- */
+// What the horse app does, for the Horse app page
+const HORSE_TEXT = `Already built. One for [[Internships]]. The phone app is called Yardstick, and the price tracker behind it runs by itself on GitHub.
+
+## What it does
+- **Collects horse prices** from sources that allow it: McCartneys sale reports in the UK read automatically, Goresbridge and IHC sales in Ireland, and Irish sales like Cavan and Clifden typed in from reports. About 670 sold horses so far.
+- **Tags every horse** by breed, age, height, sex and training, straight from the sale text.
+- **Builds a price index** each week per country and breed, with prices kept in their own currency and converted with official ECB rates.
+- **Forecasts where prices are heading** for each breed, with a likely range, and says plainly when there isn't enough data.
+- **Checks an ad:** paste in one ad and it says if the price is fair, with similar horses that sold.
+- **Bargain alerts** for horses listed well under the typical price.
+- **Daily market news** from Horse & Hound, TheHorse.com disease alerts, GOV.UK and CSO Ireland farm costs, with a plain note on what each story might mean for prices. Opinion, never a prediction.
+
+## How it runs
+- Prices update about every hour during the day, news twice a day, all free on GitHub Actions.
+- The public data (no private notes) is copied to a public repo, and the phone downloads it once a day with no key needed.
+- Sites that refused access, like DoneDeal, ehorses and Horse Sport Ireland, are blocked in the code.
+- Python for the tracker, Flutter for the phone screens, SQLite for the data, 100+ tests.
+
+## To do
+- [ ] Back up the phone it runs on
+- [ ] Write a page explaining how it works`;
 const ASK = '\n\n## Explain it out loud\n';
 const STARTER = {
   'Start here': [
@@ -130,7 +151,7 @@ const STARTER = {
   ],
   'NoSQL Data Architectures': [
     'College',
-    `Part of the [[Study plan]]. The [[Training Booking site]] already uses MongoDB.${ASK}- How is a document different from a table row?\n- When would you pick NoSQL over SQL?`
+    `Part of the [[Study plan]].${ASK}- How is a document different from a table row?\n- When would you pick NoSQL over SQL?`
   ],
   'Probability and Statistics': [
     'College',
@@ -146,7 +167,7 @@ const STARTER = {
   ],
   'Homebase dashboard': [
     'Projects',
-    `My dashboard and notebook, running on an old iPad. The [[AI team room]] is built in.\n\n- [x] Build the first version\n- [x] Redesign the home screen\n- [x] Put it on GitHub Pages\n- [ ] Add it to the iPad home screen\n- [ ] Connect it to an AI model on the PC`,
+    `My dashboard and notebook, running on an old iPad. The [[AI team room]] is built in.\n\n- [x] Build the first version\n- [x] Redesign the home screen\n- [x] Put it on GitHub Pages\n- [x] Add it to the iPad home screen\n- [ ] Connect it to an AI model on the PC`,
     'Doing'
   ],
   'AI team room': [
@@ -154,14 +175,9 @@ const STARTER = {
     `One place for agents from different AIs. The boss splits up a job, each agent does its part, and the boss signs it off.\n\n- [x] Pick the right AI for a prompt\n- [x] Pass a job from one agent to the next\n- [x] Let the team run by itself\n- [ ] Add a free Gemini key in Settings, so it runs by itself`,
     'Doing'
   ],
-  'Training Booking site': [
-    'Projects',
-    `Rebuild of a college project for [[Internships]]. Uses MongoDB, see [[NoSQL Data Architectures]].\n\n- [ ] Add logins\n- [ ] Write tests\n- [ ] Put it online with a live link`,
-    'Idea'
-  ],
   'Horse app': [
     'Projects',
-    `Already built. One for [[Internships]].\n\n- [ ] Back up the phone it runs on\n- [ ] Write a page explaining how it works`,
+    HORSE_TEXT,
     'Doing'
   ],
   'C memory visualiser': [
@@ -297,7 +313,7 @@ function freshData() {
     agents: structuredClone(AGENTS),
     helpers: structuredClone(HELPERS),
     chats: {},
-    version: 4,
+    version: 5,
     job: null,
     jobs: []
   };
@@ -342,6 +358,26 @@ function upgrade(saved) {
       swap('AI team room', old, '- [ ] Add a free Gemini key in Settings, so it runs by itself');
     swap('Homebase dashboard', '- [ ] Put it on GitHub Pages', '- [x] Put it on GitHub Pages');
     d.version = 4;
+  }
+  if ((saved.version || 0) < 5) {
+    delete d.notes['Training Booking site'];
+    for (const t in d.notes)
+      d.notes[t].text = d.notes[t].text
+        .replace(' The [[Training Booking site]] already uses MongoDB.', '')
+        .replace(/\[\[Training Booking site\]\]/g, 'Training Booking site');
+    const horse = d.notes['Horse app'];
+    if (horse && !horse.text.includes('## What it does'))
+      horse.text = /^Already built\. One for \[\[Internships\]\]\.\n\n- \[ \] Back up the phone it runs on\n- \[ \] Write a page explaining how it works$/.test(horse.text)
+        ? HORSE_TEXT
+        : HORSE_TEXT.replace(/\n\n## To do[\s\S]*$/, '') + '\n\n' + horse.text;
+    // The gym tracker the team built is finished
+    for (const t in d.notes) if (/^build me (a )?simple gym tracker/i.test(t)) d.notes[t].stage = 'Done';
+    if (d.notes['Homebase dashboard'])
+      d.notes['Homebase dashboard'].text = d.notes['Homebase dashboard'].text.replace(
+        '- [ ] Add it to the iPad home screen',
+        '- [x] Add it to the iPad home screen'
+      );
+    d.version = 5;
   }
   return d;
 }

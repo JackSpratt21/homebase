@@ -12,6 +12,7 @@ const FILES = [
   'pages.js',
   'brains.js',
   'gym.js',
+  'horse.js',
   'apps.js',
   'team.js',
   'helpers.js',
