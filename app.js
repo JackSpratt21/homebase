@@ -41,68 +41,6 @@ function todayNote() {
   return db.notes[t];
 }
 
-function gymPanel() {
-  const w = db.weights,
-    goal = db.settings.goal,
-    out = [
-      h(
-        'section',
-        null,
-        h('h2', null, SPLIT[db.gym.next]),
-        soft(db.gym.last ? `Last session ${dueAgo(db.gym.last)}` : 'No sessions logged yet'),
-        h(
-          'button',
-          {
-            className: 'quiet',
-            onclick: () => {
-              remember();
-              say(gymDone());
-              draw(true);
-            }
-          },
-          'Mark session done'
-        )
-      )
-    ];
-  const s = h(
-    'section',
-    null,
-    h('h2', null, w.length ? w[w.length - 1].kg.toFixed(1) + ' kg' : 'No weigh-ins yet')
-  );
-  if (w.length && goal) {
-    // Average of the last three, because weight jumps around from day to day
-    const avg = w.slice(-3).reduce((a, x) => a + x.kg, 0) / Math.min(w.length, 3),
-      gap = Math.abs(goal - avg),
-      weeks = db.settings.goalDate ? daysUntil(db.settings.goalDate) / 7 : 0;
-    s.append(
-      soft(
-        gap < 0.3
-          ? `At your ${goal} kg goal`
-          : `${gap.toFixed(1)} kg to ${goal} kg${weeks >= 1 ? `, about ${(gap / weeks).toFixed(2)} kg a week` : ''}`
-      )
-    );
-  } else s.append(soft(w.length ? 'Set a goal in settings.' : 'Type "weight" and your number below.'));
-  if (w.length > 1) {
-    const p = w.slice(-30),
-      v = p.map(x => x.kg).concat(goal || []),
-      lo = Math.min(...v) - 0.3,
-      hi = Math.max(...v) + 0.3,
-      t0 = fromKey(p[0].day),
-      span = fromKey(p[p.length - 1].day) - t0 || 1;
-    const y = k => (62 - ((k - lo) / (hi - lo)) * 60).toFixed(1),
-      pts = p.map(x => (((fromKey(x.day) - t0) / span) * 200).toFixed(1) + ',' + y(x.kg)).join(' ');
-    s.insertAdjacentHTML(
-      'beforeend',
-      `<svg class="trend" viewBox="0 0 200 64" preserveAspectRatio="none" role="img" aria-label="Weight over time">${goal ? `<line x1="0" x2="200" y1="${y(goal)}" y2="${y(goal)}"/>` : ''}<polyline points="${pts}"/></svg>`
-    );
-  }
-  return [...out, s];
-}
-const dueAgo = k => {
-  const n = -daysUntil(k);
-  return n === 0 ? 'today' : n === 1 ? 'yesterday' : `${n} days ago`;
-};
-
 const field = (label, props) => h('label', null, label, h('input', props));
 function drawSettings(view) {
   const s = db.settings;

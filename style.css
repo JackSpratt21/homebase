@@ -5,6 +5,7 @@
   font-display: swap;
 }
 :root {
+  color-scheme: dark;
   --space: #05080f;
   --ink: #e3edf7;
   --soft: #8ba0b6;
@@ -640,23 +641,6 @@ option {
 .meter {
   display: none;
 }
-.trend {
-  width: 100%;
-  height: 90px;
-  margin-top: 12px;
-  overflow: visible;
-}
-.trend line {
-  stroke: var(--soft);
-  stroke-dasharray: 4 4;
-  vector-effect: non-scaling-stroke;
-}
-.trend polyline {
-  fill: none;
-  stroke: var(--green);
-  stroke-width: 2.5;
-  vector-effect: non-scaling-stroke;
-}
 .wide {
   max-width: 900px !important;
 }
@@ -959,4 +943,97 @@ summary {
   border-radius: 3px;
   padding: 11px 14px;
   margin-top: 12px;
+}
+
+.split {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+.weigh {
+  display: flex;
+  gap: 18px;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.weigh label {
+  flex: 1;
+  min-width: 130px;
+  color: var(--soft);
+  font-size: 15px;
+}
+.weigh input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  border-bottom: 1px solid var(--ring);
+  color: var(--ink);
+  font-size: 19px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+.facts {
+  display: flex;
+  gap: 14px 44px;
+  flex-wrap: wrap;
+  margin: 22px 0 12px;
+  font-size: 15px;
+}
+.facts b {
+  display: block;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+.weight-graph svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.weight-graph text {
+  fill: var(--soft);
+  font-size: 14px;
+}
+.weight-graph .grid {
+  stroke: var(--line);
+}
+.weight-graph .goal {
+  stroke: var(--first);
+  stroke-dasharray: 5 5;
+}
+.weight-graph .goal-name {
+  fill: var(--first);
+}
+.weight-graph polyline {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.weight-graph .trend-line {
+  stroke: var(--green);
+  stroke-width: 6;
+  opacity: 0.35;
+}
+.weight-graph .raw {
+  stroke: var(--green);
+  stroke-width: 2;
+}
+.weight-graph .point {
+  fill: var(--green);
+}
+.weight-graph .tap {
+  fill: transparent;
+  cursor: pointer;
+}
+.weigh-log div {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr auto;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+}
+.weigh-log b {
+  font-weight: 500;
 }

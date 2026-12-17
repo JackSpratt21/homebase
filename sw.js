@@ -10,6 +10,7 @@ const FILES = [
   'orbit.js',
   'pages.js',
   'brains.js',
+  'gym.js',
   'team.js',
   'helpers.js',
   'app.js',

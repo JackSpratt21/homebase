@@ -12,6 +12,8 @@ There's also an AI team room. I tell the boss what I want, and it splits the job
 
 The College screen has two helpers of its own: a Tutor that gives practice oral reviews from my notes, and a Tester that looks for bugs.
 
+The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
@@ -28,6 +30,6 @@ It's plain HTML, CSS and JavaScript. Notes are saved in the browser with localSt
 
 - Sync notes between my devices
 - Draw C pointers and memory inside the C module
-- Proper gym tracker
+- Workout logging, with sets and reps
 
 Weather is from [Open-Meteo](https://open-meteo.com). The font is Saira (SIL Open Font License).

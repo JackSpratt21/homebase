@@ -39,12 +39,6 @@ function gymDone() {
   save();
   return `${was} done. Next is ${SPLIT[db.gym.next].toLowerCase()}.`;
 }
-function logWeight(kg) {
-  db.weights = db.weights.filter(w => w.day !== dayKey());
-  db.weights.push({ day: dayKey(), kg });
-  save();
-  return `Logged ${kg.toFixed(1)} kg for today.`;
-}
 function runHoover() {
   location.href = 'shortcuts://run-shortcut?name=' + encodeURIComponent(db.settings.hoover);
   return `Running your "${db.settings.hoover}" shortcut.`;
