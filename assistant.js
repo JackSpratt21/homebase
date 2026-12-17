@@ -215,6 +215,11 @@ function runCommand(raw) {
       go('home');
       return '';
     }
+    const helper = db.helpers.find(a => a.name.toLowerCase() === name);
+    if (helper) {
+      go('helper', helper.name);
+      return '';
+    }
     if (/^(ai )?(team|agents)/.test(name)) {
       go('team');
       return '';

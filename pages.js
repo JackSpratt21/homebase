@@ -218,6 +218,7 @@ function drawArea(view, area) {
     areaNav(area),
     firstCorner(first)
   );
+  if (area === 'College') rings[0].items.push(...helperItems());
   sky = new Orbit(box, {
     centre: { title: area },
     rings,
@@ -309,6 +310,10 @@ function drawInside(view, title) {
           },
           'Quiz me'
         )
+      : null,
+    note.folder === 'College' ? h('button', { onclick: () => askHelper('Tutor', title) }, 'Tutor') : null,
+    note.folder !== 'Life' && note.folder !== 'Daily'
+      ? h('button', { onclick: () => askHelper('Tester', title) }, 'Tester')
       : null,
     note.folder === 'Projects'
       ? h(

@@ -196,7 +196,7 @@ async function restore(e) {
     const d = JSON.parse(await f.text());
     if (!d.notes || !d.settings) throw new Error('wrong file');
     if (!confirm('Replace everything on this device with this backup?')) return;
-    db = { ...freshData(), ...d };
+    db = upgrade(d);
     save();
     go('home');
     say('Backup restored.');
@@ -309,7 +309,8 @@ const PAGES = {
   note: drawNote,
   team: drawTeam,
   find: drawFind,
-  settings: drawSettings
+  settings: drawSettings,
+  helper: drawHelper
 };
 function draw(keep) {
   const view = $('view'),
@@ -349,7 +350,7 @@ function handle(text, aloud) {
   if (location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'settings', 'find'].includes(p) && !editing) draw(true);
+    else if (!['team', 'settings', 'find', 'helper'].includes(p) && !editing) draw(true);
   }
 }
 $('ask').onsubmit = e => {

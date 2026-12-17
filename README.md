@@ -10,6 +10,8 @@ Everything I'm working on is a dot. The closer a dot is to the middle, the soone
 
 There's also an AI team room. I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok). Each one sees what the others did. There are two ways to run it: copy and paste through the normal free apps, or connect a free Gemini key (or a model on my PC with Ollama) and let it run by itself.
 
+The College screen has two helpers of its own: a Tutor that gives practice oral reviews from my notes, and a Tester that looks for bugs.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`

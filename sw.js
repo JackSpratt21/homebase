@@ -11,6 +11,7 @@ const FILES = [
   'pages.js',
   'brains.js',
   'team.js',
+  'helpers.js',
   'app.js',
   'saira.woff2',
   'manifest.json',

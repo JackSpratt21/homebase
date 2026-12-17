@@ -940,4 +940,23 @@ summary {
 .form p {
   margin-top: 6px;
 }
-.desk > .solid + .quiet { margin: 12px 0 0 22px; }
+.desk > .solid + .quiet {
+  display: block;
+  margin-top: 4px;
+}
+
+.turn {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.turn.me {
+  color: var(--soft);
+  white-space: pre-wrap;
+}
+.helper > textarea {
+  border: 1px solid var(--ring);
+  border-radius: 3px;
+  padding: 11px 14px;
+  margin-top: 12px;
+}

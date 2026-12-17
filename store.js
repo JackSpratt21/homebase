@@ -208,7 +208,13 @@ const AGENTS = [
     ai: 'Grok',
     brief: 'Find recent facts and the best free tools for this. Give a link for each claim.'
   },
-  { name: 'Designer', ai: 'ChatGPT', brief: 'Decide how it should look, and make any images.' },
+  {
+    name: 'Fact checker',
+    ai: 'Perplexity',
+    brief: 'Check the claims the others made. Give a source for each one.'
+  },
+  { name: 'Designer', ai: 'Stitch', brief: 'Design the screens, and give the HTML and CSS for them.' },
+  { name: 'Artist', ai: 'ChatGPT', brief: 'Make logos and pictures.' },
   {
     name: 'Coder',
     ai: 'Claude',
@@ -219,6 +225,20 @@ const AGENTS = [
     name: 'Writer',
     ai: 'ChatGPT',
     brief: 'Write the README and a short LinkedIn post. Plain words, no waffle.'
+  }
+];
+const HELPERS = [
+  {
+    name: 'Tutor',
+    ai: 'Gemini',
+    brief:
+      'Teach me one small step at a time, in plain words. Ask me one question, wait for my answer, then tell me what I missed.'
+  },
+  {
+    name: 'Tester',
+    ai: 'Claude',
+    brief:
+      'Act like an awkward user. Try strange inputs, empty boxes and double taps. List each problem, how to make it happen and how bad it is. Say what you only suspect and have not proved.'
   }
 ];
 function freshData() {
@@ -242,14 +262,33 @@ function freshData() {
     lastMorning: '',
     boss: { ...BOSS },
     agents: structuredClone(AGENTS),
+    helpers: structuredClone(HELPERS),
+    chats: {},
+    version: 2,
     job: null,
     jobs: []
   };
 }
+// Brings data saved by an older version up to date
+function upgrade(saved) {
+  const d = { ...freshData(), ...saved };
+  if (!saved.version && saved.agents) {
+    const designer = d.agents.find(a => a.name === 'Designer' && a.ai === 'ChatGPT');
+    if (designer)
+      Object.assign(
+        designer,
+        AGENTS.find(a => a.name === 'Designer')
+      );
+    for (const name of ['Artist', 'Fact checker'])
+      if (!d.agents.some(a => a.name === name)) d.agents.push({ ...AGENTS.find(a => a.name === name) });
+    d.version = 2;
+  }
+  return d;
+}
 let db = freshData();
 try {
   const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && saved.notes) db = { ...db, ...saved };
+  if (saved && saved.notes) db = upgrade(saved);
 } catch (e) {
   /* first run, or storage is blocked */
 }

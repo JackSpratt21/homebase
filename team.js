@@ -65,7 +65,7 @@ function drawTeam(view) {
       open: () => edit(a)
     };
   });
-  if (db.agents.length < 8)
+  if (db.agents.length < 10)
     items.push({
       key: 'add',
       title: 'Add an agent',
@@ -275,7 +275,10 @@ function turn(step) {
   };
   const copy = h(
     'button',
-    { className: auto ? 'quiet' : 'solid', onclick: () => sendTo(step.ai, messageFor(step)) },
+    {
+      className: auto ? 'quiet' : 'solid',
+      onclick: () => sendTo(step.ai, messageFor(step), agentOf(step)?.link)
+    },
     `Copy and open ${step.ai}`
   );
   return [
@@ -369,31 +372,49 @@ function finished() {
 }
 function agentForm(agent) {
   const boss = agent === db.boss,
-    isNew = !boss && !db.agents.includes(agent),
-    name = h('input', { value: agent.name, placeholder: 'Such as Tester', disabled: boss }),
+    helper = db.helpers.includes(agent),
+    isNew = !boss && !helper && !db.agents.includes(agent),
+    name = h('input', { value: agent.name, placeholder: 'Such as Tester', disabled: boss || helper }),
     brief = h('textarea', { rows: 5, value: agent.brief, placeholder: 'What this agent does, and how' });
+  const link = h('input', {
+    type: 'url',
+    value: agent.link || '',
+    placeholder: 'https://',
+    autocapitalize: 'off'
+  });
   const ai = h(
       'select',
       null,
       ...Object.keys(AIS).map(x => h('option', { value: x, selected: x === agent.ai }, x))
     ),
     busy = db.job && db.job.steps.some(s => s.agent === agent.name);
+  const close = () => {
+    editingAgent = null;
+    if (helper) go('helper', agent.name);
+    else draw();
+  };
   const store = () => {
     const to = name.value.replace(/[:()*]/g, '').trim();
     if (!to) return say('Give the agent a name.');
-    if (!boss && [db.boss, ...db.agents].some(a => a !== agent && a.name.toLowerCase() === to.toLowerCase()))
+    const url = link.value.trim();
+    if (url && !/^https:\/\/\S+$/.test(url)) return say('The project link should start with https://');
+    if (
+      !boss &&
+      !helper &&
+      [db.boss, ...db.agents].some(a => a !== agent && a.name.toLowerCase() === to.toLowerCase())
+    )
       return say(`You already have a ${to}.`);
-    if (db.job)
+    if (db.job && !helper)
       db.job.steps
         .filter(s => s.agent === agent.name)
         .forEach(s => {
           s.agent = to;
           if (!s.out) s.ai = ai.value;
         });
-    Object.assign(agent, { name: to, ai: ai.value, brief: brief.value.trim() });
+    Object.assign(agent, { name: to, ai: ai.value, brief: brief.value.trim(), link: url });
     if (isNew) db.agents.push(agent);
     save();
-    edit(null);
+    close();
     say(`${to} is ready.`);
   };
   const remove = () => {
@@ -408,14 +429,15 @@ function agentForm(agent) {
       { className: 'form one' },
       h('label', null, 'Name', name),
       h('label', null, 'Runs on', ai),
-      h('label', null, 'Its role', brief)
+      h('label', null, 'Its role', brief),
+      h('label', null, 'Project link, so it opens there and not in a blank chat', link)
     ),
     h(
       'div',
       { className: 'row' },
       h('button', { className: 'solid', onclick: store }, 'Save'),
-      h('button', { className: 'quiet', onclick: () => edit(null) }, 'Cancel'),
-      !isNew && !boss && !busy && db.agents.length > 1
+      h('button', { className: 'quiet', onclick: close }, 'Cancel'),
+      !isNew && !boss && !helper && !busy && db.agents.length > 1
         ? h('button', { className: 'quiet', onclick: remove }, 'Remove')
         : null
     )

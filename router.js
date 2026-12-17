@@ -5,7 +5,10 @@ const AIS = {
   ChatGPT: { url: 'https://chatgpt.com', job: 'Images, questions' },
   Claude: { url: 'https://claude.ai/new', job: 'Code, writing' },
   Gemini: { url: 'https://gemini.google.com/app', job: 'Documents' },
-  Grok: { url: 'https://grok.com', job: 'News, X' }
+  Grok: { url: 'https://grok.com', job: 'News, X' },
+  // These two are for the team, so they don't show when you ask a quick question
+  Stitch: { url: 'https://stitch.withgoogle.com', job: 'App screens', team: true },
+  Perplexity: { url: 'https://www.perplexity.ai', job: 'Sources', team: true }
 };
 const RULES = [
   [
@@ -31,7 +34,7 @@ function pickAI(prompt) {
   return { ai: rule ? rule[0] : 'ChatGPT', prompt };
 }
 
-async function sendTo(ai, prompt) {
+async function sendTo(ai, prompt, link) {
   // Copy first. Once the other app opens, the browser blocks it.
   let copied = true;
   try {
@@ -39,7 +42,7 @@ async function sendTo(ai, prompt) {
   } catch (e) {
     copied = false;
   }
-  window.open(AIS[ai].url, '_blank');
+  window.open(link || AIS[ai].url, '_blank');
   say(copied ? `Copied. Paste it into ${ai}.` : `Opened ${ai}, but copying was blocked.`);
 }
 
@@ -50,14 +53,16 @@ function offer(text) {
     h(
       'div',
       { className: 'chips' },
-      ...Object.keys(AIS).map(name =>
-        h(
-          'button',
-          { className: name === ai ? 'picked' : '', onclick: () => sendTo(name, prompt) },
-          h('b', null, name),
-          h('span', null, AIS[name].job)
+      ...Object.keys(AIS)
+        .filter(name => !AIS[name].team)
+        .map(name =>
+          h(
+            'button',
+            { className: name === ai ? 'picked' : '', onclick: () => sendTo(name, prompt) },
+            h('b', null, name),
+            h('span', null, AIS[name].job)
+          )
         )
-      )
     )
   );
 }
