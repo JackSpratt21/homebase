@@ -265,6 +265,7 @@ const HELPERS = [
 ];
 // Puts a summary in each topic, but never over a note you already have
 function addSummaries(notes) {
+  if (typeof SUMMARIES === 'undefined') return;
   const taken = new Set(Object.keys(notes).map(t => t.toLowerCase()));
   for (const title in SUMMARIES) {
     const [parent, topic, text] = SUMMARIES[title];
@@ -329,7 +330,7 @@ function upgrade(saved) {
     if (!d.helpers.some(a => a.name === 'Lecture expert'))
       d.helpers.push({ ...HELPERS.find(a => a.name === 'Lecture expert') });
   }
-  if ((saved.version || 0) < 4) {
+  if ((saved.version || 0) < 4 && typeof SUMMARIES !== 'undefined') {
     addSummaries(d.notes);
     const swap = (title, from, to) => {
       if (d.notes[title]) d.notes[title].text = d.notes[title].text.replace(from, to);

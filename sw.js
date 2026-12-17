@@ -20,14 +20,17 @@ const FILES = [
   'icon.png'
 ];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open('homebase').then(c => c.addAll(FILES)));
+  e.waitUntil(
+    caches.open('homebase').then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+  );
   self.skipWaiting();
 });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // no-cache asks GitHub if the file changed, so an update never mixes old and new files
+    fetch(e.request.url, { cache: 'no-cache' })
       .then(r => {
         if (r.ok) {
           const copy = r.clone();
