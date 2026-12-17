@@ -12,7 +12,33 @@ const PAGE_RULES =
   "it is one HTML file with its CSS and JavaScript inside, and it works on a phone, a tablet and a PC just by opening it. Use plain JavaScript, with no React, npm or build tools, unless the job asks for them. Keep the user's data in localStorage. Never say something was tested unless you really ran it.";
 const KEY_RULES =
   "Only if it cannot work without an API key, read it with localStorage.getItem('key:NAME'), where NAME is the service, and show a small box to paste it in when it is missing. Never write a real or made-up key in the code. The boss then adds a line to the verdict for each one, like this: KEY: NAME | https://where-to-get-one";
+// Jobs about me (a portfolio, CV or LinkedIn post) get my real projects, so the team doesn't make them up
+const PROJECT_LINKS = {
+  'Homebase dashboard': 'https://jackspratt21.github.io/homebase/ (code: https://github.com/JackSpratt21/homebase)'
+};
+function aboutMe(goal) {
+  if (!/\b(portfolio|my projects|cv|resume|résumé|linkedin|about me|showcase|personal (site|website))\b/i.test(goal))
+    return '';
+  const list = inFolder('Projects')
+    .filter(t => !db.notes[t].parent && !db.notes[t].app && db.notes[t].stage !== 'Idea')
+    .map(t => {
+      const text = db.notes[t].text
+        .replace(/\[\[([^\]]+)\]\]/g, '$1')
+        .replace(/\n## To do[\s\S]*$/, '')
+        .replace(/^- \[[ x]\] .*$/gm, '')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim()
+        .slice(0, 1200);
+      return `### ${t}${PROJECT_LINKS[t] ? `\nLink: ${PROJECT_LINKS[t]}` : ''}\n${text}`;
+    });
+  return list.length
+    ? `\n\nMy real projects. Use these, with their real names, details and links, and don't invent others. Every project link must go to the real link given here or open a section on the same page, never to another page of the site:\n\n${list.join('\n\n')}${db.settings.name ? `\n\nMy name: ${db.settings.name}` : ''}\nMy GitHub: https://github.com/JackSpratt21`
+    : '';
+}
 const houseRules = job =>
+  aboutMe(job.goal || '').trimStart() + (aboutMe(job.goal || '') ? '\n\n' : '') +
+  houseRulesOnly(job);
+const houseRulesOnly = job =>
   job.type === 'answer'
     ? 'House rules: this is a written job, so there is nothing to build. Use plain words. Never say something was checked unless you really checked it.'
     : job.type === 'homebase'
@@ -180,6 +206,38 @@ function bridge(data) {
   );
   addEventListener('unhandledrejection', e =>
     tell({ error: String((e.reason && e.reason.message) || e.reason) })
+  );
+  // The page runs inside Homebase, so a link to another page of it (like projects.html, / or "")
+  // would load Homebase in the frame. Links within the page scroll, outside links open a new tab,
+  // and anything else says it isn't there.
+  const toast = text => {
+    const t = document.createElement('div');
+    t.textContent = text;
+    t.style.cssText =
+      'position:fixed;left:50%;bottom:20px;transform:translateX(-50%);max-width:90%;padding:10px 16px;' +
+      'background:#222;color:#fff;font:15px sans-serif;border-radius:6px;z-index:2147483647';
+    document.body.append(t);
+    setTimeout(() => t.remove(), 3500);
+  };
+  addEventListener(
+    'click',
+    e => {
+      const a = e.target.closest && e.target.closest('a[href]');
+      if (!a || e.defaultPrevented) return;
+      const href = a.getAttribute('href').trim();
+      if (/^(mailto|tel|data|blob|javascript):/i.test(href) || a.hasAttribute('download')) return;
+      e.preventDefault();
+      if (href.startsWith('#')) {
+        const id = decodeURIComponent(href.slice(1)),
+          to = id ? document.getElementById(id) || document.querySelector(`[name="${CSS.escape(id)}"]`) : null;
+        if (to) to.scrollIntoView({ behavior: 'smooth' });
+        else if (!id) scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+      if (/^https?:\/\//i.test(href)) return void open(href, '_blank', 'noopener');
+      toast("That link goes to a page that isn't part of this app yet.");
+    },
+    false
   );
   addEventListener('load', () =>
     setTimeout(
