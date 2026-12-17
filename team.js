@@ -216,6 +216,7 @@ async function runTeam() {
     if (route().page !== 'team') speak('Your team has finished the job.');
   } catch (e) {
     if (running === me) running = null;
+    if (db.job !== job || !currentStep()) return; // deleted or finished while it was working
     show();
     say(
       e.name === 'AbortError'
@@ -362,7 +363,14 @@ function turn(active) {
         `Round ${rounds.indexOf(roundOf(step))} of ${rounds.length - 1}${several ? '. These work at the same time, so start them all.' : ''}`
       );
   const rest = [
-    h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: dropJob }, 'Stop the job')),
+    h(
+      'div',
+      { className: 'row' },
+      steps.some(s => s.out && !s.kind)
+        ? h('button', { className: 'quiet', onclick: finishNow }, 'Finish now')
+        : null,
+      h('button', { className: 'quiet', onclick: dropJob }, 'Delete this job')
+    ),
     ...(plan
       ? []
       : [
@@ -394,6 +402,7 @@ function turn(active) {
             { className: 'working' },
             `${brain()} is doing ${mine.length > 1 ? 'these together' : 'this one'}`
           ),
+          soft('Big jobs can take a few minutes.'),
           h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here')
         ]
       : [
@@ -415,8 +424,16 @@ function turn(active) {
     ...rest
   ].filter(Boolean);
 }
+// Ends the job with the answers so far. Nothing is lost, the turns left are just skipped.
+function finishNow() {
+  for (const s of db.job.steps) if (!s.out) s.skipped = true;
+  stopTeam();
+  save();
+  draw();
+  say('Finished with the answers so far. Save it, or start a new job.');
+}
 function dropJob() {
-  if (confirm('Stop this job and clear its answers?')) {
+  if (confirm('Delete this job and all its answers?')) {
     stopTeam();
     db.job = null;
     save();

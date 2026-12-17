@@ -99,7 +99,29 @@ async function askPC(prompt, signal) {
   return ((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }
 
+// Gives up after a few minutes, so a stuck answer can't hold up the whole job
+const TOO_LONG = 4 * 60000;
 async function ask(prompt, signal) {
+  const limit = new AbortController(),
+    stop = () => limit.abort();
+  let late = false;
+  const t = setTimeout(() => {
+    late = true;
+    stop();
+  }, TOO_LONG);
+  signal.addEventListener('abort', stop);
+  try {
+    return await askNow(prompt, limit.signal);
+  } catch (e) {
+    if (late && !signal.aborted)
+      throw new Error(`${brain()} took too long. Try again, do it by hand, or finish without it.`);
+    throw e;
+  } finally {
+    clearTimeout(t);
+    signal.removeEventListener('abort', stop);
+  }
+}
+async function askNow(prompt, signal) {
   if (keys.use === 'My PC') return askPC(prompt, signal);
   try {
     return await askGemini(prompt, signal);
