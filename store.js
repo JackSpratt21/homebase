@@ -1,0 +1,275 @@
+// Saved data, starter notes and date helpers.
+// Notes live in localStorage, so nothing personal should go in this file.
+'use strict';
+
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December'
+];
+const FOLDERS = ['College', 'Projects', 'Life', 'Daily'];
+const STAGES = ['Idea', 'Doing', 'Done'];
+const SPLIT = ['Chest and back', 'Shoulders and arms', 'Legs'];
+
+/* ----- Dates are stored as text like 2027-01-04, which sorts in the right order ----- */
+const pad = n => String(n).padStart(2, '0');
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromKey = k => {
+  const [y, m, d] = k.split('-').map(Number);
+  return new Date(y, m - 1, d);
+};
+const daysUntil = k => Math.round((fromKey(k) - fromKey(dayKey())) / 86400000);
+const shortDate = k => {
+  const d = fromKey(k);
+  return `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+};
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+function dueText(k) {
+  const n = daysUntil(k);
+  return n < 0
+    ? plural(-n, 'day') + ' late'
+    : n === 0
+      ? 'today'
+      : n === 1
+        ? 'tomorrow'
+        : n < 15
+          ? `in ${n} days`
+          : shortDate(k);
+}
+/* Turns "today", "friday" or "11 jan" into a date, or null if it can't */
+function parseDate(text) {
+  const s = text
+      .toLowerCase()
+      .trim()
+      .replace(/^(on|the|next)\s+/, ''),
+    d = new Date();
+  if (s === 'today') return dayKey(d);
+  if (s === 'tomorrow') {
+    d.setDate(d.getDate() + 1);
+    return dayKey(d);
+  }
+  const w = DAYS.findIndex(x => s.length > 2 && x.toLowerCase().startsWith(s));
+  if (w >= 0) {
+    d.setDate(d.getDate() + ((w - d.getDay() + 7) % 7 || 7));
+    return dayKey(d);
+  }
+  const a = s.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?([a-z]{3,})$/),
+    b = s.match(/^([a-z]{3,})\s+(\d{1,2})(?:st|nd|rd|th)?$/);
+  if (!a && !b) return null;
+  const day = +(a ? a[1] : b[2]),
+    m = MONTHS.findIndex(x => x.toLowerCase().startsWith(a ? a[2] : b[1]));
+  if (m < 0) return null;
+  const r = new Date(d.getFullYear(), m, day);
+  if (r.getMonth() !== m) return null;
+  if (dayKey(r) < dayKey(d)) r.setFullYear(r.getFullYear() + 1);
+  return dayKey(r);
+}
+
+/* ----- Starter notes: [folder, text, project stage]. After the first run, edit them in the app, not here ----- */
+const ASK = '\n\n## Explain it out loud\n';
+const STARTER = {
+  'Start here': [
+    'Life',
+    `Everything here is a note, and every note can have its own orbit.
+
+## How it works
+- Closer to the middle means it is due sooner.
+- Tap a dot to go inside it. A module holds its tasks, lectures and links.
+- A line starting with \`- [ ]\` is a task. Add \`@2027-01-11\` to give it a due date.
+- Put a title in double square brackets to link to it, like [[Study plan]].
+
+## Things to say or type
+- **my day**
+- **quiz me on C**
+- **add lab report to C Programming due Friday**
+- **new lecture pointers in C Programming**
+- **finished** and what you did`
+  ],
+  Inbox: ['Life', `Quick tasks land here.\n\n- [ ] Read [[Start here]]`],
+  'Study plan': [
+    'College',
+    `One topic a morning, then explain it out loud without notes.
+
+## C
+- [ ] [[C Programming]]: setup, variables and loops @2026-12-28
+- [ ] [[C Programming]]: functions @2026-12-29
+- [ ] [[C Programming]]: arrays @2026-12-30
+- [ ] [[C Programming]]: strings @2026-12-31
+- [ ] [[C Programming]]: pointers @2027-01-04
+- [ ] [[C Programming]]: pointers with arrays @2027-01-05
+- [ ] [[C Programming]]: structs and malloc @2027-01-06
+
+## The rest
+- [ ] [[Probability and Statistics]]: basics @2027-01-07
+- [ ] [[Probability and Statistics]]: distributions @2027-01-08
+- [ ] [[Object-Oriented Programming]]: inheritance @2027-01-11
+- [ ] [[Object-Oriented Programming]]: interfaces @2027-01-12
+- [ ] [[Object-Oriented Programming]]: collections and exceptions @2027-01-13
+- [ ] [[NoSQL Data Architectures]]: MongoDB queries @2027-01-14
+- [ ] [[Systems Scripting]]: basics @2027-01-15
+
+[[OO Analysis and Design]] can wait until term starts.`
+  ],
+  'C Programming': [
+    'College',
+    `Part of the [[Study plan]].${ASK}- What is a pointer?\n- What is the difference between an array and a pointer?\n- What does malloc do, and why do you need free?\n\n## First program\n\`\`\`\n#include <stdio.h>\n\nint main(void) {\n    printf("Hello\\n");\n    return 0;\n}\n\`\`\``
+  ],
+  'Object-Oriented Programming': [
+    'College',
+    `Part of the [[Study plan]]. Carries on from first semester Java, and feeds into [[OO Analysis and Design]].${ASK}- What is inheritance?\n- When would you use an interface?\n- What is an exception?`
+  ],
+  'NoSQL Data Architectures': [
+    'College',
+    `Part of the [[Study plan]]. The [[Training Booking site]] already uses MongoDB.${ASK}- How is a document different from a table row?\n- When would you pick NoSQL over SQL?`
+  ],
+  'Probability and Statistics': [
+    'College',
+    `Part of the [[Study plan]]. Little and often.${ASK}- What does conditional probability mean?\n- What does a standard deviation tell you?`
+  ],
+  'Systems Scripting': [
+    'College',
+    `Part of the [[Study plan]].\n\n- [ ] Find out which language this module uses${ASK}- Why write a script instead of doing it by hand?`
+  ],
+  'OO Analysis and Design': [
+    'College',
+    `Mostly UML. Links to [[Object-Oriented Programming]].${ASK}- What does a class diagram show?\n- What does a use case describe?`
+  ],
+  'Homebase dashboard': [
+    'Projects',
+    `My dashboard and notebook, running on an old iPad. The [[AI team room]] is built in.\n\n- [x] Build the first version\n- [x] Redesign the home screen\n- [ ] Put it on GitHub Pages\n- [ ] Add it to the iPad home screen\n- [ ] Connect it to an AI model on the PC`,
+    'Doing'
+  ],
+  'AI team room': [
+    'Projects',
+    `One place for agents from different AIs. The boss splits up a job, each agent does its part, and the boss signs it off.\n\n- [x] Pick the right AI for a prompt\n- [x] Pass a job from one agent to the next\n- [ ] Run one agent on the PC, so it answers by itself`,
+    'Doing'
+  ],
+  'Training Booking site': [
+    'Projects',
+    `Rebuild of a college project for [[Internships]]. Uses MongoDB, see [[NoSQL Data Architectures]].\n\n- [ ] Add logins\n- [ ] Write tests\n- [ ] Put it online with a live link`,
+    'Idea'
+  ],
+  'Horse app': [
+    'Projects',
+    `Already built. One for [[Internships]].\n\n- [ ] Back up the phone it runs on\n- [ ] Write a page explaining how it works`,
+    'Doing'
+  ],
+  'C memory visualiser': [
+    'Projects',
+    `Draws variables and pointers as boxes and arrows. Goes with [[C Programming]].\n\n- [ ] Draw variables and arrays @2026-12-30\n- [ ] Draw pointers @2027-01-04\n- [ ] Show malloc and free @2027-01-06`,
+    'Idea'
+  ],
+  'Oral trainer': [
+    'Projects',
+    `Asks questions about code out loud, like an oral review.\n\n- [ ] Decide the first small version`,
+    'Idea'
+  ],
+  'LinkedIn helper': [
+    'Projects',
+    `Drafts a post when a project is finished. Goes with [[Internships]].\n\n- [ ] Decide the first small version`,
+    'Idea'
+  ],
+  Internships: [
+    'Projects',
+    `Built on finished projects: [[Homebase dashboard]], [[Horse app]].\n\n- [ ] Update LinkedIn with finished projects @2027-01-11\n- [ ] Tidy GitHub profile`,
+    'Doing'
+  ],
+  Gym: [
+    'Life',
+    `Arnold split: chest and back, shoulders and arms, legs.\n\nLog a session with **gym done**, and a weigh-in with **weight** and the number.`
+  ]
+};
+
+/* ----- Load and save ----- */
+const KEY = 'homebase';
+const BOSS = {
+  name: 'Boss',
+  ai: 'Gemini',
+  brief: 'You run the team. Only use the agents a job really needs.'
+};
+const AGENTS = [
+  {
+    name: 'Planner',
+    ai: 'ChatGPT',
+    brief: 'Break the idea into small steps and say what finished looks like.'
+  },
+  {
+    name: 'Researcher',
+    ai: 'Grok',
+    brief: 'Find recent facts and the best free tools for this. Give a link for each claim.'
+  },
+  { name: 'Designer', ai: 'ChatGPT', brief: 'Decide how it should look, and make any images.' },
+  {
+    name: 'Coder',
+    ai: 'Claude',
+    brief: 'Write the code. Explain anything I would have to defend in an interview.'
+  },
+  { name: 'Reviewer', ai: 'Gemini', brief: 'Look for bugs, mistakes and missing parts. List the fixes.' },
+  {
+    name: 'Writer',
+    ai: 'ChatGPT',
+    brief: 'Write the README and a short LinkedIn post. Plain words, no waffle.'
+  }
+];
+function freshData() {
+  const notes = {};
+  for (const t in STARTER)
+    notes[t] = { folder: STARTER[t][0], text: STARTER[t][1], stage: STARTER[t][2] || 'Idea' };
+  return {
+    notes,
+    settings: {
+      name: '',
+      town: 'Cork',
+      lat: 51.898,
+      lon: -8.473,
+      goal: null,
+      goalDate: '',
+      hoover: 'Start hoover'
+    },
+    gym: { next: 0, last: '' },
+    weights: [],
+    weather: null,
+    lastMorning: '',
+    boss: { ...BOSS },
+    agents: structuredClone(AGENTS),
+    job: null,
+    jobs: []
+  };
+}
+let db = freshData();
+try {
+  const saved = JSON.parse(localStorage.getItem(KEY));
+  if (saved && saved.notes) db = { ...db, ...saved };
+} catch (e) {
+  /* first run, or storage is blocked */
+}
+function save() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(db));
+  } catch (e) {
+    document.getElementById('reply').textContent =
+      'Could not save. This browser is blocking storage or it is full.';
+  }
+}
+
+// h('button', { onclick: fn }, 'Text') makes an element
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const k in props || {}) {
+    if (k in el) el[k] = props[k];
+    else el.setAttribute(k, props[k]);
+  }
+  el.append(...kids.filter(x => x !== null && x !== undefined && x !== false));
+  return el;
+}
+const $ = id => document.getElementById(id);

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Homebase" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#05080f" />
+    <title>Homebase</title>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icon.png" />
+    <link rel="icon" href="icon.png" />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main id="view"></main>
+    <footer class="dock">
+      <div class="talk">
+        <p id="reply" aria-live="polite"></p>
+        <div id="offer"></div>
+        <form id="ask">
+          <button type="button" id="mic" aria-label="Talk">
+            <svg viewBox="0 0 34 26" aria-hidden="true">
+              <path d="M2 11v4M8 7v12M14 2v22M20 6v14M26 9v8M32 12v2" />
+            </svg>
+          </button>
+          <input
+            id="command"
+            aria-label="Tell Homebase what to do"
+            placeholder="Tap and talk, or type"
+            autocomplete="off"
+            autocapitalize="off"
+          />
+        </form>
+      </div>
+      <div class="tools">
+        <button id="day">My day</button>
+        <button id="toTeam">AI team</button>
+        <button id="toFind">Find</button>
+        <button id="timer">Focus 25</button>
+        <button id="hoover">Hoover</button>
+        <button id="toSettings">Settings</button>
+        <span id="smallClock"></span>
+      </div>
+    </footer>
+    <script src="store.js"></script>
+    <script src="notes.js"></script>
+    <script src="router.js"></script>
+    <script src="assistant.js"></script>
+    <script src="orbit.js"></script>
+    <script src="pages.js"></script>
+    <script src="team.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
