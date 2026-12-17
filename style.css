@@ -1132,3 +1132,72 @@ summary {
 .horse-live a {
   color: inherit;
 }
+.office-door {
+  display: block;
+  margin-bottom: 12px;
+}
+.desks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin: 14px 0 18px;
+}
+.person {
+  display: grid;
+  grid-template-columns: 40px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  opacity: 0.45;
+}
+.person.in {
+  opacity: 1;
+  border-color: var(--ring);
+}
+.person.now {
+  border-color: var(--first);
+}
+.person .face {
+  grid-row: span 3;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--line);
+  color: var(--purple);
+  font-weight: 600;
+}
+.person.boss .face {
+  color: var(--first);
+}
+.person b {
+  font-weight: 500;
+}
+.person span:not(.face),
+.person i {
+  font-size: 13px;
+  color: var(--soft);
+  font-style: normal;
+}
+.person.now i {
+  color: var(--first);
+}
+.office .turn b .soft {
+  font-weight: 300;
+}
+.office > textarea {
+  width: 100%;
+  border: 1px solid var(--ring);
+  border-radius: 3px;
+  padding: 11px 14px;
+  margin: 12px 0;
+}
+.office .tick {
+  display: block;
+  margin-bottom: 12px;
+  color: var(--soft);
+}

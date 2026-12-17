@@ -78,7 +78,7 @@ function drawTeam(view) {
           : 'projects';
     return {
       key: a.name,
-      title: `${a.name}, ${a.ai}`,
+      title: `${whoIs(a)} (${a.ai})`,
       kind,
       first: now,
       size: now ? 12 : 10,
@@ -96,10 +96,18 @@ function drawTeam(view) {
       open: () => edit({ name: '', ai: 'ChatGPT', brief: '' })
     });
   sky = new Orbit(box, {
-    centre: { title: `Boss, ${db.boss.ai}`, on: !!step && !!step.kind, open: () => edit(db.boss) },
+    centre: { title: `${whoIs(db.boss)} (${db.boss.ai})`, on: !!step && !!step.kind, open: () => edit(db.boss) },
     rings: [{ name: '', items }],
     margin: [40, 0, 0, 0]
   });
+  if (!editingAgent)
+    panel.append(
+      h(
+        'button',
+        { className: 'quiet office-door', onclick: () => go('office') },
+        'The office: ask the whole team what they think ›'
+      )
+    );
   panel.append(
     ...(editingAgent ? agentForm(editingAgent) : !db.job ? newJob() : step ? turn(active) : finished())
   );
@@ -601,6 +609,7 @@ function agentForm(agent) {
     helper = db.helpers.includes(agent),
     isNew = !boss && !helper && !db.agents.includes(agent),
     name = h('input', { value: agent.name, placeholder: 'Such as Tester', disabled: boss || helper }),
+    person = h('input', { value: personOf(agent), placeholder: 'Such as Niamh' }),
     brief = h('textarea', { rows: 5, value: agent.brief, placeholder: 'What this agent does, and how' });
   const link = h('input', {
     type: 'url',
@@ -637,7 +646,13 @@ function agentForm(agent) {
           s.agent = to;
           if (!s.out) s.ai = ai.value;
         });
-    Object.assign(agent, { name: to, ai: ai.value, brief: brief.value.trim(), link: url });
+    Object.assign(agent, {
+      name: to,
+      person: person.value.replace(/[:()*,]/g, '').trim(),
+      ai: ai.value,
+      brief: brief.value.trim(),
+      link: url
+    });
     if (isNew) db.agents.push(agent);
     save();
     close();
@@ -653,7 +668,8 @@ function agentForm(agent) {
     h(
       'div',
       { className: 'form one' },
-      h('label', null, 'Name', name),
+      h('label', null, 'Their name', person),
+      h('label', null, 'Role', name),
       h('label', null, 'Runs on', ai),
       h('label', null, 'Its role', brief),
       h('label', null, 'Project link, so it opens there and not in a blank chat', link)

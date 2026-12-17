@@ -246,6 +246,7 @@ const PAGES = {
   orbit: drawInside,
   note: drawNote,
   team: drawTeam,
+  office: drawOffice,
   find: drawFind,
   settings: drawSettings,
   helper: drawHelper,
@@ -291,7 +292,7 @@ function handle(text, aloud) {
   if (location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'settings', 'find', 'helper'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'settings', 'find', 'helper'].includes(p) && !editing) draw(true);
   }
 }
 $('ask').onsubmit = e => {
