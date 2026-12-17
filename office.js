@@ -36,7 +36,7 @@ function meetingPrompt(agent, m) {
   return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
-const canAuto = (agent, m) => !!brain() && (m.gemini || doesItself(agent.ai));
+const canAuto = (agent, m) => !!brain() && (m.gemini || doesItself(aiFor(agent)));
 const nextUp = m => m.queue[0] && memberOf(m.queue[0]);
 
 function addTurn(m, agent, text, standIn) {
@@ -218,7 +218,7 @@ function drawOffice(view) {
       h('button', { className: 'quiet', onclick: () => meetingBusy && meetingBusy.abort() }, 'Pause')
     );
   } else if (a) {
-    const box = h('textarea', { rows: 5, placeholder: `Paste ${a.ai}'s answer here` });
+    const box = h('textarea', { rows: 5, placeholder: `Paste ${aiFor(a)}'s answer here` });
     box.setAttribute('aria-label', 'Answer');
     page.append(
       h('h2', null, `${whoIs(a)}'s turn`),
@@ -228,7 +228,7 @@ function drawOffice(view) {
         brain()
           ? h('button', { className: 'solid', onclick: () => { m.gemini = true; save(); runMeeting(); } }, `Let ${brain()} answer`)
           : null,
-        h('button', { className: brain() ? 'quiet' : 'solid', onclick: () => sendTo(a.ai, meetingPrompt(a, m), a.link) }, `Copy and open ${a.ai}`)
+        h('button', { className: brain() ? 'quiet' : 'solid', onclick: () => sendTo(aiFor(a), meetingPrompt(a, m), aiFor(a) === a.ai ? a.link : '') }, `Copy and open ${aiFor(a)}`)
       ),
       box,
       h(

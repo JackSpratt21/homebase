@@ -6,6 +6,78 @@
 
 let editingAgent = null;
 const workers = () => db.agents.map(a => a.name);
+
+/* ----- Backup AIs: when one runs out of free messages, its turns go to the backup ----- */
+const BACKUPS = {
+  Boss: 'ChatGPT',
+  Planner: 'Gemini',
+  Researcher: 'Perplexity',
+  'Fact checker': 'Grok',
+  Designer: 'ChatGPT',
+  Artist: 'Gemini',
+  Coder: 'DeepSeek',
+  'Second coder': 'Mistral',
+  Reviewer: 'Mistral',
+  'Security checker': 'Claude',
+  Writer: 'Claude',
+  Tutor: 'ChatGPT',
+  Tester: 'DeepSeek',
+  'Lecture expert': 'Gemini'
+};
+const backupOf = a => (a && (a.backup || BACKUPS[a.name])) || (a && a.ai === 'Gemini' ? 'ChatGPT' : 'Gemini');
+// AIs you said are out of messages today
+const outToday = () => (db.out && db.out.day === dayKey() ? db.out.ais : []);
+function aiFor(agent) {
+  let ai = agent.ai;
+  const seen = new Set();
+  while (outToday().includes(ai) && !seen.has(ai)) {
+    seen.add(ai);
+    ai = ai === agent.ai ? backupOf(agent) : 'Gemini';
+  }
+  return ai;
+}
+function switchStep(step, to, allDay) {
+  const from = step.ai;
+  if (allDay) {
+    db.out = { day: dayKey(), ais: [...new Set([...outToday(), from])] };
+    db.job.steps
+      .filter(s => !s.out && !s.skipped && s.ai === from)
+      .forEach(s => {
+        s.was = s.was || s.ai;
+        s.ai = s === step ? to : aiFor(agentOf(s) || { ai: from, name: s.agent });
+      });
+  }
+  step.was = step.was || from;
+  step.ai = to;
+  save();
+  carryOn();
+}
+function backupRow(step) {
+  const agent = agentOf(step) || { name: step.agent, ai: step.ai },
+    alt = step.was ? step.was : backupOf(agent) === step.ai ? agent.ai : backupOf(agent);
+  const pick = h(
+      'select',
+      { onchange: () => pick.value && switchStep(step, pick.value, allDay.checked) },
+      h('option', { value: '' }, 'Or pick another AI'),
+      ...Object.keys(AIS)
+        .filter(x => x !== step.ai)
+        .map(x => h('option', { value: x }, x))
+    ),
+    allDay = h('input', { type: 'checkbox', checked: !step.was });
+  pick.setAttribute('aria-label', 'Pick another AI');
+  return h(
+    'div',
+    { className: 'backup' },
+    step.was ? soft(`Switched from ${step.was}.`) : soft(`${step.ai} out of free messages?`),
+    h(
+      'div',
+      { className: 'row' },
+      h('button', { className: 'quiet', onclick: () => switchStep(step, alt, !step.was && allDay.checked) }, step.was ? `Go back to ${alt}` : `Use ${alt} instead`),
+      pick
+    ),
+    step.was ? null : h('label', { className: 'tick' }, allDay, ` ${step.ai} is out for today, so use backups for all its turns`)
+  );
+}
 const agentOf = step => (step.kind ? db.boss : db.agents.find(a => a.name === step.agent));
 const roundOf = step => step.round ?? db.job.steps.indexOf(step);
 const currentStep = () => db.job && db.job.steps.find(s => !s.out && !s.skipped);
@@ -53,7 +125,7 @@ function readPlan(text) {
     const together = m[1] && m[1] === number && !steps.some(s => s.round === round && s.agent === agent.name);
     if (!together) round++;
     number = m[1] || null;
-    steps.push({ agent: agent.name, ai: agent.ai, task: m[3].trim(), out: '', round });
+    steps.push({ agent: agent.name, ai: aiFor(agent), task: m[3].trim(), out: '', round });
   }
   return steps;
 }
@@ -135,7 +207,7 @@ function newJob() {
       goal: goal.value.trim(),
       type: type.value,
       day: dayKey(),
-      steps: [{ agent: 'Boss', ai: db.boss.ai, kind: 'plan', out: '', round: 0 }]
+      steps: [{ agent: 'Boss', ai: aiFor(db.boss), kind: 'plan', out: '', round: 0 }]
     };
     save();
     draw();
@@ -177,7 +249,7 @@ function accept(step, text, by) {
     if (!tasks.length) return false;
     steps.push(...tasks, {
       agent: 'Boss',
-      ai: db.boss.ai,
+      ai: aiFor(db.boss),
       kind: 'review',
       out: '',
       round: tasks[tasks.length - 1].round + 1
@@ -324,10 +396,11 @@ function agentTurn(step, several, auto) {
       'button',
       {
         className: auto ? 'quiet' : 'solid',
-        onclick: () => sendTo(step.ai, messageFor(step), agentOf(step)?.link)
+        onclick: () => sendTo(step.ai, messageFor(step), agentOf(step)?.ai === step.ai ? agentOf(step)?.link : '')
       },
       `Copy and open ${step.ai}`
     ),
+    backupRow(step),
     step.ai === 'DeepSeek'
       ? soft('DeepSeek keeps what you send in China, so nothing private in this one.')
       : null,
@@ -457,7 +530,7 @@ function dropJob() {
 // Gives the finished work back to the boss, to fix something or change it
 function askBoss(ask) {
   const last = Math.max(...db.job.steps.map(roundOf));
-  db.job.steps.push({ agent: 'Boss', ai: db.boss.ai, kind: 'review', ask, out: '', round: last + 1 });
+  db.job.steps.push({ agent: 'Boss', ai: aiFor(db.boss), kind: 'review', ask, out: '', round: last + 1 });
   save();
   carryOn();
 }
@@ -622,6 +695,11 @@ function agentForm(agent) {
       null,
       ...Object.keys(AIS).map(x => h('option', { value: x, selected: x === agent.ai }, x))
     ),
+    backup = h(
+      'select',
+      null,
+      ...Object.keys(AIS).map(x => h('option', { value: x, selected: x === backupOf(agent) }, x))
+    ),
     busy = db.job && db.job.steps.some(s => s.agent === agent.name);
   const close = () => {
     editingAgent = null;
@@ -650,6 +728,7 @@ function agentForm(agent) {
       name: to,
       person: person.value.replace(/[:()*,]/g, '').trim(),
       ai: ai.value,
+      backup: backup.value,
       brief: brief.value.trim(),
       link: url
     });
@@ -671,6 +750,7 @@ function agentForm(agent) {
       h('label', null, 'Their name', person),
       h('label', null, 'Role', name),
       h('label', null, 'Runs on', ai),
+      h('label', null, 'Backup AI, for when that one runs out', backup),
       h('label', null, 'Its role', brief),
       h('label', null, 'Project link, so it opens there and not in a blank chat', link)
     ),

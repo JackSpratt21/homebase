@@ -1235,3 +1235,18 @@ summary {
     display: none;
   }
 }
+.backup {
+  margin: 10px 0;
+}
+.backup .row {
+  align-items: center;
+  flex-wrap: wrap;
+}
+.backup select {
+  max-width: 200px;
+}
+.backup .tick {
+  display: block;
+  color: var(--soft);
+  font-size: 15px;
+}
