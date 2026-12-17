@@ -10,7 +10,7 @@ Everything I'm working on is a dot. The closer a dot is to the middle, the soone
 
 There's also an AI team room. I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok, DeepSeek and a few more). Each one sees what was done before it, and agents that don't need each other can work at the same time, like one AI writing a feature while another debugs the last one. There are two ways to run it: copy and paste through the normal free apps, or connect a free Gemini key (or a model on my PC with Ollama) and let it run by itself.
 
-The College screen has two helpers of its own: a Tutor that gives practice oral reviews from my notes, and a Tester that looks for bugs.
+Each college topic starts with a short summary (general ones, written with AI) and I add my lecture notes under it. The College screen also has a Tutor for practice oral reviews, a Tester that looks for bugs, and a Lecture expert that answers from my slides.
 
 The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app.
 

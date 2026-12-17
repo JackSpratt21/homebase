@@ -235,7 +235,8 @@ function drawInside(view, title) {
   const open = openTasksOf(title),
     all = note.folder === 'College' ? moduleTasks(title) : tasksIn(title),
     kids = childrenOf(title),
-    clean = t => firstUpper(t.text.replace(title + ': ', ''));
+    clean = t => firstUpper(t.text.replace(title + ': ', '')),
+    noteFor = t => kids.find(k => db.notes[k].topic === clean(t)) || findNote(clean(t));
   const linked = [...new Set([...linksIn(note.text).map(findNote), ...backlinks(title)])]
     .filter(t => t && t !== title && !kids.includes(t) && t !== note.parent && db.notes[t].folder !== 'Daily')
     .slice(0, isWide() ? 7 : 4);
@@ -252,16 +253,21 @@ function drawInside(view, title) {
     first: i === 0,
     size: i === 0 ? 9 : 7,
     dive: false,
-    open: () => pick(t)
+    // A topic with notes opens straight away
+    open: () => (noteFor(t) ? go('note', noteFor(t)) : pick(t))
   }));
+  // Topics still to do are already dots on the inner ring
+  const shown = open.slice(0, tasks.length).map(noteFor);
   const notes = kids
-    .slice(0, 6)
+    .filter(t => !shown.includes(t))
+    .sort((a, b) => !!db.notes[a].summary - !!db.notes[b].summary)
+    .slice(0, 7)
     .map(t => ({ title: t, kind: note.folder.toLowerCase(), open: () => go('note', t) }));
   notes.push({ key: 'add', title: `Add a ${kid}`, kind: 'add', size: 6, dive: false, open: add });
   const detail = h('div', { className: 'corner first detail' }),
     up = note.parent || note.folder;
   function pick(t) {
-    const old = t && findNote(clean(t));
+    const old = t && noteFor(t);
     detail.replaceChildren(
       ...(t
         ? [
@@ -285,7 +291,7 @@ function drawInside(view, title) {
               h(
                 'button',
                 { onclick: () => (old ? go('note', old) : say(makeNote(clean(t), note.folder, title))) },
-                old ? 'Open notes' : 'Write notes'
+                old ? 'Read notes' : 'Write notes'
               )
             )
           ]
@@ -353,7 +359,7 @@ function drawInside(view, title) {
     avoid: homeAvoid,
     rings: [
       { name: 'To do', items: tasks },
-      { name: note.folder === 'College' ? 'Lectures' : 'Notes', items: notes },
+      { name: note.folder === 'College' ? 'Topics and lectures' : 'Notes', items: notes },
       {
         name: linked.length ? 'Linked' : '',
         items: linked.map(t => ({
@@ -481,6 +487,7 @@ function drawNote(view, title) {
     return drawEditor(page, note);
   }
   if (title === 'Gym') page.append(...gymPanel());
+  if (note.summary) page.append(soft('A general summary. Your lecturer may cover it differently.'));
   const body = h('div', { className: 'md' });
   body.innerHTML = markdown(note.text) || '<p class="soft">Empty note. Tap Edit to start writing.</p>';
   drawCharts(body);
@@ -512,8 +519,49 @@ function drawNote(view, title) {
     ...FOLDERS.map(f => h('option', { value: f, selected: f === note.folder }, f))
   );
   move.setAttribute('aria-label', 'Folder');
+  // The line for this topic in the study plan, if it has one
+  const task =
+    note.topic && moduleTasks(up).find(t => firstUpper(t.text.replace(up + ': ', '')) === note.topic);
+  const addLecture = () => {
+    if (!/^## From the lecture$/m.test(note.text)) note.text = note.text.trim() + '\n\n## From the lecture\n';
+    save();
+    editing = true;
+    draw();
+    const area = page.ownerDocument.querySelector('.page textarea');
+    if (area) {
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
+      area.scrollTop = area.scrollHeight;
+    }
+  };
+  const topicButtons = note.topic
+    ? h(
+        'div',
+        { className: 'row' },
+        task &&
+          h(
+            'button',
+            {
+              className: task.done ? 'quiet' : 'solid',
+              onclick: () => {
+                remember();
+                toggleTask(task.title, task.line);
+                draw(true);
+                say(
+                  task.done
+                    ? `"${title}" is back on your study plan.`
+                    : `"${title}" is done. Say undo if that was a slip.`
+                );
+              }
+            },
+            task.done ? 'Studied, tap to undo' : 'Mark as studied'
+          ),
+        h('button', { className: 'quiet', onclick: addLecture }, 'Add lecture notes')
+      )
+    : '';
   page.append(
     body,
+    topicButtons,
     h(
       'div',
       { className: 'foot' },

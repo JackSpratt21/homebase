@@ -3,6 +3,7 @@ const FILES = [
   './',
   'index.html',
   'style.css',
+  'summaries.js',
   'store.js',
   'notes.js',
   'router.js',

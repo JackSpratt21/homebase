@@ -146,12 +146,12 @@ const STARTER = {
   ],
   'Homebase dashboard': [
     'Projects',
-    `My dashboard and notebook, running on an old iPad. The [[AI team room]] is built in.\n\n- [x] Build the first version\n- [x] Redesign the home screen\n- [ ] Put it on GitHub Pages\n- [ ] Add it to the iPad home screen\n- [ ] Connect it to an AI model on the PC`,
+    `My dashboard and notebook, running on an old iPad. The [[AI team room]] is built in.\n\n- [x] Build the first version\n- [x] Redesign the home screen\n- [x] Put it on GitHub Pages\n- [ ] Add it to the iPad home screen\n- [ ] Connect it to an AI model on the PC`,
     'Doing'
   ],
   'AI team room': [
     'Projects',
-    `One place for agents from different AIs. The boss splits up a job, each agent does its part, and the boss signs it off.\n\n- [x] Pick the right AI for a prompt\n- [x] Pass a job from one agent to the next\n- [x] Let the team run by itself\n- [ ] Try it with a model on the PC`,
+    `One place for agents from different AIs. The boss splits up a job, each agent does its part, and the boss signs it off.\n\n- [x] Pick the right AI for a prompt\n- [x] Pass a job from one agent to the next\n- [x] Let the team run by itself\n- [ ] Add a free Gemini key in Settings, so it runs by itself`,
     'Doing'
   ],
   'Training Booking site': [
@@ -263,10 +263,20 @@ const HELPERS = [
       'Answer only from my lecture slides and say which lecture it came from. If the slides do not cover it, say so.'
   }
 ];
+// Puts a summary in each topic, but never over a note you already have
+function addSummaries(notes) {
+  const taken = new Set(Object.keys(notes).map(t => t.toLowerCase()));
+  for (const title in SUMMARIES) {
+    const [parent, topic, text] = SUMMARIES[title];
+    if (notes[parent] && !taken.has(title.toLowerCase()))
+      notes[title] = { folder: 'College', parent, topic, summary: true, text, stage: 'Idea' };
+  }
+}
 function freshData() {
   const notes = {};
   for (const t in STARTER)
     notes[t] = { folder: STARTER[t][0], text: STARTER[t][1], stage: STARTER[t][2] || 'Idea' };
+  addSummaries(notes);
   return {
     notes,
     settings: {
@@ -286,7 +296,7 @@ function freshData() {
     agents: structuredClone(AGENTS),
     helpers: structuredClone(HELPERS),
     chats: {},
-    version: 3,
+    version: 4,
     job: null,
     jobs: []
   };
@@ -318,7 +328,19 @@ function upgrade(saved) {
       });
     if (!d.helpers.some(a => a.name === 'Lecture expert'))
       d.helpers.push({ ...HELPERS.find(a => a.name === 'Lecture expert') });
-    d.version = 3;
+  }
+  if ((saved.version || 0) < 4) {
+    addSummaries(d.notes);
+    const swap = (title, from, to) => {
+      if (d.notes[title]) d.notes[title].text = d.notes[title].text.replace(from, to);
+    };
+    for (const old of [
+      '- [ ] Run one agent on the PC, so it answers by itself',
+      '- [ ] Try it with a model on the PC'
+    ])
+      swap('AI team room', old, '- [ ] Add a free Gemini key in Settings, so it runs by itself');
+    swap('Homebase dashboard', '- [ ] Put it on GitHub Pages', '- [x] Put it on GitHub Pages');
+    d.version = 4;
   }
   return d;
 }
