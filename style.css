@@ -914,3 +914,30 @@ summary {
   color: var(--ink);
   font-weight: 500;
 }
+
+.working {
+  color: var(--first);
+  animation: pulse 1.4s infinite alternate;
+}
+@keyframes pulse {
+  to {
+    opacity: 0.45;
+  }
+}
+.chart {
+  overflow-x: auto;
+}
+.chart svg {
+  max-width: 100%;
+  height: auto;
+}
+.page form + form {
+  margin-top: 34px;
+}
+.form a {
+  color: var(--blue);
+}
+.form p {
+  margin-top: 6px;
+}
+.desk > .solid + .quiet { margin: 12px 0 0 22px; }

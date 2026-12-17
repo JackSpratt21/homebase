@@ -8,7 +8,7 @@ Live version: https://jackspratt21.github.io/homebase/
 
 Everything I'm working on is a dot. The closer a dot is to the middle, the sooner it's due. Tapping a dot goes inside it, so a college module has its own orbit with its tasks, lectures and links.
 
-There's also an AI team room. I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok). Each one sees what the others did. It uses their normal free apps, so I copy and paste each step.
+There's also an AI team room. I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok). Each one sees what the others did. There are two ways to run it: copy and paste through the normal free apps, or connect a free Gemini key (or a model on my PC with Ollama) and let it run by itself.
 
 You can type or say things like:
 
@@ -20,11 +20,11 @@ You can type or say things like:
 
 There's nothing to install. Open `index.html`, or run `npx serve` in the folder.
 
-It's plain HTML, CSS and JavaScript. Notes are saved in the browser with localStorage, so they stay on the device.
+It's plain HTML, CSS and JavaScript. Notes are saved in the browser with localStorage, so they stay on the device. The Gemini key does too, and it's left out of backups.
 
 ## To do
 
-- Connect an agent to a model running on my PC, so it answers by itself
+- Sync notes between my devices
 - Draw C pointers and memory inside the C module
 - Proper gym tracker
 

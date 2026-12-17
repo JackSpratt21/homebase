@@ -22,7 +22,7 @@ function messageFor(step) {
   }
   if (step.kind === 'review')
     return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${workSoFar()}\n\nPut this together into one finished result. Say if anything is missing or needs to be redone, and by which agent.`;
-  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step).brief}\n\nThe whole job: ${goal}\n\nThe boss wants you to: ${step.task}${workSoFar()}\n\nDo your part only. The next agent will read your answer, so be clear and complete.`;
+  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step).brief}\n\nThe whole job: ${goal}\n\nThe boss wants you to: ${step.task}${workSoFar()}\n\nDo your part only. The next agent will read your answer, so be clear and complete. Answer in text, because pictures can't be passed on. If a chart or graph helps, write it as a Mermaid code block.`;
 }
 
 // Reads lines like "Builder: make the page" out of the boss's answer
@@ -136,68 +136,102 @@ function newJob() {
       : [])
   ];
 }
+// Saves an answer and moves on. Returns false if the boss's plan could not be read.
+function accept(step, text, by) {
+  const { steps } = db.job;
+  if (step.kind === 'plan') {
+    const tasks = readPlan(text);
+    if (!tasks.length) return false;
+    steps.push(...tasks, { agent: 'Boss', ai: db.boss.ai, kind: 'review', out: '' });
+  }
+  step.out = text;
+  if (by) step.by = by;
+  save();
+  return true;
+}
+
+// Lets one free AI play every role, one after another
+let running = null;
+async function runTeam() {
+  const job = db.job,
+    me = new AbortController();
+  running = me;
+  const show = () => {
+    if (route().page === 'team' && !editingAgent) draw();
+  };
+  try {
+    for (let step = currentStep(), tries = 0; step; step = currentStep()) {
+      show();
+      say(`${step.agent} is working.`);
+      const text = await ask(messageFor(step), me.signal);
+      if (db.job !== job) return;
+      if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
+      if (!accept(step, text, brain()) && ++tries > 1)
+        throw new Error('The boss did not give a clear plan. Try wording the job differently.');
+    }
+    running = null;
+    show();
+    say('The job is finished.');
+    if (route().page !== 'team') speak('Your team has finished the job.');
+  } catch (e) {
+    if (running === me) running = null;
+    show();
+    say(
+      e.name === 'AbortError'
+        ? 'Stopped. You can carry on from here.'
+        : e instanceof TypeError
+          ? 'Could not reach the AI. Check the Wi-Fi and try again.'
+          : e.message
+    );
+  }
+}
+const stopTeam = () => {
+  if (running) running.abort();
+  running = null;
+};
+
+function answerBox(s, open) {
+  const copy = h(
+    'button',
+    {
+      className: 'quiet',
+      onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(s.out);
+          say('Copied.');
+        } catch (e) {
+          say('Copying was blocked.');
+        }
+      }
+    },
+    'Copy this'
+  );
+  const body = h('div', { className: 'md', innerHTML: markdown(s.out) });
+  drawCharts(body);
+  return h(
+    'details',
+    { open: !!open },
+    h('summary', null, s.agent, h('span', { className: 'soft' }, ` ${s.by || s.ai}`)),
+    body,
+    copy
+  );
+}
 function turn(step) {
   const { steps } = db.job,
     next = steps[steps.indexOf(step) + 1],
     plan = step.kind === 'plan',
-    answer = h('textarea', { rows: 7, placeholder: `Paste ${step.ai}'s answer here` });
-  answer.setAttribute('aria-label', 'Answer');
-  const pass = () => {
-    const text = answer.value.trim();
-    if (!text) return say(`Paste ${step.ai}'s answer first.`);
-    if (plan) {
-      const tasks = readPlan(text);
-      if (!tasks.length)
-        return say(
-          `I could not find any tasks in that. Each line should start with a name, like "${workers()[0]}: ".`
-        );
-      steps.push(...tasks, { agent: 'Boss', ai: db.boss.ai, kind: 'review', out: '' });
-    }
-    step.out = text;
-    save();
-    draw();
-    const now = currentStep();
-    say(now ? `${now.agent} is up next.` : 'The job is finished.');
-  };
+    auto = brain();
   const what = plan
     ? 'Splits the job up and picks the agents.'
     : step.kind
       ? 'Checks everything and puts it together.'
       : step.task;
-  return [
+  const top = [
     plan ? soft('First') : soft(`Turn ${steps.indexOf(step)} of ${steps.length - 1}`),
     h('h1', null, step.agent),
-    h('p', null, what),
-    h(
-      'button',
-      { className: 'solid', onclick: () => sendTo(step.ai, messageFor(step)) },
-      `Copy and open ${step.ai}`
-    ),
-    answer,
-    h(
-      'div',
-      { className: 'row' },
-      h(
-        'button',
-        { className: 'solid', onclick: pass },
-        plan ? 'Hand out the work' : next ? `Pass to ${next.agent}` : 'Finish the job'
-      ),
-      plan
-        ? null
-        : h(
-            'button',
-            {
-              className: 'quiet',
-              onclick: () => {
-                step.skipped = true;
-                save();
-                draw();
-              }
-            },
-            'Skip'
-          ),
-      h('button', { className: 'quiet', onclick: dropJob }, 'Stop the job')
-    ),
+    h('p', null, what)
+  ];
+  const rest = [
     ...(plan
       ? []
       : [
@@ -216,18 +250,77 @@ function turn(step) {
     ...steps
       .filter(s => s.out && !s.kind)
       .reverse()
-      .map(s =>
-        h(
-          'details',
-          null,
-          h('summary', null, `${s.agent}'s answer`),
-          h('div', { className: 'md', innerHTML: markdown(s.out) })
-        )
-      )
+      .map(s => answerBox(s))
+  ];
+  if (running)
+    return [
+      ...top,
+      h('p', { className: 'working' }, `${auto} is doing this one`),
+      h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here'),
+      ...rest
+    ];
+
+  const answer = h('textarea', { rows: auto ? 4 : 7, placeholder: `Paste ${step.ai}'s answer here` });
+  answer.setAttribute('aria-label', 'Answer');
+  const pass = () => {
+    const text = answer.value.trim();
+    if (!text) return say(`Paste ${step.ai}'s answer first.`);
+    if (!accept(step, text))
+      return say(
+        `I could not find any tasks in that. Each line should start with a name, like "${workers()[0]}: ".`
+      );
+    draw();
+    const now = currentStep();
+    say(now ? `${now.agent} is up next.` : 'The job is finished.');
+  };
+  const copy = h(
+    'button',
+    { className: auto ? 'quiet' : 'solid', onclick: () => sendTo(step.ai, messageFor(step)) },
+    `Copy and open ${step.ai}`
+  );
+  return [
+    ...top,
+    ...(auto
+      ? [
+          h('button', { className: 'solid', onclick: runTeam }, plan ? 'Run the whole job' : 'Run the rest'),
+          soft(`${auto} plays every role. Or do this turn by hand:`),
+          copy
+        ]
+      : [
+          copy,
+          h('button', { className: 'quiet', onclick: () => go('settings') }, 'Make the team run by itself')
+        ]),
+    answer,
+    h(
+      'div',
+      { className: 'row' },
+      h(
+        'button',
+        { className: auto ? 'quiet' : 'solid', onclick: pass },
+        plan ? 'Hand out the work' : next ? `Pass to ${next.agent}` : 'Finish the job'
+      ),
+      plan
+        ? null
+        : h(
+            'button',
+            {
+              className: 'quiet',
+              onclick: () => {
+                step.skipped = true;
+                save();
+                draw();
+              }
+            },
+            'Skip'
+          ),
+      h('button', { className: 'quiet', onclick: dropJob }, 'Stop the job')
+    ),
+    ...rest
   ];
 }
 function dropJob() {
   if (confirm('Stop this job and clear its answers?')) {
+    stopTeam();
     db.job = null;
     save();
     draw();
@@ -271,14 +364,7 @@ function finished() {
         'New job'
       )
     ),
-    ...parts.map((s, i) =>
-      h(
-        'details',
-        { open: i === 0 },
-        h('summary', null, s.agent),
-        h('div', { className: 'md', innerHTML: markdown(s.out) })
-      )
-    )
+    ...parts.map((s, i) => answerBox(s, i === 0))
   ];
 }
 function agentForm(agent) {

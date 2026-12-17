@@ -149,7 +149,8 @@ function markdown(text) {
   const out = [];
   let list = '',
     para = [],
-    fence = null;
+    fence = null,
+    mermaid = false;
   const endPara = () => {
     if (para.length) out.push(`<p>${para.map(inline).join('<br>')}</p>`);
     para = [];
@@ -172,7 +173,9 @@ function markdown(text) {
     out.push(html);
   };
   const block = () => {
-    out.push(`<pre><code>${escapeHtml(fence.join('\n'))}</code></pre>`);
+    out.push(
+      `<pre><code${mermaid ? ' class="mermaid-code"' : ''}>${escapeHtml(fence.join('\n'))}</code></pre>`
+    );
     fence = null;
   };
   text.split('\n').forEach((line, i) => {
@@ -183,6 +186,7 @@ function markdown(text) {
     } else if (/^```/.test(line)) {
       end();
       fence = [];
+      mermaid = /^```\s*mermaid/i.test(line);
     } else if ((m = line.match(TASK))) {
       const due = m[3].match(DUE),
         done = m[2] !== ' ';

@@ -478,6 +478,7 @@ function drawNote(view, title) {
   if (title === 'Gym') page.append(...gymPanel());
   const body = h('div', { className: 'md' });
   body.innerHTML = markdown(note.text) || '<p class="soft">Empty note. Tap Edit to start writing.</p>';
+  drawCharts(body);
   body.querySelectorAll('[data-note]').forEach(a => {
     if (!findNote(a.dataset.note)) a.classList.add('missing');
   });

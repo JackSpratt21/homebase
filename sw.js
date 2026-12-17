@@ -9,6 +9,7 @@ const FILES = [
   'assistant.js',
   'orbit.js',
   'pages.js',
+  'brains.js',
   'team.js',
   'app.js',
   'saira.woff2',

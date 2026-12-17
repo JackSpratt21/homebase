@@ -151,7 +151,7 @@ const STARTER = {
   ],
   'AI team room': [
     'Projects',
-    `One place for agents from different AIs. The boss splits up a job, each agent does its part, and the boss signs it off.\n\n- [x] Pick the right AI for a prompt\n- [x] Pass a job from one agent to the next\n- [ ] Run one agent on the PC, so it answers by itself`,
+    `One place for agents from different AIs. The boss splits up a job, each agent does its part, and the boss signs it off.\n\n- [x] Pick the right AI for a prompt\n- [x] Pass a job from one agent to the next\n- [x] Let the team run by itself\n- [ ] Try it with a model on the PC`,
     'Doing'
   ],
   'Training Booking site': [
