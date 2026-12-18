@@ -1376,3 +1376,11 @@ summary {
 .past-workout button {
   min-height: 44px;
 }
+.steps ol {
+  list-style: decimal;
+  padding-left: 24px;
+  margin: 8px 0;
+}
+.steps li {
+  margin: 4px 0;
+}

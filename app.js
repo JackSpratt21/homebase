@@ -67,6 +67,7 @@ function drawSettings(view) {
       ),
       brainSettings(),
       opinionSettings(),
+      syncSettings(),
       h('h2', null, 'Backup'),
       soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
       h(

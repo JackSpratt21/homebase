@@ -403,6 +403,7 @@ try {
 }
 function save() {
   try {
+    if (typeof stampChanges === 'function') stampChanges(); // for syncing between devices
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch (e) {
     document.getElementById('reply').textContent =
