@@ -243,24 +243,6 @@ function brainSettings() {
     h('label', null, 'Ollama model', model),
     h('p', { className: 'soft' }, 'Only works when Homebase is open on the PC that runs Ollama.')
   );
-  const orKey = h('input', {
-    type: 'password',
-    autocomplete: 'off',
-    value: keys.openrouter || '',
-    placeholder: 'Paste your OpenRouter key'
-  });
-  const or = h(
-    'div',
-    null,
-    h('label', null, 'OpenRouter key, so DeepSeek, Mistral and Llama answer by themselves', orKey),
-    h(
-      'p',
-      { className: 'soft' },
-      'Make a free key at ',
-      h('a', { href: 'https://openrouter.ai/keys', target: '_blank', rel: 'noopener' }, 'openrouter.ai/keys'),
-      ". Don't add credit, so it stays free. Free models have a daily limit, and some of them can keep what you send, so leave out anything private."
-    )
-  );
   const show = () => {
     gem.hidden = use.value !== 'Gemini';
     pc.hidden = use.value !== 'My PC';
@@ -269,26 +251,8 @@ function brainSettings() {
   show();
   const store = async e => {
     e.preventDefault();
-    const hadOr = keys.openrouter;
-    keys = {
-      ...keys,
-      use: use.value,
-      gemini: key.value.trim(),
-      pc: model.value.trim(),
-      all: !!jobs.value,
-      openrouter: orKey.value.trim()
-    };
+    keys = { ...keys, use: use.value, gemini: key.value.trim(), pc: model.value.trim(), all: !!jobs.value };
     saveKeys();
-    if (keys.openrouter && keys.openrouter !== hadOr) {
-      say('Checking the OpenRouter key.');
-      try {
-        await ask('Reply with the word ready.', new AbortController().signal, 'DeepSeek');
-        say('OpenRouter works. DeepSeek, Mistral and Llama now answer by themselves.');
-      } catch (err) {
-        return say(err.message);
-      }
-      if (!brain()) return;
-    }
     if (!brain())
       return say(use.value ? 'Fill in the box first.' : 'Saved. The team is back to copy and paste.');
     say('Checking it works.');
@@ -307,7 +271,7 @@ function brainSettings() {
     'form',
     { onsubmit: store },
     h('h2', null, 'Let the AI team run by itself'),
-    h('div', { className: 'form one' }, h('label', null, 'Who does the work', use), gem, pc, or),
+    h('div', { className: 'form one' }, h('label', null, 'Who does the work', use), gem, pc),
     h('button', { className: 'solid' }, 'Save and test')
   );
 }
@@ -334,4 +298,52 @@ async function drawCharts(el) {
   } catch (e) {
     /* offline: the code stays visible */
   }
+}
+
+// AI team opinions: keys that let other AIs answer as themselves in meetings and jobs
+function opinionSettings() {
+  const orKey = h('input', {
+    type: 'password',
+    autocomplete: 'off',
+    value: keys.openrouter || '',
+    placeholder: 'Paste your OpenRouter key'
+  });
+  const or = h(
+    'div',
+    null,
+    h('label', null, 'OpenRouter key', orKey),
+    h(
+      'p',
+      { className: 'soft' },
+      'Make a free key at ',
+      h('a', { href: 'https://openrouter.ai/keys', target: '_blank', rel: 'noopener' }, 'openrouter.ai/keys'),
+      ". Don't add credit, so it stays free. Free models have a daily limit, and some of them can keep what you send, so leave out anything private."
+    )
+  );
+  const store = async e => {
+    e.preventDefault();
+    keys = { ...keys, openrouter: orKey.value.trim() };
+    orModels = null;
+    saveKeys();
+    if (!keys.openrouter) return say('Saved. DeepSeek, Mistral and Llama are back to copy and paste.');
+    say('Checking the OpenRouter key.');
+    try {
+      await ask('Reply with the word ready.', new AbortController().signal, 'DeepSeek');
+      say('OpenRouter works. DeepSeek, Mistral and Llama now answer by themselves.');
+    } catch (err) {
+      say(err.message);
+    }
+  };
+  return h(
+    'form',
+    { onsubmit: store },
+    h('h2', null, 'AI team opinions'),
+    h(
+      'p',
+      { className: 'soft' },
+      'Lets DeepSeek, Mistral and Llama answer as themselves in meetings and jobs, so you get real second opinions. Claude and ChatGPT stay copy and paste.'
+    ),
+    h('div', { className: 'form one' }, or),
+    h('button', { className: 'solid' }, 'Save and test')
+  );
 }
