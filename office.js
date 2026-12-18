@@ -23,7 +23,7 @@ let meetingBusy = null;
 function meetingPrompt(agent, m) {
   const boss = agent === db.boss,
     said = m.turns
-      .map(t => (t.me ? `Me: ${t.text}` : `${t.who}: ${t.text}`))
+      .map(t => (t.me ? `Me: ${t.text}` : `${t.who}${t.second ? ` (second opinion on ${t.second})` : ''}: ${t.text}`))
       .join('\n\n'),
     team = m.people.map(n => whoIs(memberOf(n))).join('; ');
   const job = boss && m.kind === 'debrief'
@@ -93,6 +93,123 @@ async function standIn(m, a) {
   draw();
   runMeeting();
 }
+/* ----- Second opinion: someone on a different AI checks one answer ----- */
+// Picks a person whose AI answers by itself and isn't the AI that gave the answer.
+// The Reviewer and Fact checker go first, because checking is their job.
+function secondFor(m, t) {
+  const order = ['Reviewer', 'Fact checker', 'Security checker', 'Second coder', 'Boss'],
+    all = [db.boss, ...db.agents]
+      .filter(x => x.name !== t.name && doesItself(aiFor(x)))
+      .sort((x, y) => (order.indexOf(x.name) + 1 || 99) - (order.indexOf(y.name) + 1 || 99)),
+    other = all.find(x => aiFor(x) !== t.ai && aiFor(x) !== t.meant);
+  return other || all[0] || null;
+}
+const secondPrompt = (m, t, who) =>
+  `You are ${personOf(who) || who.name}, the ${who.name} in my team of AIs. Your role: ${who.brief}
+
+We're in a team meeting about: ${m.topic}
+
+${t.who} said:
+
+${t.text}
+
+Give me an honest second opinion on just that answer, in under 90 words. Say plainly if you agree or not. Think about what fits me: I'm a student building things for myself, so call out anything that is overkill, wrong or missing. Plain text only.`;
+function addSecond(m, t, who, text, by) {
+  let at = m.turns.indexOf(t) + 1;
+  while (m.turns[at] && m.turns[at].second === t.who) at++;
+  m.turns.splice(at, 0, {
+    who: whoIs(who),
+    name: who.name,
+    text: text.trim(),
+    ai: by,
+    meant: aiFor(who),
+    second: t.who
+  });
+  save();
+}
+let secondAsk = null; // a second opinion you're getting by hand: { m, t, who }
+// Pick anyone on the team. The ones whose AI answers by itself go straight away,
+// the others (like Claude and ChatGPT) get copy and paste, like any other turn.
+function secondPicker(m, t, best) {
+  const people = [db.boss, ...db.agents].filter(x => x.name !== t.name),
+    pick = h(
+      'select',
+      null,
+      ...people.map(x =>
+        h(
+          'option',
+          { value: x.name, selected: x === best },
+          `${personOf(x) || x.name} (${aiFor(x)}${doesItself(aiFor(x)) ? '' : ', by hand'})`
+        )
+      )
+    );
+  pick.setAttribute('aria-label', 'Who gives the second opinion');
+  return h(
+    'div',
+    { className: 'row second-pick' },
+    h(
+      'button',
+      {
+        className: 'quiet small',
+        onclick: () => {
+          const who = memberOf(pick.value);
+          if (!who) return;
+          if (doesItself(aiFor(who))) return secondOpinion(m, t, who);
+          secondAsk = { m, t, who };
+          draw();
+        }
+      },
+      'Get a second opinion from'
+    ),
+    pick
+  );
+}
+function secondByHand(m, t, who) {
+  const ai = aiFor(who),
+    box = h('textarea', { rows: 4, placeholder: `Paste ${ai}'s answer here` });
+  box.setAttribute('aria-label', 'Second opinion');
+  return h(
+    'div',
+    { className: 'second-hand' },
+    h(
+      'div',
+      { className: 'row' },
+      h('button', { className: 'solid', onclick: () => sendTo(ai, secondPrompt(m, t, who), ai === who.ai ? who.link : '') }, `Copy and open ${ai}`),
+      h('button', { className: 'quiet', onclick: () => ((secondAsk = null), draw()) }, 'Cancel')
+    ),
+    box,
+    h(
+      'button',
+      {
+        className: 'solid',
+        onclick: () => {
+          if (!box.value.trim()) return say(`Paste ${ai}'s answer first.`);
+          addSecond(m, t, who, box.value, ai);
+          secondAsk = null;
+          draw();
+        }
+      },
+      `Add ${personOf(who) || who.name}'s second opinion`
+    )
+  );
+}
+async function secondOpinion(m, t, who) {
+  if (meetingBusy) return;
+  const me = new AbortController(),
+    ai = aiFor(who);
+  meetingBusy = me;
+  draw();
+  try {
+    const text = await ask(secondPrompt(m, t, who), me.signal, orCan(ai) ? ai : undefined);
+    if (text) addSecond(m, t, who, text, answeredBy(ai));
+    say('');
+  } catch (e) {
+    say(e.name === 'AbortError' ? 'Stopped.' : e.message);
+  }
+  meetingBusy = null;
+  draw();
+}
+
 function startRound(m, people) {
   const rest = people.filter(n => n !== 'Boss' && memberOf(n));
   m.queue = [
@@ -238,11 +355,15 @@ function drawOffice(view) {
         return h('details', { className: 'turn me' }, h('summary', null, 'What the team was given about your week'), h('div', { className: 'md' }, t.text));
       if (t.me) body.textContent = t.text;
       else body.innerHTML = markdown(t.text);
+      const second = !t.me && !t.second && !meetingBusy && secondFor(m, t),
+        asking = secondAsk && secondAsk.m === m && secondAsk.t === t ? secondAsk.who : null;
       return h(
         'div',
-        { className: 'turn' + (t.me ? ' me' : '') },
+        { className: 'turn' + (t.me ? ' me' : '') + (t.second ? ' second' : '') },
+        t.second ? soft(`Second opinion on ${t.second}`) : null,
         t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.meant ? (t.ai !== t.meant ? ` standing in for ${t.meant}` : '') : t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
-        body
+        body,
+        asking ? secondByHand(m, t, asking) : !t.me && !t.second && !meetingBusy ? secondPicker(m, t, second) : null
       );
     })
   );

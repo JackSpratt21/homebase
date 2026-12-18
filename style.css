@@ -1250,3 +1250,27 @@ summary {
   color: var(--soft);
   font-size: 15px;
 }
+.turn.second {
+  margin-left: 24px;
+  padding-left: 14px;
+  border-left: 2px solid var(--ring);
+}
+.turn > button.small {
+  font-size: 15px;
+  margin-top: 6px;
+}
+.second-pick {
+  align-items: center;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.second-pick select {
+  max-width: 260px;
+}
+.second-hand textarea {
+  width: 100%;
+  border: 1px solid var(--ring);
+  border-radius: 3px;
+  padding: 10px 12px;
+  margin: 8px 0;
+}
