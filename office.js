@@ -36,11 +36,12 @@ function meetingPrompt(agent, m) {
   return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
-const canAuto = (agent, m) => !!brain() && (m.gemini || doesItself(aiFor(agent)));
+// Answers by itself if its own AI is connected, or if you let Gemini stand in for the rest
+const canAuto = (agent, m) => doesItself(aiFor(agent)) || (!!brain() && !!m.gemini);
 const nextUp = m => m.queue[0] && memberOf(m.queue[0]);
 
-function addTurn(m, agent, text, standIn) {
-  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: standIn ? 'Gemini' : agent.ai });
+function addTurn(m, agent, text, by) {
+  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent) });
   m.queue.shift();
   save();
 }
@@ -54,9 +55,11 @@ async function runMeeting() {
     let a;
     while (db.meeting === m && (a = nextUp(m)) && canAuto(a, m)) {
       if (route().page === 'office') draw();
-      const text = await ask(meetingPrompt(a, m), me.signal);
+      const ai = aiFor(a),
+        own = doesItself(ai),
+        text = await ask(meetingPrompt(a, m), me.signal, own ? ai : undefined);
       if (!text) throw new Error(`${personOf(a)} said nothing. Try again.`);
-      addTurn(m, a, text, brain() === 'Gemini' && a.ai !== 'Gemini');
+      addTurn(m, a, text, own ? answeredBy(ai) : brain());
     }
     say('');
   } catch (e) {
@@ -72,8 +75,31 @@ async function runMeeting() {
   if (route().page === 'office') draw();
 }
 
+// The ones that answer by themselves go first, then the ones you copy and paste, so those
+// (like Claude and ChatGPT) see everyone else's view. The boss always sums up last.
+// Just this one turn, when their own AI is out of messages
+async function standIn(m, a) {
+  if (meetingBusy) return;
+  const me = new AbortController();
+  meetingBusy = me;
+  draw();
+  try {
+    const text = await ask(meetingPrompt(a, m), me.signal);
+    if (text) addTurn(m, a, text, brain());
+  } catch (e) {
+    say(e.name === 'AbortError' ? 'Stopped.' : e.message);
+  }
+  meetingBusy = null;
+  draw();
+  runMeeting();
+}
 function startRound(m, people) {
-  m.queue = [...people.filter(n => n !== 'Boss'), 'Boss'];
+  const rest = people.filter(n => n !== 'Boss' && memberOf(n));
+  m.queue = [
+    ...rest.filter(n => canAuto(memberOf(n), m)),
+    ...rest.filter(n => !canAuto(memberOf(n), m)),
+    'Boss'
+  ];
   save();
   draw();
   runMeeting();
@@ -114,7 +140,7 @@ function desk(agent, m, pick) {
     },
     h('span', { className: 'face' }, initials),
     h('b', null, personOf(agent) || name),
-    h('span', null, `${agent === db.boss ? 'Boss' : name} · ${agent.ai}`),
+    h('span', null, `${agent === db.boss ? 'Boss' : name} · ${aiFor(agent)}${doesItself(aiFor(agent)) ? '' : ' · by hand'}`),
     m && inRoom ? h('i', null, now ? (meetingBusy ? 'Talking…' : 'Your turn to ask') : spoke ? 'Spoke' : 'Listening') : null
   );
 }
@@ -142,7 +168,7 @@ function drawOffice(view) {
 
   if (!m) {
     const topic = h('textarea', { rows: 4, placeholder: 'Such as: should my portfolio be one page or several?' }),
-      gemini = h('input', { type: 'checkbox', checked: !!brain() });
+      gemini = h('input', { type: 'checkbox', checked: false });
     topic.setAttribute('aria-label', 'What to discuss');
     page.append(
       h(
@@ -152,8 +178,18 @@ function drawOffice(view) {
       ),
       topic,
       brain()
-        ? h('label', { className: 'tick' }, gemini, ` Let ${brain()} speak for everyone, so it runs by itself. Turn it off to ask each AI yourself.`)
-        : soft('Without a Gemini key in Settings, you copy each question to their AI and paste the answer back.'),
+        ? h(
+            'label',
+            { className: 'tick' },
+            gemini,
+            ` Let ${brain()} stand in for the AIs that can't answer by themselves. Faster, but they won't be real second opinions.`
+          )
+        : null,
+      soft(
+        keys.openrouter
+          ? 'Gemini, DeepSeek, Mistral and Llama answer by themselves. For Claude, ChatGPT and the others you copy the question across and paste their answer back.'
+          : 'Add a free OpenRouter key in Settings and DeepSeek, Mistral and Llama answer by themselves. For the others you copy the question across and paste their answer back.'
+      ),
       h(
         'button',
         {
@@ -205,7 +241,7 @@ function drawOffice(view) {
       return h(
         'div',
         { className: 'turn' + (t.me ? ' me' : '') },
-        t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
+        t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.meant ? (t.ai !== t.meant ? ` standing in for ${t.meant}` : '') : t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
         body
       );
     })
@@ -226,7 +262,7 @@ function drawOffice(view) {
         'div',
         { className: 'row' },
         brain()
-          ? h('button', { className: 'solid', onclick: () => { m.gemini = true; save(); runMeeting(); } }, `Let ${brain()} answer`)
+          ? h('button', { className: 'solid', onclick: () => standIn(m, a) }, `Let ${brain()} stand in`)
           : null,
         h('button', { className: brain() ? 'quiet' : 'solid', onclick: () => sendTo(aiFor(a), meetingPrompt(a, m), aiFor(a) === a.ai ? a.link : '') }, `Copy and open ${aiFor(a)}`)
       ),
@@ -357,7 +393,7 @@ function startDebrief() {
     topic: 'Weekly debrief: look back at my week and help me plan the next one.\n\n' + weekFacts(),
     day: dayKey(),
     people,
-    gemini: !!brain(),
+    gemini: false,
     turns: [],
     queue: []
   };

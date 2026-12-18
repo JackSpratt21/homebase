@@ -13,7 +13,8 @@ const AIS = {
   // Used to be called NotebookLM. Upload the slides there first, then it answers from them.
   'Gemini Notebook': { url: 'https://notebooklm.google.com', job: 'Lecture slides', team: true },
   // Keeps what you type on servers in China, so nothing private goes to this one
-  DeepSeek: { url: 'https://chat.deepseek.com', job: 'Code', team: true }
+  DeepSeek: { url: 'https://chat.deepseek.com', job: 'Code', team: true },
+  Llama: { url: 'https://www.meta.ai', job: 'Opinions', team: true }
 };
 const RULES = [
   [

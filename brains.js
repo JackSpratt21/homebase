@@ -9,7 +9,7 @@ const MODELS = [
   'gemini-3.5-flash',
   'gemini-3.1-flash-lite'
 ];
-let keys = { use: '', gemini: '', pc: '', all: false };
+let keys = { use: '', gemini: '', pc: '', all: false, openrouter: '' };
 try {
   keys = { ...keys, ...JSON.parse(localStorage.getItem('homebase-keys')) };
 } catch (e) {
@@ -26,7 +26,69 @@ const brain = () =>
   keys.use === 'Gemini' && keys.gemini ? 'Gemini' : keys.use === 'My PC' && keys.pc ? 'My PC' : '';
 // Gemini only does the jobs that are meant for Gemini, unless you let it do everyone's.
 // A model on the PC has no jobs of its own, so it does them all.
-const doesItself = ai => !!brain() && (brain() === 'My PC' || keys.all || ai === 'Gemini');
+const doesItself = ai => orCan(ai) || (!!brain() && (brain() === 'My PC' || keys.all || ai === 'Gemini'));
+// Who really answers a turn: OpenRouter for its AIs, otherwise the connected brain
+const answeredBy = ai => (orCan(ai) ? ai : brain());
+
+/* ----- OpenRouter: free versions of DeepSeek, Mistral and Llama, each answering as itself ----- */
+const OR_AIS = { DeepSeek: /^deepseek\//, Mistral: /^mistralai\//, Llama: /^meta-llama\// };
+const orCan = ai => !!keys.openrouter && !!OR_AIS[ai];
+let orModels = null;
+async function orFreeModels(signal) {
+  if (orModels) return orModels;
+  try {
+    const saved = JSON.parse(localStorage.getItem('homebase-or-models'));
+    if (saved && saved.day === dayKey()) return (orModels = saved.ids);
+  } catch (e) {
+    /* look them up again */
+  }
+  const r = await fetch('https://openrouter.ai/api/v1/models', { signal });
+  if (!r.ok) throw new Error('Could not get the list of free models from OpenRouter.');
+  // Free ones end in :free. Newest first, so a new release is picked up by itself.
+  const ids = (await r.json()).data
+    .filter(m => /:free$/.test(m.id) && !/vision|guard|embed/i.test(m.id))
+    .sort((a, b) => (b.created || 0) - (a.created || 0))
+    .map(m => m.id);
+  try {
+    localStorage.setItem('homebase-or-models', JSON.stringify({ day: dayKey(), ids }));
+  } catch (e) {
+    /* fine, it just looks them up next time */
+  }
+  return (orModels = ids);
+}
+async function askOpenRouter(ai, prompt, signal) {
+  const all = await orFreeModels(signal),
+    models = all.filter(id => OR_AIS[ai].test(id)).slice(0, 3);
+  if (!models.length) throw new Error(`OpenRouter has no free ${ai} model right now. Do this one by hand.`);
+  let busy = false;
+  for (const model of models) {
+    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+      method: 'POST',
+      signal,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + keys.openrouter,
+        'X-Title': 'Homebase'
+      },
+      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] })
+    });
+    if (r.status === 401 || r.status === 403) throw new Error('OpenRouter did not accept the key. Check it in Settings.');
+    if (r.status === 429 || r.status >= 500 || r.status === 404) {
+      busy = true;
+      continue; // try the next free model of the same AI
+    }
+    if (!r.ok) throw new Error(`OpenRouter had a problem (${r.status}).`);
+    const text = ((await r.json()).choices?.[0]?.message?.content || '')
+      .replace(/<think>[\s\S]*?<\/think>/g, '')
+      .trim();
+    if (text) return text;
+  }
+  throw new Error(
+    busy
+      ? `The free ${ai} models are busy or out of free messages for today. Try later or do it by hand.`
+      : `${ai} sent back nothing. Try again.`
+  );
+}
 
 const wait = (ms, signal) =>
   new Promise((done, stop) => {
@@ -103,7 +165,7 @@ async function askPC(prompt, signal) {
 
 // Gives up after a few minutes, so a stuck answer can't hold up the whole job
 const TOO_LONG = 4 * 60000;
-async function ask(prompt, signal) {
+async function ask(prompt, signal, ai) {
   const limit = new AbortController(),
     stop = () => limit.abort();
   let late = false;
@@ -113,10 +175,10 @@ async function ask(prompt, signal) {
   }, TOO_LONG);
   signal.addEventListener('abort', stop);
   try {
-    return await askNow(prompt, limit.signal);
+    return await (orCan(ai) ? askOpenRouter(ai, prompt, limit.signal) : askNow(prompt, limit.signal));
   } catch (e) {
     if (late && !signal.aborted)
-      throw new Error(`${brain()} took too long. Try again, do it by hand, or finish without it.`);
+      throw new Error(`${answeredBy(ai)} took too long. Try again, do it by hand, or finish without it.`);
     throw e;
   } finally {
     clearTimeout(t);
@@ -181,6 +243,24 @@ function brainSettings() {
     h('label', null, 'Ollama model', model),
     h('p', { className: 'soft' }, 'Only works when Homebase is open on the PC that runs Ollama.')
   );
+  const orKey = h('input', {
+    type: 'password',
+    autocomplete: 'off',
+    value: keys.openrouter || '',
+    placeholder: 'Paste your OpenRouter key'
+  });
+  const or = h(
+    'div',
+    null,
+    h('label', null, 'OpenRouter key, so DeepSeek, Mistral and Llama answer by themselves', orKey),
+    h(
+      'p',
+      { className: 'soft' },
+      'Make a free key at ',
+      h('a', { href: 'https://openrouter.ai/keys', target: '_blank', rel: 'noopener' }, 'openrouter.ai/keys'),
+      ". Don't add credit, so it stays free. Free models have a daily limit, and some of them can keep what you send, so leave out anything private."
+    )
+  );
   const show = () => {
     gem.hidden = use.value !== 'Gemini';
     pc.hidden = use.value !== 'My PC';
@@ -189,8 +269,26 @@ function brainSettings() {
   show();
   const store = async e => {
     e.preventDefault();
-    keys = { ...keys, use: use.value, gemini: key.value.trim(), pc: model.value.trim(), all: !!jobs.value };
+    const hadOr = keys.openrouter;
+    keys = {
+      ...keys,
+      use: use.value,
+      gemini: key.value.trim(),
+      pc: model.value.trim(),
+      all: !!jobs.value,
+      openrouter: orKey.value.trim()
+    };
     saveKeys();
+    if (keys.openrouter && keys.openrouter !== hadOr) {
+      say('Checking the OpenRouter key.');
+      try {
+        await ask('Reply with the word ready.', new AbortController().signal, 'DeepSeek');
+        say('OpenRouter works. DeepSeek, Mistral and Llama now answer by themselves.');
+      } catch (err) {
+        return say(err.message);
+      }
+      if (!brain()) return;
+    }
     if (!brain())
       return say(use.value ? 'Fill in the box first.' : 'Saved. The team is back to copy and paste.');
     say('Checking it works.');
@@ -209,7 +307,7 @@ function brainSettings() {
     'form',
     { onsubmit: store },
     h('h2', null, 'Let the AI team run by itself'),
-    h('div', { className: 'form one' }, h('label', null, 'Who does the work', use), gem, pc),
+    h('div', { className: 'form one' }, h('label', null, 'Who does the work', use), gem, pc, or),
     h('button', { className: 'solid' }, 'Save and test')
   );
 }

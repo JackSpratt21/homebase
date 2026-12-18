@@ -278,10 +278,10 @@ async function runTeam() {
       say(now.length > 1 ? `${names(now)} are working at the same time.` : `${now[0].agent} is working.`);
       const results = await Promise.allSettled(
         now.map(async step => {
-          const text = await ask(messageFor(step), me.signal);
+          const text = await ask(messageFor(step), me.signal, step.ai);
           if (db.job !== job) return;
           if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
-          if (!accept(step, text, brain()) && ++tries > 1)
+          if (!accept(step, text, answeredBy(step.ai)) && ++tries > 1)
             throw new Error('The boss did not give a clear plan. Try wording the job differently.');
         })
       );
@@ -487,7 +487,7 @@ function turn(active) {
           h(
             'p',
             { className: 'working' },
-            `${brain()} is doing ${mine.length > 1 ? 'these together' : 'this one'}`
+            `${[...new Set(mine.map(s => answeredBy(s.ai)))].join(' and ')} ${mine.length > 1 ? 'are doing these together' : 'is doing this one'}`
           ),
           soft('Big jobs can take a few minutes.'),
           h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here')
@@ -496,7 +496,7 @@ function turn(active) {
           h(
             'button',
             { className: 'solid', onclick: runTeam },
-            `Let ${brain() === 'My PC' ? 'my PC' : brain()} do ${mine.length > 1 ? 'these' : 'this'}`
+            `Let ${[...new Set(mine.map(s => answeredBy(s.ai)))].map(x => (x === 'My PC' ? 'my PC' : x)).join(' and ')} do ${mine.length > 1 ? 'these' : 'this'}`
           ),
           soft('Or do it by hand:'),
           ...mine.map(s => agentTurn(s, several, true))
