@@ -77,8 +77,16 @@ function saveWorkout(day, split) {
   const d = db.workoutDraft;
   if (!d || !d.sets.length) return say('Add a set first.');
   db.workouts = db.workouts || [];
-  db.workouts.push({ id: Date.now().toString(36), day, at: Date.now(), split, sets: d.sets });
+  const old = d.editId && db.workouts.find(w => w.id === d.editId);
   db.workoutDraft = null;
+  if (old) {
+    // Changing a saved workout updates it in place, so there's never a copy
+    Object.assign(old, { day, split, sets: d.sets, at: Date.now() });
+    save();
+    draw(true);
+    return say(`Updated the ${split.toLowerCase()} workout from ${longDate(day)}.`);
+  }
+  db.workouts.push({ id: Date.now().toString(36), day, at: Date.now(), split, sets: d.sets });
   // Counts as the gym session, so the split moves on
   if (day >= (db.gym.last || '')) db.gym = { next: (SPLIT.indexOf(split) + 1) % SPLIT.length, last: day };
   save();
@@ -107,6 +115,18 @@ function workoutPanel() {
     kg = h('input', { inputMode: 'decimal', value: last ? last.kg : '', placeholder: '0 for body weight', autocomplete: 'off' }),
     reps = h('input', { inputMode: 'numeric', value: last ? last.reps : '', placeholder: 'Such as 8', autocomplete: 'off' });
   ex.setAttribute('list', 'lifts');
+  // Shows what you did last time for the exercise in the box
+  const hint = h('p', { className: 'soft last-time' });
+  const showLast = () => {
+    const name = ex.value.trim().toLowerCase(),
+      w = name && [...list].reverse().find(x => x.sets.some(s => s.ex.toLowerCase() === name));
+    if (!w) return (hint.textContent = name ? 'First time logging this one.' : '');
+    const sets = w.sets.filter(s => s.ex.toLowerCase() === name);
+    hint.textContent = `Last time (${longDate(w.day)}): ${sets.map(setText).join(', ')}`;
+  };
+  ex.oninput = showLast;
+  ex.onchange = showLast;
+  showLast();
   const lifts = h(
     'datalist',
     { id: 'lifts' },
@@ -140,6 +160,7 @@ function workoutPanel() {
       h('label', null, 'Reps', reps),
       h('button', { className: 'solid' }, 'Add set')
     ),
+    hint,
     draft.sets.length
       ? h(
           'div',
@@ -196,7 +217,9 @@ function workoutPanel() {
     h(
       'div',
       { className: 'row' },
-      draft.sets.length ? h('button', { className: 'solid', onclick: () => saveWorkout(day.value, draft.split) }, 'Save workout') : null,
+      draft.sets.length
+        ? h('button', { className: 'solid', onclick: () => saveWorkout(day.value, draft.split) }, draft.editId ? 'Save changes' : 'Save workout')
+        : null,
       lastSame && !draft.sets.length
         ? h(
             'button',
@@ -234,15 +257,17 @@ function workoutPanel() {
               className: 'quiet',
               onclick: () => {
                 draft.sets = [];
+                delete draft.editId;
                 save();
                 draw(true);
               }
             },
-            'Clear'
+            draft.editId ? 'Cancel editing' : 'Clear'
           )
         : null
     ),
-    list.length ? soft(`Last saved: ${savedTime(list.reduce((a, w) => (w.at > a.at ? w : a)).at)}`) : null
+    draft.editId ? soft('You are changing a saved workout. Save changes updates it.') : null,
+    list.length ? h('p', { className: 'tiny' }, `Last saved ${savedTime(list.reduce((a, w) => (w.at > a.at ? w : a)).at)}`) : null
   ];
 
   if (list.length) {
@@ -289,11 +314,11 @@ function workoutPanel() {
         ...list
           .slice()
           .reverse()
-          .map(w =>
+          .flatMap((w, i, all) => [
+            i === 0 || all[i - 1].day !== w.day ? h('h3', { className: 'past-day' }, longDate(w.day)) : null,
             h(
               'div',
               { className: 'past-workout' },
-              h('span', null, longDate(w.day)),
               h(
                 'span',
                 null,
@@ -307,8 +332,7 @@ function workoutPanel() {
                   onclick: () => {
                     if (db.workoutDraft && db.workoutDraft.sets.length)
                       return say('Save or clear the workout you are logging first.');
-                    db.workouts = db.workouts.filter(x => x !== w);
-                    db.workoutDraft = { split: w.split, day: w.day, sets: w.sets.map(s => ({ ...s })) };
+                    db.workoutDraft = { split: w.split, day: w.day, editId: w.id, sets: w.sets.map(s => ({ ...s })) };
                     save();
                     draw(true);
                     say(`The ${w.split.toLowerCase()} workout from ${longDate(w.day)} is back in the logger. Change it, then save.`);
@@ -330,7 +354,7 @@ function workoutPanel() {
                 'Delete'
               )
             )
-          )
+          ])
       )
     );
   }

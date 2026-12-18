@@ -1339,3 +1339,40 @@ summary {
 .weigh-log div.past-workout {
   grid-template-columns: 1fr 2.4fr auto auto;
 }
+.weigh.sets input {
+  height: 52px;
+  font-size: 20px;
+}
+.weigh.sets .solid,
+.draft + .row button {
+  min-height: 48px;
+  padding: 0 18px;
+}
+.set-chip button {
+  min-height: 46px;
+}
+.set-chip .x {
+  min-width: 44px;
+  font-size: 22px;
+}
+.last-time {
+  margin: 6px 0 0;
+}
+.tiny {
+  font-size: 13px;
+  color: var(--soft);
+  opacity: 0.8;
+  margin: 6px 0;
+}
+.past-day {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--soft);
+  margin: 14px 0 2px;
+}
+.weigh-log div.past-workout {
+  grid-template-columns: 2.4fr auto auto;
+}
+.past-workout button {
+  min-height: 44px;
+}
