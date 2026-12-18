@@ -20,11 +20,29 @@ const whoIs = a => (personOf(a) ? `${personOf(a)}, ${a.name}` : a.name);
 const memberOf = name => (name === 'Boss' ? db.boss : db.agents.find(a => a.name === name));
 let meetingBusy = null;
 
+// What the team is sent about the meeting so far. A long meeting is cut down to Gemma's last
+// summary and what came after it, so free models stay quick.
+const lineOf = t =>
+  t.me ? `Me: ${t.text}` : `${t.who}${t.second ? ` (second opinion on ${t.second})` : ''}: ${t.text.slice(0, 1500)}`;
+function meetingSoFar(m) {
+  const all = m.turns.slice(1),
+    text = all.map(lineOf).join('\n\n');
+  if (text.length < 7000) return text;
+  const at = all.map(t => t.name === 'Boss' && !t.second).lastIndexOf(true),
+    after = at >= 0 ? all.slice(at + 1) : all;
+  return [
+    at >= 0 ? `Gemma's summary so far:\n${all[at].text}` : '(Earlier parts of the meeting are left out to keep this short.)',
+    ...after.slice(-12).map(lineOf)
+  ].join('\n\n');
+}
+// If I've added something since the start, that's what they should answer first
+function latest(m) {
+  const me = [...m.turns].reverse().find(t => t.me);
+  return me && me !== m.turns[0] ? `\n\nWhat I just said, so answer this first: ${me.text}` : '';
+}
 function meetingPrompt(agent, m) {
   const boss = agent === db.boss,
-    said = m.turns
-      .map(t => (t.me ? `Me: ${t.text}` : `${t.who}${t.second ? ` (second opinion on ${t.second})` : ''}: ${t.text}`))
-      .join('\n\n'),
+    said = meetingSoFar(m) || '(Nobody has spoken yet.)',
     team = m.people.map(n => whoIs(memberOf(n))).join('; ');
   const job = boss && m.kind === 'debrief'
     ? `Give me the weekly debrief in under 180 words: what went well, what slipped, and the three things to focus on next week across college, gym and projects. Use what the team said. Be straight with me if I slacked.`
@@ -33,7 +51,7 @@ function meetingPrompt(agent, m) {
       : boss
     ? `Sum up the meeting for me: where the team agrees, where it disagrees, and what you recommend I do, in under 150 words. Name who said what when it matters. Be honest if the idea is weak.`
     : `Give me your own honest opinion from your role, in under 120 words. Speak as yourself, in the first person. If you disagree with someone, say who and why. Don't repeat what others already said. If the idea is a bad one, say so plainly.`;
-  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
+  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
 // Answers by itself if its own AI is connected, or if you let Gemini stand in for the rest
@@ -259,7 +277,7 @@ function endMeeting() {
   if (meetingBusy) meetingBusy.abort();
   const m = db.meeting;
   if (m && m.turns.some(t => !t.me)) {
-    db.meetings = [m, ...(db.meetings || [])].slice(0, 8);
+    db.meetings = [m, ...(db.meetings || [])].slice(0, 20);
   }
   db.meeting = null;
   save();
@@ -362,6 +380,7 @@ function drawOffice(view) {
     if ((db.meetings || []).length)
       page.append(
         h('h2', null, 'Earlier meetings'),
+        soft('Tap one to carry on right where you left it.'),
         ...db.meetings.map(old =>
           h(
             'button',
@@ -369,12 +388,13 @@ function drawOffice(view) {
               className: 'past',
               onclick: () => {
                 db.meetings = db.meetings.filter(x => x !== old);
-                db.meeting = { ...old, queue: [] };
+                db.meeting = { ...old, queue: old.queue || [] };
                 save();
                 draw();
+                runMeeting(); // anyone who hadn't spoken yet carries on
               }
             },
-            `${old.kind === 'debrief' ? 'Weekly debrief' : short(old.topic, 80)} (${shortDate(old.day)})`
+            `Continue: ${old.kind === 'debrief' ? 'Weekly debrief' : short(old.topic, 70)} (${shortDate(old.day)}, ${plural(old.turns.filter(t => !t.me).length, 'answer')})`
           )
         )
       );
@@ -482,7 +502,7 @@ function drawOffice(view) {
           'Ask everyone again'
         ),
         h('button', { className: 'quiet', onclick: () => toJob(m) }, 'Make this a team job'),
-        h('button', { className: 'quiet', onclick: endMeeting }, 'End the meeting')
+        h('button', { className: 'quiet', onclick: endMeeting }, 'End and save the meeting')
       )
     );
   }
