@@ -514,7 +514,7 @@ function drawNote(view, title) {
     page.append(h('div', { className: 'suggest', id: 'tips' }));
     return drawEditor(page, note);
   }
-  if (title === 'Gym') page.append(...gymPanel());
+  if (title === 'Gym') page.append(...gymPanel(), ...workoutPanel());
   if (title === 'Horse app') page.append(...horsePanel());
   if (note.app) {
     page.append(

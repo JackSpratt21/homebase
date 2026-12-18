@@ -113,7 +113,7 @@ async function saveSettings(e) {
   }
 }
 async function backup() {
-  const file = new File([JSON.stringify(db, null, 1)], `homebase-${dayKey()}.json`, {
+  const file = new File([JSON.stringify({ ...db, exported: dayKey() }, null, 1)], `homebase-${dayKey()}.json`, {
     type: 'application/json'
   });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
@@ -128,20 +128,49 @@ async function backup() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+// Checks a backup is really Homebase's, and in one piece, before anything is replaced
+function checkBackup(d) {
+  const obj = x => x && typeof x === 'object' && !Array.isArray(x);
+  if (!obj(d) || !obj(d.notes) || !obj(d.settings)) return 'That file is not a Homebase backup.';
+  for (const [t, n] of Object.entries(d.notes))
+    if (!obj(n) || typeof n.text !== 'string' || typeof n.folder !== 'string') return `The note "${short(t, 40)}" in that backup is broken.`;
+  if (d.weights !== undefined && (!Array.isArray(d.weights) || d.weights.some(w => !obj(w) || typeof w.day !== 'string' || !(+w.kg > 0))))
+    return 'The weigh-ins in that backup are broken.';
+  if (
+    d.workouts !== undefined &&
+    (!Array.isArray(d.workouts) ||
+      d.workouts.some(w => !obj(w) || typeof w.day !== 'string' || !Array.isArray(w.sets) || w.sets.some(s => !obj(s) || typeof s.ex !== 'string' || !(+s.reps > 0))))
+  )
+    return 'The workouts in that backup are broken.';
+  return '';
+}
 async function restore(e) {
   const f = e.target.files[0];
+  e.target.value = '';
   if (!f) return;
+  let d;
   try {
-    const d = JSON.parse(await f.text());
-    if (!d.notes || !d.settings) throw new Error('wrong file');
-    if (!confirm('Replace everything on this device with this backup?')) return;
-    db = upgrade(d);
-    save();
-    go('home');
-    say('Backup restored.');
+    d = JSON.parse(await f.text());
   } catch (err) {
-    say('That file is not a Homebase backup.');
+    return say('That file is not a Homebase backup.');
   }
+  const wrong = checkBackup(d);
+  if (wrong) return say(wrong + ' Nothing was changed.');
+  const what = [
+    plural(Object.keys(d.notes).length, 'note'),
+    plural((d.weights || []).length, 'weigh-in'),
+    plural((d.workouts || []).length, 'workout')
+  ].join(', ');
+  if (!confirm(`This backup${d.exported ? ' from ' + longDate(d.exported) : ''} has ${what}. Replace everything on this device with it?`)) return;
+  try {
+    localStorage.setItem('homebase-before-restore', JSON.stringify(db)); // a way back, just in case
+  } catch (err) {
+    /* not enough room for a spare copy */
+  }
+  db = upgrade(d);
+  save();
+  go('home');
+  say(`Backup restored: ${what}.`);
 }
 
 // ----- Clock, weather and timer -----

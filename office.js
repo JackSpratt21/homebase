@@ -498,6 +498,12 @@ function weekFacts() {
       weights.length
         ? `Weigh-ins this week: ${weights.map(w => `${w.day} ${w.kg} kg`).join(', ')}.`
         : 'No weigh-ins this week.',
+      (() => {
+        const ws = (db.workouts || []).filter(w => w.day >= since);
+        return ws.length
+          ? `Workouts this week: ${ws.map(w => `${w.day} ${w.split} (${w.sets.length} sets)`).join(', ')}.`
+          : 'No workouts logged this week.';
+      })(),
       db.settings.goal ? `Goal: ${db.settings.goal} kg${db.settings.goalDate ? ' by ' + db.settings.goalDate : ''}.` : ''
     ].join(' ');
   const projects = inFolder('Projects')

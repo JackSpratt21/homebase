@@ -1274,3 +1274,39 @@ summary {
   padding: 10px 12px;
   margin: 8px 0;
 }
+.weigh.sets label {
+  min-width: 110px;
+}
+.weigh.sets label:first-child {
+  flex: 2;
+  min-width: 180px;
+}
+.draft {
+  margin: 12px 0;
+}
+.draft p {
+  margin: 4px 0;
+}
+.draft b {
+  font-weight: 500;
+}
+.bests {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 12px 24px;
+  font-size: 15px;
+}
+.bests b {
+  display: block;
+  font-size: 20px;
+  font-weight: 500;
+}
+.weigh-log div.past-workout {
+  grid-template-columns: 1fr 2.4fr auto;
+  align-items: start;
+  padding: 8px 0;
+}
+.past-workout span span {
+  display: block;
+  font-size: 14px;
+}

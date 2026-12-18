@@ -307,6 +307,8 @@ function freshData() {
     },
     gym: { next: 0, last: '' },
     weights: [],
+    workouts: [],
+    workoutDraft: null,
     weather: null,
     lastMorning: '',
     boss: { ...BOSS },
