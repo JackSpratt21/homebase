@@ -240,6 +240,21 @@ function startRound(m, people) {
   runMeeting();
 }
 
+// Turns what the meeting agreed into a job for the team, with the boss's summary as the plan
+function toJob(m) {
+  const sum = [...m.turns].reverse().find(t => t.name === 'Boss' && !t.second),
+    mine = m.turns.filter(t => t.me).slice(1).map(t => '- ' + t.text);
+  db.jobDraft =
+    `${m.kind === 'debrief' ? 'Next week, from our debrief' : m.topic}\n\nWhat we agreed in the team meeting:\n${sum ? sum.text : m.turns.filter(t => !t.me).map(t => `${t.who}: ${t.text}`).join('\n')}` +
+    (mine.length ? `\n\nWhat I added:\n${mine.join('\n')}` : '');
+  save();
+  if (db.job) {
+    go('team');
+    return say('The plan is ready for your next job. Finish or delete the current job first, then it will be in the box.');
+  }
+  go('team');
+  say('Here is the plan from the meeting. Check it, pick what it should be, then give it to the boss.');
+}
 function endMeeting() {
   if (meetingBusy) meetingBusy.abort();
   const m = db.meeting;
@@ -466,6 +481,7 @@ function drawOffice(view) {
           },
           'Ask everyone again'
         ),
+        h('button', { className: 'quiet', onclick: () => toJob(m) }, 'Make this a team job'),
         h('button', { className: 'quiet', onclick: endMeeting }, 'End the meeting')
       )
     );

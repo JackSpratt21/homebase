@@ -1310,3 +1310,32 @@ summary {
   display: block;
   font-size: 14px;
 }
+.lift {
+  margin: 8px 0;
+}
+.lift b {
+  font-weight: 500;
+}
+.set-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.set-chip {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ring);
+  border-radius: 20px;
+}
+.set-chip button {
+  min-height: 40px;
+  padding: 0 12px;
+}
+.set-chip .x {
+  padding: 0 12px 0 4px;
+  font-size: 20px;
+}
+.weigh-log div.past-workout {
+  grid-template-columns: 1fr 2.4fr auto auto;
+}

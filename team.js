@@ -190,7 +190,7 @@ function edit(agent) {
 }
 
 function newJob() {
-  const goal = h('textarea', { rows: 5, placeholder: 'What do you want done?' }),
+  const goal = h('textarea', { rows: db.jobDraft ? 10 : 5, placeholder: 'What do you want done?', value: db.jobDraft || '' }),
     suits = h('p', { className: 'soft' }),
     type = h('select', null, ...Object.entries(KINDS).map(([v, text]) => h('option', { value: v }, text)));
   goal.setAttribute('aria-label', 'The job');
@@ -203,6 +203,7 @@ function newJob() {
       say('Type the job first.');
       return goal.focus();
     }
+    db.jobDraft = '';
     db.job = {
       goal: goal.value.trim(),
       type: type.value,

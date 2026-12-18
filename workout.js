@@ -102,7 +102,7 @@ function workoutPanel() {
       ...SPLIT.map(x => h('option', { value: x, selected: x === draft.split }, x))
     ),
     day = h('input', { type: 'date', value: draft.day || dayKey(), max: dayKey(), onchange: () => ((draft.day = day.value), save()) }),
-    last = draft.sets[draft.sets.length - 1],
+    last = draft.editing || draft.sets[draft.sets.length - 1],
     ex = h('input', { value: last ? last.ex : '', placeholder: 'Such as Bench press', autocomplete: 'off' }),
     kg = h('input', { inputMode: 'decimal', value: last ? last.kg : '', placeholder: '0 for body weight', autocomplete: 'off' }),
     reps = h('input', { inputMode: 'numeric', value: last ? last.reps : '', placeholder: 'Such as 8', autocomplete: 'off' });
@@ -121,6 +121,7 @@ function workoutPanel() {
     if (!(w >= 0 && w <= 500)) return say('Weight should be between 0 and 500 kg.');
     if (!(Number.isInteger(r) && r >= 1 && r <= 100)) return say('Reps should be a whole number from 1 to 100.');
     draft.sets.push({ ex: name, kg: oneDp(w), reps: r });
+    delete draft.editing;
     save();
     draw(true);
     say(`Set ${draft.sets.filter(s => s.ex === name).length} of ${name}: ${setText(draft.sets[draft.sets.length - 1])}.`);
@@ -143,7 +144,53 @@ function workoutPanel() {
       ? h(
           'div',
           { className: 'draft' },
-          ...Object.entries(now).map(([name, sets]) => h('p', null, h('b', null, name + ': '), sets.map(setText).join(', ')))
+          ...Object.entries(now).map(([name, sets]) =>
+            h(
+              'div',
+              { className: 'lift' },
+              h('b', null, name),
+              h(
+                'div',
+                { className: 'set-chips' },
+                ...sets.map(s =>
+                  h(
+                    'span',
+                    { className: 'set-chip' },
+                    h(
+                      'button',
+                      {
+                        className: 'quiet',
+                        'aria-label': `Change ${name} ${setText(s)}`,
+                        onclick: () => {
+                          // Takes the set back into the boxes to change it
+                          draft.sets.splice(draft.sets.indexOf(s), 1);
+                          draft.editing = s;
+                          save();
+                          draw(true);
+                          say(`Change it and tap Add set. ${setText(s)} is in the boxes.`);
+                        }
+                      },
+                      setText(s)
+                    ),
+                    h(
+                      'button',
+                      {
+                        className: 'quiet x',
+                        'aria-label': `Delete ${name} ${setText(s)}`,
+                        onclick: () => {
+                          draft.sets.splice(draft.sets.indexOf(s), 1);
+                          save();
+                          draw(true);
+                        }
+                      },
+                      '×'
+                    )
+                  )
+                )
+              )
+            )
+          ),
+          soft('Tap a set to change it, or × to delete it.')
         )
       : soft('Add each set as you go. It keeps your place if you close the app.'),
     h(
@@ -258,6 +305,22 @@ function workoutPanel() {
                 {
                   className: 'quiet',
                   onclick: () => {
+                    if (db.workoutDraft && db.workoutDraft.sets.length)
+                      return say('Save or clear the workout you are logging first.');
+                    db.workouts = db.workouts.filter(x => x !== w);
+                    db.workoutDraft = { split: w.split, day: w.day, sets: w.sets.map(s => ({ ...s })) };
+                    save();
+                    draw(true);
+                    say(`The ${w.split.toLowerCase()} workout from ${longDate(w.day)} is back in the logger. Change it, then save.`);
+                  }
+                },
+                'Edit'
+              ),
+              h(
+                'button',
+                {
+                  className: 'quiet',
+                  onclick: () => {
                     if (!confirm(`Delete the ${w.split.toLowerCase()} workout on ${longDate(w.day)}?`)) return;
                     db.workouts = db.workouts.filter(x => x !== w);
                     save();
@@ -271,5 +334,5 @@ function workoutPanel() {
       )
     );
   }
-  return out;
+  return out.filter(Boolean);
 }

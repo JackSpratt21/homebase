@@ -395,7 +395,7 @@ function save() {
     localStorage.setItem(KEY, JSON.stringify(db));
   } catch (e) {
     document.getElementById('reply').textContent =
-      'Could not save. This browser is blocking storage or it is full.';
+      'Could not save that. This browser is blocking storage or it is full, so save a backup in Settings now.';
   }
 }
 
