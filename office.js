@@ -117,15 +117,16 @@ async function standIn(m, a) {
   if (meetingBusy) return;
   const me = new AbortController();
   meetingBusy = me;
-  draw();
   try {
-    const text = await ask(meetingPrompt(a, m), me.signal);
+    draw();
+    const text = await ask(meetingPrompt(a, m), me.signal, undefined, 150000);
     if (text) addTurn(m, a, text, brain());
   } catch (e) {
     say(e.name === 'AbortError' ? 'Stopped.' : e.message);
+  } finally {
+    meetingBusy = null;
+    draw();
   }
-  meetingBusy = null;
-  draw();
   runMeeting();
 }
 /* ----- Second opinion: someone on a different AI checks one answer ----- */
@@ -228,21 +229,26 @@ function secondByHand(m, t, who) {
     )
   );
 }
+let busyNote = ''; // who is writing outside the normal turns, like a second opinion
 async function secondOpinion(m, t, who) {
   if (meetingBusy) return;
   const me = new AbortController(),
     ai = aiFor(who);
   meetingBusy = me;
+  busyNote = `${personOf(who) || who.name} is writing a second opinion on ${t.who}…`;
   draw();
   try {
-    const text = await ask(secondPrompt(m, t, who), me.signal, orCan(ai) ? ai : undefined);
+    const text = await ask(secondPrompt(m, t, who), me.signal, orCan(ai) ? ai : undefined, 150000);
     if (text) addSecond(m, t, who, text, answeredBy(ai));
-    say('');
+    else say(`${personOf(who) || who.name} sent back nothing. Try someone else.`);
+    if (text) say('');
   } catch (e) {
-    say(e.name === 'AbortError' ? 'Stopped.' : e.message);
+    say(e.name === 'AbortError' ? 'Stopped. Pick someone else if you like.' : `${e.message} Pick someone else if you like.`);
+  } finally {
+    meetingBusy = null;
+    busyNote = '';
+    draw();
   }
-  meetingBusy = null;
-  draw();
 }
 
 function startRound(m, people) {
@@ -424,7 +430,13 @@ function drawOffice(view) {
   if ((m.skipped || []).length)
     page.append(soft('Skipped because their AI was too slow or busy: ' + m.skipped.map(x => x.split(':')[0]).join(', ') + '.'));
   const a = nextUp(m);
-  if (meetingBusy && a) {
+  if (meetingBusy && busyNote) {
+    page.append(
+      h('p', { className: 'working' }, busyNote),
+      soft('If it takes over two and a half minutes, it stops by itself.'),
+      h('button', { className: 'quiet', onclick: () => meetingBusy && meetingBusy.abort() }, 'Stop')
+    );
+  } else if (meetingBusy && a) {
     page.append(
       h('p', { className: 'working', id: 'talking' }, `${personOf(a) || a.name} is writing…`),
       soft('If it takes over two and a half minutes, they get skipped and the meeting carries on.'),

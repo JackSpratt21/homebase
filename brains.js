@@ -227,7 +227,14 @@ async function ask(prompt, signal, ai, limitMs = TOO_LONG) {
   }, limitMs);
   signal.addEventListener('abort', stop);
   try {
-    return await (orCan(ai) ? askOpenRouter(ai, prompt, limit.signal) : askNow(prompt, limit.signal));
+    // Raced against the stop signal, so Stop and the time limit work even if a request hangs
+    const stopped = new Promise((_, fail) =>
+      limit.signal.addEventListener('abort', () => fail(new DOMException('Stopped', 'AbortError')))
+    );
+    return await Promise.race([
+      orCan(ai) ? askOpenRouter(ai, prompt, limit.signal) : askNow(prompt, limit.signal),
+      stopped
+    ]);
   } catch (e) {
     if (late && !signal.aborted)
       throw Object.assign(new Error(`${answeredBy(ai)} took too long. Try again, do it by hand, or finish without it.`), {
