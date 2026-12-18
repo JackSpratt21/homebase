@@ -9,6 +9,8 @@ const LIFTS = {
 };
 let chartLift = '';
 
+// Every workout has its own id, so edit and delete always hit the right one
+const newWorkoutId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const workouts = () => (db.workouts || []).slice().sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at);
 const setText = s => `${+s.kg ? oneDp(s.kg) + ' kg' : 'body weight'} × ${s.reps}`;
 const byLift = sets =>
@@ -86,7 +88,7 @@ function saveWorkout(day, split) {
     draw(true);
     return say(`Updated the ${split.toLowerCase()} workout from ${longDate(day)}.`);
   }
-  db.workouts.push({ id: Date.now().toString(36), day, at: Date.now(), split, sets: d.sets });
+  db.workouts.push({ id: newWorkoutId(), day, at: Date.now(), split, sets: d.sets });
   // Counts as the gym session, so the split moves on
   if (day >= (db.gym.last || '')) db.gym = { next: (SPLIT.indexOf(split) + 1) % SPLIT.length, last: day };
   save();
@@ -346,7 +348,7 @@ function workoutPanel() {
                   className: 'quiet',
                   onclick: () => {
                     if (!confirm(`Delete the ${w.split.toLowerCase()} workout on ${longDate(w.day)}?`)) return;
-                    db.workouts = db.workouts.filter(x => x !== w);
+                    db.workouts = db.workouts.filter(x => x.id !== w.id);
                     save();
                     draw(true);
                   }

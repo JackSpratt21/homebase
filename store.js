@@ -315,7 +315,7 @@ function freshData() {
     agents: structuredClone(AGENTS),
     helpers: structuredClone(HELPERS),
     chats: {},
-    version: 5,
+    version: 6,
     job: null,
     jobs: []
   };
@@ -380,6 +380,17 @@ function upgrade(saved) {
         '- [x] Add it to the iPad home screen'
       );
     d.version = 5;
+  }
+  if ((saved.version || 0) < 6) {
+    // Workouts arrived in version 6: make sure there's a list, and every workout has an id
+    d.workouts = Array.isArray(d.workouts) ? d.workouts : [];
+    const seen = new Set();
+    d.workouts.forEach((w, i) => {
+      if (!w.id || seen.has(w.id)) w.id = Date.now().toString(36) + i + Math.random().toString(36).slice(2, 6);
+      seen.add(w.id);
+      w.at = w.at || 0;
+    });
+    d.version = 6;
   }
   return d;
 }

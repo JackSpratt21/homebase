@@ -159,15 +159,25 @@ async function restore(e) {
   const what = [
     plural(Object.keys(d.notes).length, 'note'),
     plural((d.weights || []).length, 'weigh-in'),
-    plural((d.workouts || []).length, 'workout')
+    d.workouts === undefined ? 'no workout log' : plural(d.workouts.length, 'workout')
   ].join(', ');
-  if (!confirm(`This backup${d.exported ? ' from ' + longDate(d.exported) : ''} has ${what}. Replace everything on this device with it?`)) return;
+  const older = d.workouts === undefined && (db.workouts || []).length;
+  if (
+    !confirm(
+      `This backup${d.exported ? ' from ' + longDate(d.exported) : ''} has ${what}. Replace everything on this device with it?` +
+        (older ? ` It was made before workouts were added, so your ${plural(db.workouts.length, 'workout')} here will be kept.` : '')
+    )
+  )
+    return;
   try {
     localStorage.setItem('homebase-before-restore', JSON.stringify(db)); // a way back, just in case
   } catch (err) {
     /* not enough room for a spare copy */
   }
+  // A backup from before workouts existed has none, so keep the ones already on this device
+  const keepWorkouts = d.workouts === undefined && (db.workouts || []).length ? db.workouts : null;
   db = upgrade(d);
+  if (keepWorkouts) db.workouts = keepWorkouts;
   save();
   go('home');
   say(`Backup restored: ${what}.`);
