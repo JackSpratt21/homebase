@@ -28,7 +28,7 @@ const brain = () =>
 // A model on the PC has no jobs of its own, so it does them all.
 const doesItself = ai => orCan(ai) || (!!brain() && (brain() === 'My PC' || keys.all || ai === 'Gemini'));
 // Who really answers a turn: OpenRouter for its AIs, otherwise the connected brain
-const answeredBy = ai => (orCan(ai) ? ai : brain());
+const answeredBy = ai => (orCan(ai) ? (orLast ? orMaker(orLast) : ai) : brain());
 
 /* ----- OpenRouter: free versions of DeepSeek, Mistral and Llama, each answering as itself ----- */
 const OR_AIS = { DeepSeek: /^deepseek\//, Mistral: /^mistralai\//, Llama: /^meta-llama\// };
@@ -37,29 +37,52 @@ let orModels = null;
 async function orFreeModels(signal) {
   if (orModels) return orModels;
   try {
-    const saved = JSON.parse(localStorage.getItem('homebase-or-models'));
+    const saved = JSON.parse(localStorage.getItem('homebase-or-models-2'));
     if (saved && saved.day === dayKey()) return (orModels = saved.ids);
   } catch (e) {
     /* look them up again */
   }
   const r = await fetch('https://openrouter.ai/api/v1/models', { signal });
   if (!r.ok) throw new Error('Could not get the list of free models from OpenRouter.');
-  // Free ones end in :free. Newest first, so a new release is picked up by itself.
+  // Free ones end in :free or cost nothing. Newest first, so a new release is picked up by itself.
+  const free = m =>
+    /:free$/.test(m.id) || (m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0);
   const ids = (await r.json()).data
-    .filter(m => /:free$/.test(m.id) && !/vision|guard|embed/i.test(m.id))
+    .filter(m => free(m) && m.id !== 'openrouter/free' && !/vision|guard|embed|image|audio/i.test(m.id))
     .sort((a, b) => (b.created || 0) - (a.created || 0))
     .map(m => m.id);
   try {
-    localStorage.setItem('homebase-or-models', JSON.stringify({ day: dayKey(), ids }));
+    localStorage.setItem('homebase-or-models-2', JSON.stringify({ day: dayKey(), ids }));
   } catch (e) {
     /* fine, it just looks them up next time */
   }
   return (orModels = ids);
 }
+// Which company made a model, from its id, so answers say who really gave them
+const OR_NAMES = {
+  deepseek: 'DeepSeek',
+  mistralai: 'Mistral',
+  'meta-llama': 'Llama',
+  qwen: 'Qwen',
+  google: 'Gemma',
+  openai: 'OpenAI',
+  nvidia: 'Nvidia',
+  'z-ai': 'GLM',
+  moonshotai: 'Kimi',
+  microsoft: 'Microsoft',
+  openrouter: 'OpenRouter'
+};
+const orMaker = id => {
+  const v = id.split('/')[0];
+  return OR_NAMES[v] || firstUpper(v.replace(/-ai$/, ''));
+};
+let orLast = ''; // the model that gave the last answer
 async function askOpenRouter(ai, prompt, signal) {
   const all = await orFreeModels(signal),
-    models = all.filter(id => OR_AIS[ai].test(id)).slice(0, 3);
-  if (!models.length) throw new Error(`OpenRouter has no free ${ai} model right now. Do this one by hand.`);
+    own = all.filter(id => OR_AIS[ai].test(id)).slice(0, 3),
+    // If that AI has no free model today, a different free AI answers, so it's still a real second opinion
+    others = all.filter(id => !Object.values(OR_AIS).some(re => re.test(id))).slice(0, 3),
+    models = [...own, ...others, 'openrouter/free'];
   let busy = false;
   for (const model of models) {
     const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
@@ -81,7 +104,10 @@ async function askOpenRouter(ai, prompt, signal) {
     const text = ((await r.json()).choices?.[0]?.message?.content || '')
       .replace(/<think>[\s\S]*?<\/think>/g, '')
       .trim();
-    if (text) return text;
+    if (text) {
+      orLast = model;
+      return text;
+    }
   }
   throw new Error(
     busy
@@ -329,7 +355,14 @@ function opinionSettings() {
     say('Checking the OpenRouter key.');
     try {
       await ask('Reply with the word ready.', new AbortController().signal, 'DeepSeek');
-      say('OpenRouter works. DeepSeek, Mistral and Llama now answer by themselves.');
+      const ids = await orFreeModels(new AbortController().signal),
+        have = Object.keys(OR_AIS).filter(ai => ids.some(id => OR_AIS[ai].test(id)));
+      say(
+        `OpenRouter works, answered by ${orLast}. ` +
+          (have.length === 3
+            ? 'DeepSeek, Mistral and Llama all have free models today.'
+            : `Free today: ${have.join(', ') || 'none of DeepSeek, Mistral or Llama'}. The others get a different free AI, like ${orMaker(ids[0] || 'qwen/x')}, and each answer says which one it was.`)
+      );
     } catch (err) {
       say(err.message);
     }

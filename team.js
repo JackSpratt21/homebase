@@ -487,7 +487,7 @@ function turn(active) {
           h(
             'p',
             { className: 'working' },
-            `${[...new Set(mine.map(s => answeredBy(s.ai)))].join(' and ')} ${mine.length > 1 ? 'are doing these together' : 'is doing this one'}`
+            `${[...new Set(mine.map(s => (orCan(s.ai) ? s.ai : brain())))].join(' and ')} ${mine.length > 1 ? 'are doing these together' : 'is doing this one'}`
           ),
           soft('Big jobs can take a few minutes.'),
           h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here')
@@ -496,7 +496,7 @@ function turn(active) {
           h(
             'button',
             { className: 'solid', onclick: runTeam },
-            `Let ${[...new Set(mine.map(s => answeredBy(s.ai)))].map(x => (x === 'My PC' ? 'my PC' : x)).join(' and ')} do ${mine.length > 1 ? 'these' : 'this'}`
+            `Let ${[...new Set(mine.map(s => (orCan(s.ai) ? s.ai : brain())))].map(x => (x === 'My PC' ? 'my PC' : x)).join(' and ')} do ${mine.length > 1 ? 'these' : 'this'}`
           ),
           soft('Or do it by hand:'),
           ...mine.map(s => agentTurn(s, several, true))
