@@ -37,7 +37,7 @@ let orModels = null;
 async function orFreeModels(signal) {
   if (orModels) return orModels;
   try {
-    const saved = JSON.parse(localStorage.getItem('homebase-or-models-2'));
+    const saved = JSON.parse(localStorage.getItem('homebase-or-models-3'));
     if (saved && saved.day === dayKey()) return (orModels = saved.ids);
   } catch (e) {
     /* look them up again */
@@ -48,11 +48,17 @@ async function orFreeModels(signal) {
   const free = m =>
     /:free$/.test(m.id) || (m.pricing && +m.pricing.prompt === 0 && +m.pricing.completion === 0);
   const ids = (await r.json()).data
-    .filter(m => free(m) && m.id !== 'openrouter/free' && !/vision|guard|embed|image|audio/i.test(m.id))
+    .filter(
+      m =>
+        free(m) &&
+        !m.id.startsWith('openrouter/') &&
+        !/vision|guard|embed|image|audio|tts|whisper/i.test(m.id) &&
+        (!m.architecture?.output_modalities || m.architecture.output_modalities.includes('text'))
+    )
     .sort((a, b) => (b.created || 0) - (a.created || 0))
     .map(m => m.id);
   try {
-    localStorage.setItem('homebase-or-models-2', JSON.stringify({ day: dayKey(), ids }));
+    localStorage.setItem('homebase-or-models-3', JSON.stringify({ day: dayKey(), ids }));
   } catch (e) {
     /* fine, it just looks them up next time */
   }
@@ -83,7 +89,8 @@ async function askOpenRouter(ai, prompt, signal) {
     // If that AI has no free model today, a different free AI answers, so it's still a real second opinion
     others = all.filter(id => !Object.values(OR_AIS).some(re => re.test(id))).slice(0, 3),
     models = [...own, ...others, 'openrouter/free'];
-  let busy = false;
+  let busy = false,
+    why = '';
   for (const model of models) {
     const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
       method: 'POST',
@@ -95,12 +102,13 @@ async function askOpenRouter(ai, prompt, signal) {
       },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] })
     });
-    if (r.status === 401 || r.status === 403) throw new Error('OpenRouter did not accept the key. Check it in Settings.');
-    if (r.status === 429 || r.status >= 500 || r.status === 404) {
-      busy = true;
-      continue; // try the next free model of the same AI
+    if (r.status === 401) throw new Error('OpenRouter did not accept the key. Check it in Settings.');
+    if (!r.ok) {
+      // This model can't take it right now (busy, gone, or not allowed), so try the next one
+      why = (await r.json().catch(() => ({}))).error?.message || `error ${r.status}`;
+      if (r.status === 429 || r.status >= 500) busy = true;
+      continue;
     }
-    if (!r.ok) throw new Error(`OpenRouter had a problem (${r.status}).`);
     const text = ((await r.json()).choices?.[0]?.message?.content || '')
       .replace(/<think>[\s\S]*?<\/think>/g, '')
       .trim();
@@ -112,7 +120,9 @@ async function askOpenRouter(ai, prompt, signal) {
   throw new Error(
     busy
       ? `The free ${ai} models are busy or out of free messages for today. Try later or do it by hand.`
-      : `${ai} sent back nothing. Try again.`
+      : why
+        ? `None of the free models on OpenRouter would answer. It said: ${why}`
+        : `${ai} sent back nothing. Try again.`
   );
 }
 
