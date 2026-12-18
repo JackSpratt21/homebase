@@ -151,20 +151,36 @@ const wait = (ms, signal) =>
     });
   });
 
-async function askGemini(prompt, signal) {
+async function askGemini(prompt, signal, opts = {}) {
   let busy = false;
-  for (const model of MODELS) {
-    const r = await fetch(
+  for (const model of opts.models || MODELS) {
+    // With a time per model, a slow one is skipped and the next is tried
+    const one = new AbortController(),
+      quit = () => one.abort(),
+      timer = opts.perModel ? setTimeout(quit, opts.perModel) : null;
+    if (signal) signal.addEventListener('abort', quit);
+    let r;
+    try {
+      r = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: 'POST',
-        signal,
+        signal: one.signal,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys.gemini },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }]
         })
       }
     );
+    } catch (e) {
+      if (signal && signal.aborted) throw e;
+      if (e.name !== 'AbortError') throw e;
+      busy = true; // this model was too slow, so try the next one
+      continue;
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', quit);
+    }
     if (r.ok) {
       const j = await r.json(),
         parts = j.candidates?.[0]?.content?.parts || [],

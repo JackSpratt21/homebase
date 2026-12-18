@@ -6,6 +6,7 @@
 
 const HORSE_DATA = 'https://raw.githubusercontent.com/JackSpratt21/yardstick-market-data/main/';
 const HORSE_LINKS = [
+  ['Full app overview, with screenshots', 'https://claude.ai/artifact/8RjkQacFnBQ9EJ4jfkpU6K'],
   ['Live price charts', 'https://claude.ai/artifact/41qvZrr2jvvgHmXhGGEiXd'],
   ['Market news', 'https://claude.ai/artifact/PCAKaomAVgPLmprHowhcjR'],
   ['How it works (doc)', 'https://claude.ai/artifact/VXNwZgnmY7Vt4FNtkysDWU'],

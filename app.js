@@ -498,7 +498,9 @@ async function startRecording() {
           },
           { inline_data: { mime_type: 'audio/wav', data: toWav(chunks, rate) } }
         ],
-        AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined
+        undefined,
+        // Quick models first, and 20 seconds each, so you're not left waiting
+        { models: [...new Set(['gemini-3.1-flash-lite', 'gemini-3.5-flash', 'gemini-3.6-flash', ...MODELS])], perModel: 20000 }
       );
       const said = text.replace(/^["']|["']$/g, '').trim();
       if (!said || /^\(?nothing\)?\.?$/i.test(said))

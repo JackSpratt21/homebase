@@ -77,22 +77,27 @@ function parseDate(text) {
 
 /* ----- Starter notes: [folder, text, project stage]. After the first run, edit them in the app, not here ----- */
 // What the horse app does, for the Horse app page
-const HORSE_TEXT = `Already built. One for [[Internships]]. The phone app is called Yardstick, and the price tracker behind it runs by itself on GitHub.
+const HORSE_TEXT = `Already built. One for [[Internships]]. The app is called **Yardstick** (it used to be Horse AI). It values, tracks and manages young Irish riding horses, foals to 5-year-olds, on my laptop and Samsung phone, using real auction prices collected for free every day.
 
 ## What it does
-- **Collects horse prices** from sources that allow it: McCartneys sale reports in the UK read automatically, Goresbridge and IHC sales in Ireland, and Irish sales like Cavan and Clifden typed in from reports. About 670 sold horses so far.
-- **Tags every horse** by breed, age, height, sex and training, straight from the sale text.
-- **Builds a price index** each week per country and breed, with prices kept in their own currency and converted with official ECB rates.
-- **Forecasts where prices are heading** for each breed, with a likely range, and says plainly when there isn't enough data.
-- **Checks an ad:** paste in one ad and it says if the price is fair, with similar horses that sold.
-- **Bargain alerts** for horses listed well under the typical price.
-- **Daily market news** from Horse & Hound, TheHorse.com disease alerts, GOV.UK and CSO Ireland farm costs, with a plain note on what each story might mean for prices. Opinion, never a prediction.
+- **Values a horse:** type in what you know and it gives a score out of 10, a fair market value, a dealer's trade price and a plain-English verdict in a dealer's voice. Blanks count as "not assessed", so it lowers confidence instead of guessing.
+- **Knows the market:** real Irish and UK auction prices, a price chart per breed and age, a two-year trend, bargain alerts and daily market news.
+- **Helps me buy well:** checks an ad's price and red flags, makes a viewing checklist, and works out yearly costs and buy-produce-sell profit.
+- **Runs the yard:** vet, farrier, feed, fields on a satellite map, horsebox, accounts, documents, reminders and a riding log.
+- **Breeds and sells:** pairings with the Western Road Stud stallions, rider matching, sale ads, PDF reports, passport reading and a Hall of Fame of horses sold.
+- Irish Draughts, Connemaras, cobs, Irish Sport Horses and their crosses. Not racehorses.
 
-## How it runs
-- Prices update about every hour during the day, news twice a day, all free on GitHub Actions.
-- The public data (no private notes) is copied to a public repo, and the phone downloads it once a day with no key needed.
-- Sites that refused access, like DoneDeal, ehorses and Horse Sport Ireland, are blocked in the code.
-- Python for the tracker, Flutter for the phone screens, SQLite for the data, 100+ tests.
+## How it works
+- Flutter screens on the laptop (Windows app) and phone (Android app). The Python FastAPI backend runs beside the app on the laptop, and inside the app on the phone, so it works with no laptop. 282 tests pass.
+- The valuation is rule-based on purpose, so every number traces back to a rule or a real sale. AI can only reword the summary, never change a figure.
+- A free price collector runs on GitHub every morning, with hourly checks during the day and news at 07:00 and 18:00. Prices and news (no private notes) go to a public repo that the phone downloads by itself.
+- About 1,019 auction lots from 31 sales since April 2025. Sites that refused access, like DoneDeal, ehorses and Horse Sport Ireland, are left out.
+- Everything is free: no paid servers, no paid AI, no API keys.
+
+## Still to do
+- Install my own AI service (My AI Gateway with Ollama) on the laptop, which turns on photo and conformation analysis
+- Check the guessed numbers in GUESSES.md (costs, profit, seasonal and news thresholds)
+- Phone backup button, PDF picking, and family sharing online
 
 ## To do
 - [ ] Back up the phone it runs on
@@ -315,7 +320,7 @@ function freshData() {
     agents: structuredClone(AGENTS),
     helpers: structuredClone(HELPERS),
     chats: {},
-    version: 6,
+    version: 7,
     job: null,
     jobs: []
   };
@@ -391,6 +396,15 @@ function upgrade(saved) {
       w.at = w.at || 0;
     });
     d.version = 6;
+  }
+  if ((saved.version || 0) < 7) {
+    // The Horse app note gets the full Yardstick overview, keeping my own to-do list
+    const horse = d.notes['Horse app'];
+    if (horse) {
+      const todo = horse.text.match(/\n## To do[\s\S]*$/);
+      horse.text = HORSE_TEXT.replace(/\n## To do[\s\S]*$/, '') + (todo ? todo[0] : '');
+    }
+    d.version = 7;
   }
   return d;
 }
