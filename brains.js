@@ -92,26 +92,42 @@ async function askOpenRouter(ai, prompt, signal) {
   let busy = false,
     why = '';
   for (const model of models) {
-    const r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-      method: 'POST',
-      signal,
+    if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+    // Free models can hang, so each one gets 50 seconds before the next is tried
+    const one = new AbortController(),
+      quit = () => one.abort(),
+      timer = setTimeout(quit, 50000);
+    signal.addEventListener('abort', quit);
+    let r, text;
+    try {
+      r = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        signal: one.signal,
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + keys.openrouter,
         'X-Title': 'Homebase'
       },
-      body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] })
-    });
-    if (r.status === 401) throw new Error('OpenRouter did not accept the key. Check it in Settings.');
-    if (!r.ok) {
-      // This model can't take it right now (busy, gone, or not allowed), so try the next one
-      why = (await r.json().catch(() => ({}))).error?.message || `error ${r.status}`;
-      if (r.status === 429 || r.status >= 500) busy = true;
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] })
+      });
+      if (r.status === 401) throw new Error('OpenRouter did not accept the key. Check it in Settings.');
+      if (!r.ok) {
+        // This model can't take it right now (busy, gone, or not allowed), so try the next one
+        why = (await r.json().catch(() => ({}))).error?.message || `error ${r.status}`;
+        if (r.status === 429 || r.status >= 500) busy = true;
+        continue;
+      }
+      text = ((await r.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+    } catch (e) {
+      if (signal.aborted) throw e;
+      if (e.name !== 'AbortError') throw e;
+      why = `${model} took too long`;
+      busy = true;
       continue;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', quit);
     }
-    const text = ((await r.json()).choices?.[0]?.message?.content || '')
-      .replace(/<think>[\s\S]*?<\/think>/g, '')
-      .trim();
     if (text) {
       orLast = model;
       return text;
@@ -201,20 +217,22 @@ async function askPC(prompt, signal) {
 
 // Gives up after a few minutes, so a stuck answer can't hold up the whole job
 const TOO_LONG = 4 * 60000;
-async function ask(prompt, signal, ai) {
+async function ask(prompt, signal, ai, limitMs = TOO_LONG) {
   const limit = new AbortController(),
     stop = () => limit.abort();
   let late = false;
   const t = setTimeout(() => {
     late = true;
     stop();
-  }, TOO_LONG);
+  }, limitMs);
   signal.addEventListener('abort', stop);
   try {
     return await (orCan(ai) ? askOpenRouter(ai, prompt, limit.signal) : askNow(prompt, limit.signal));
   } catch (e) {
     if (late && !signal.aborted)
-      throw new Error(`${answeredBy(ai)} took too long. Try again, do it by hand, or finish without it.`);
+      throw Object.assign(new Error(`${answeredBy(ai)} took too long. Try again, do it by hand, or finish without it.`), {
+        late: true
+      });
     throw e;
   } finally {
     clearTimeout(t);

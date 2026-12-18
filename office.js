@@ -56,9 +56,26 @@ async function runMeeting() {
     while (db.meeting === m && (a = nextUp(m)) && canAuto(a, m)) {
       if (route().page === 'office') draw();
       const ai = aiFor(a),
-        own = doesItself(ai),
-        text = await ask(meetingPrompt(a, m), me.signal, own ? ai : undefined);
-      if (!text) throw new Error(`${personOf(a)} said nothing. Try again.`);
+        own = doesItself(ai);
+      m.since = Date.now();
+      let text = '';
+      try {
+        // A speaker gets two and a half minutes, then the meeting moves on without them
+        text = await ask(meetingPrompt(a, m), me.signal, own ? ai : undefined, 150000);
+      } catch (e) {
+        if (e.name === 'AbortError' && me.signal.aborted) throw e;
+        if (!e.late && !e.busy && !/busy|took too long|would answer|no free/i.test(e.message)) throw e;
+        m.queue.shift();
+        m.skipped = [...(m.skipped || []), `${personOf(a) || a.name}: ${e.message}`];
+        save();
+        say(`Skipped ${personOf(a) || a.name}. ${e.message}`);
+        continue;
+      }
+      if (!text) {
+        m.queue.shift();
+        save();
+        continue;
+      }
       addTurn(m, a, text, own ? answeredBy(ai) : brain());
     }
     say('');
@@ -212,6 +229,7 @@ async function secondOpinion(m, t, who) {
 
 function startRound(m, people) {
   const rest = people.filter(n => n !== 'Boss' && memberOf(n));
+  m.skipped = [];
   m.queue = [
     ...rest.filter(n => canAuto(memberOf(n), m)),
     ...rest.filter(n => !canAuto(memberOf(n), m)),
@@ -368,10 +386,13 @@ function drawOffice(view) {
     })
   );
 
+  if ((m.skipped || []).length)
+    page.append(soft('Skipped because their AI was too slow or busy: ' + m.skipped.map(x => x.split(':')[0]).join(', ') + '.'));
   const a = nextUp(m);
   if (meetingBusy && a) {
     page.append(
-      h('p', { className: 'working' }, `${personOf(a) || a.name} is talking`),
+      h('p', { className: 'working', id: 'talking' }, `${personOf(a) || a.name} is writing…`),
+      soft('If it takes over two and a half minutes, they get skipped and the meeting carries on.'),
       h('button', { className: 'quiet', onclick: () => meetingBusy && meetingBusy.abort() }, 'Pause')
     );
   } else if (a) {
