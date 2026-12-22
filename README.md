@@ -8,7 +8,7 @@ Live version: https://jackspratt21.github.io/homebase/
 
 Everything I'm working on is a dot. The closer a dot is to the middle, the sooner it's due. Tapping a dot goes inside it, so a college module has its own orbit with its tasks, lectures and links.
 
-There's also an AI team. It opens in the office, where I can ask everyone what they think and the boss sums it up. A meeting can be paused, and Unpause puts the same person back to writing their answer. A button there goes to the team room, where I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok, DeepSeek and a few more). Each one sees what was done before it, and agents that don't need each other can work at the same time, like one AI writing a feature while another debugs the last one. There are two ways to run it: copy and paste through the normal free apps, or connect a free Gemini key, so the Gemini agents answer by themselves and it stops when another AI is needed. Gemini or a model on my PC (Ollama) can also do every role.
+There's also an AI team. It opens in the office, where I can ask everyone what they think and the boss sums it up. Or I can ring them: Call the team (or say `call the team`) and they answer out loud, each in their own voice, and what's said is written down as a meeting. A meeting can be paused, and Unpause puts the same person back to writing their answer. A button there goes to the team room, where I tell the boss what I want, and it splits the job between agents that run on different AIs (Claude, ChatGPT, Gemini, Grok, DeepSeek and a few more). Each one sees what was done before it, and agents that don't need each other can work at the same time, like one AI writing a feature while another debugs the last one. There are two ways to run it: copy and paste through the normal free apps, or connect a free Gemini key, so the Gemini agents answer by themselves and it stops when another AI is needed. Gemini or a model on my PC (Ollama) can also do every role.
 
 Each college topic starts with a short summary (general ones, written with AI) and I add my lecture notes under it. The College screen also has a Tutor for practice oral reviews, a Tester that looks for bugs, and a Lecture expert that answers from my slides.
 
@@ -51,5 +51,7 @@ It's plain HTML, CSS and JavaScript. Notes are saved in the browser with localSt
 - Sync notes between my devices
 - Draw C pointers and memory inside the C module
 - Workout logging, with sets and reps
+
+The team's voices are made on the device, with nothing to pay for and no daily limit. Where they come from is in `voices/README.md`. What I say on a call goes to Gemini, along with my tasks, study plan, gym log and note titles.
 
 Weather is from [Open-Meteo](https://open-meteo.com). The globe's coastline is from [Natural Earth](https://www.naturalearthdata.com). The font is Saira (SIL Open Font License).

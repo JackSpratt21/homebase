@@ -22,6 +22,7 @@ const FILES = [
   'team.js',
   'helpers.js',
   'office.js',
+  'call.js',
   'sync.js',
   'voice.js',
   'radio.js',

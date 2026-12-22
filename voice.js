@@ -45,6 +45,7 @@ function setMode(to) {
     { hear: 'Done talking', think: 'Stop', talk: 'Stop reading and talk' }[to] || 'Talk'
   );
   drawWake();
+  if (call) showCall();
 }
 function drawWake() {
   const b = $('wake');
@@ -183,8 +184,8 @@ function hearPiece(piece) {
       take.spoke = true;
       take.quiet = 0;
     } else if (!take.quiet) take.quiet = now;
-    if (take.spoke ? take.quiet && now - take.quiet > 1300 : now - take.from > take.patience) take.done();
-    else if (now - take.from > 30000) take.done();
+    if (take.spoke ? take.quiet && now - take.quiet > take.pause : now - take.from > take.patience) take.done();
+    else if (now - take.from > take.longest) take.done();
   }
 }
 
@@ -343,8 +344,11 @@ async function startTalk(woken) {
     first = false;
   }
   if (id !== talkId) return;
-  const next = radioNext;
+  const next = radioNext,
+    ring = callNext;
+  if (ring && !meetingBusy) return startCall(); // the microphone stays open for it
   hangUp();
+  if (ring) startCall(); // says why it can't
   if (next) openRadio(next);
 }
 // Ends the conversation, whatever it was doing
@@ -352,6 +356,8 @@ function hangUp() {
   talkId++;
   recording = null;
   radioNext = '';
+  callNext = false;
+  if (call) endCall();
   if (asking) asking.abort();
   asking = null;
   if (mode === 'talk') speechSynthesis.cancel();
@@ -364,7 +370,8 @@ function hangUp() {
 }
 
 // Records until you stop talking. Gives back nothing if you never started.
-function listen(before, patience) {
+// pause is how long a silence means you're finished, and longest is the most it takes down.
+function listen(before, patience, pause = 1300, longest = 30000) {
   return new Promise(done => {
     take = {
       pieces: before,
@@ -373,6 +380,8 @@ function listen(before, patience) {
       spoke: false,
       quiet: 0,
       patience,
+      pause,
+      longest,
       done(cancel) {
         const { pieces, spoke } = take;
         take = null;
@@ -465,6 +474,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   ghost on, ghost off (the ghost that says hello when someone comes in, and its camera), or show the ghost
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
   job match (shows how well a job advert suits me. I have to paste the link on the screen)
+  call the team (rings my AI team, so they can all talk to me out loud)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)
   start hoover
@@ -523,7 +533,7 @@ function readReply(raw) {
       out.answer = briefing();
       out.spoken = true; // My day reads itself out
     } else out.answer = 'There you go.';
-    if (radioNext) out.bye = true;
+    if (radioNext || callNext) out.bye = true;
   }
   if (!out.answer) out.answer = out.bye ? 'Talk to you later.' : "Sorry, I didn't catch that.";
   return out;
