@@ -20,6 +20,7 @@ const FILES = [
   'office.js',
   'sync.js',
   'app.js',
+  'night.js',
   'saira.woff2',
   'manifest.json',
   'icon.png'

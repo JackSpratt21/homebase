@@ -16,6 +16,8 @@ When the job is a website, app or tool, the boss hands over one HTML page. Homeb
 
 The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app.
 
+On the iPad it goes black at night when nobody is using it, and the first time I open it in the morning it offers to read my day out. The times are in Settings, and each device has its own.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
