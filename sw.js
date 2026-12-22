@@ -23,6 +23,7 @@ const FILES = [
   'office.js',
   'sync.js',
   'voice.js',
+  'radio.js',
   'app.js',
   'night.js',
   'saira.woff2',

@@ -24,6 +24,8 @@ Say `today's a sick day` and what's wrong, and it suggests what to do, based on 
 
 The home screen redesigns itself at Sunday midnight, Tuesday midnight and Friday morning. It becomes one of nine pages (`redesign.js`), built around someone in the news, a place or a photo from Wikipedia, with the same jobs, clock and menu. Say `new design`, `keep this design` or `normal home`, or tap Change. It's per device, not on phones, and needs no key.
 
+The house radio plays a minute of a real station from a random place in the world. Tap Radio, or say `radio`. It runs on a globe that spins and lands there (`radio globe`), or in a strip along the bottom of any page (`radio strip`), and it opens the way it was used last. The stations come from [Radio Browser](https://www.radio-browser.info), a free public list. "Hey Homebase" is paused while it plays, so a song can't set it off.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
@@ -45,4 +47,4 @@ It's plain HTML, CSS and JavaScript. Notes are saved in the browser with localSt
 - Draw C pointers and memory inside the C module
 - Workout logging, with sets and reps
 
-Weather is from [Open-Meteo](https://open-meteo.com). The font is Saira (SIL Open Font License).
+Weather is from [Open-Meteo](https://open-meteo.com). The globe's coastline is from [Natural Earth](https://www.naturalearthdata.com). The font is Saira (SIL Open Font License).

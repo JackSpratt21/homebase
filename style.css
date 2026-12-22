@@ -795,6 +795,11 @@ summary {
   line-height: 1.3;
 }
 
+@media (max-width: 1100px) {
+  .tools {
+    gap: 14px;
+  }
+}
 @media (max-width: 900px) {
   .dock {
     flex-direction: column;
@@ -2939,5 +2944,189 @@ body.look-film {
   }
   .look-gallery .lk-subject {
     top: 184px;
+  }
+}
+
+/* House radio */
+#strip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  margin: 0 28px 10px;
+  padding: 6px 18px;
+  border: 1.5px solid var(--first);
+  border-radius: 8px;
+  background: var(--space);
+  position: relative;
+  z-index: 3;
+}
+.in-app #strip {
+  margin-bottom: calc(10px + env(safe-area-inset-bottom));
+}
+.strip-text {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.strip-text b,
+.strip-text > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.strip-text b {
+  font-size: 19px;
+  font-weight: 600;
+}
+.strip-text > span {
+  font-size: 15px;
+  color: var(--soft);
+}
+.strip-acts {
+  display: flex;
+  gap: 20px;
+  white-space: nowrap;
+}
+.radio-left {
+  color: var(--first);
+  font-size: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.radio-there:not(:empty)::before {
+  content: '· ';
+}
+.radio-bars {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 38px;
+}
+.radio-bars i {
+  width: 4px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--first);
+  transform: scaleY(0.12);
+}
+.radio-bars.on i {
+  animation: radio-bar var(--t) var(--d) infinite alternate ease-in-out;
+}
+@keyframes radio-bar {
+  from {
+    transform: scaleY(0.15);
+  }
+  to {
+    transform: scaleY(0.95);
+  }
+}
+.radio {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+}
+.radio-home {
+  position: absolute;
+  left: 28px;
+  top: 16px;
+  z-index: 1;
+}
+.radio-globe {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: 22px 0 0 14px;
+  overflow: hidden;
+}
+.radio-globe canvas {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.radio-pin {
+  position: absolute;
+  left: -7px;
+  top: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--first);
+}
+.radio-pin::after {
+  content: '';
+  position: absolute;
+  inset: -14px;
+  border-radius: 50%;
+  background: var(--first);
+  opacity: 0.3;
+  animation: radio-pin 1.6s infinite alternate ease-in-out;
+}
+@keyframes radio-pin {
+  to {
+    transform: scale(0.6);
+  }
+}
+.radio-panel {
+  align-self: center;
+  padding: 0 28px 0 10px;
+  min-width: 0;
+}
+.radio-panel .row {
+  gap: 6px 22px;
+}
+.radio-panel h1 {
+  overflow-wrap: anywhere;
+}
+.radio-panel .radio-there::before {
+  content: none;
+}
+.radio-panel .radio-bars {
+  height: 84px;
+  gap: 6px;
+  margin: 18px 0 12px;
+}
+.radio-panel .radio-bars i {
+  width: 8px;
+  border-radius: 4px;
+  background: var(--blue);
+}
+.radio-panel .radio-left {
+  font-size: 32px;
+}
+@media (max-width: 700px) {
+  #smallClock {
+    display: none;
+  }
+  #strip {
+    margin: 0 16px 8px;
+    flex-wrap: wrap;
+    gap: 0 14px;
+  }
+  #strip .radio-bars {
+    display: none;
+  }
+  .strip-acts {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .radio {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .radio-home {
+    left: 16px;
+    top: 6px;
+  }
+  .radio-panel {
+    padding: 0 16px 12px;
+  }
+  .radio-panel .radio-bars {
+    height: 40px;
+    margin: 8px 0;
   }
 }
