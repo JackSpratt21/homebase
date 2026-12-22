@@ -374,7 +374,7 @@ function drawOffice(view) {
             gemini,
             ` Let ${brain()} stand in for the AIs that can't answer by themselves. Faster, but they won't be real second opinions.`
           )
-        : null,
+        : '',
       soft(
         keys.openrouter
           ? 'Gemini, DeepSeek, Mistral and Llama answer by themselves. For Claude, ChatGPT and the others you copy the question across and paste their answer back.'
