@@ -26,6 +26,7 @@ const FILES = [
   'radio.js',
   'app.js',
   'night.js',
+  'ghost.js',
   'saira.woff2',
   'manifest.json',
   'icon.png'

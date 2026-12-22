@@ -462,6 +462,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   feeling better (ends the sick day)
   new design (changes how the home screen looks), keep this design, or normal home
   radio (a minute of a random real station from somewhere in the world), radio globe or radio strip (the same, on a globe or along the bottom)
+  ghost on, ghost off (the ghost that says hello when someone comes in, and its camera), or show the ghost
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)

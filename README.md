@@ -20,6 +20,8 @@ On the iPad it goes black at night when nobody is using it, and the first time I
 
 Every project has a 60-second demo for visitors (Projects, then Show a visitor). It's a few short scenes with something to play with, and a "Lost me" button that stops the clock and says it in plainer words. The ones I wrote are in `demo.js`, and any other project gets one made from its note.
 
+There's a ghost. When somebody comes into the room it leans in from the side, says one line and leaves. It uses the front camera, but only to check if something moved: it compares tiny grey pictures on the device and never saves or sends them. It's off until you turn it on in Settings, and `ghost off` turns the camera off too.
+
 Say `today's a sick day` and what's wrong, and it suggests what to do, based on the HSE's advice. It moves today's jobs, has messages ready to copy, and tells you to ring someone if it sounds serious. What you tell it stays on the device unless you ask Gemini. Anything you say out loud goes to Gemini to be understood, like every spoken command.
 
 The home screen redesigns itself at Sunday midnight, Tuesday midnight and Friday morning. It becomes one of nine pages (`redesign.js`), built around someone in the news, a place or a photo from Wikipedia, with the same jobs, clock and menu. Say `new design`, `keep this design` or `normal home`, or tap Change. It's per device, not on phones, and needs no key.
