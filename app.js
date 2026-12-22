@@ -298,6 +298,7 @@ const PAGES = {
   helper: drawHelper,
   demo: drawDemo,
   sick: drawSick,
+  match: drawMatch,
   app: drawApp,
   solo: drawApp
 };

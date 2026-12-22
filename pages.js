@@ -256,6 +256,7 @@ function drawArea(view, area) {
     area === 'Projects' ? corner('br', 'Show a visitor', '60-second demos', () => go('demo')) : null
   );
   if (area === 'College') rings[0].items.push(...helperItems());
+  if (area === 'Projects') rings[0].items.push({ key: 'job match', title: 'Job match', kind: 'life', size: 8, dive: true, open: () => go('match') });
   sky = new Orbit(box, {
     centre: { title: area },
     rings,
@@ -341,6 +342,7 @@ function drawInside(view, title) {
     'nav',
     { className: 'areas' },
     note.app ? h('button', { onclick: () => go('app', title) }, 'Open it') : null,
+    title === 'Internships' ? h('button', { onclick: () => go('match') }, 'Job match') : null,
     hasDemo(title) ? h('button', { onclick: () => go('demo', title) }, 'Demo') : null,
     h('button', { onclick: () => go('note', title) }, 'Read'),
     questions

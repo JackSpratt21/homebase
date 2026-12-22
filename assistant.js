@@ -140,6 +140,8 @@ function runCommand(raw) {
   if (/^undo/.test(l)) return undo();
   const ill = sickCommand(c);
   if (ill !== null) return ill;
+  const job = matchCommand(c);
+  if (job !== null) return job;
   const design = lookCommand(l);
   if (design !== null) return design;
   if (/gym|workout/.test(l) && /done|finished/.test(l) && l.split(' ').length < 6) {

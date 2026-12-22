@@ -438,6 +438,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   feeling better (ends the sick day)
   new design (changes how the home screen looks), keep this design, or normal home
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
+  job match (shows how well a job advert suits me. I have to paste the link on the screen)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)
   start hoover
