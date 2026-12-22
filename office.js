@@ -292,7 +292,7 @@ function endMeeting() {
 
 function desk(agent, m, pick) {
   const name = agent.name,
-    inRoom = m ? m.people.includes(name) || agent === db.boss : pick.has(name),
+    inRoom = agent === db.boss || (m ? m.people.includes(name) : pick.has(name)),
     now = m && m.queue[0] === name,
     spoke = m && m.turns.some(t => t.name === name);
   const initials = (personOf(agent) || name)
@@ -319,6 +319,16 @@ function desk(agent, m, pick) {
   );
 }
 
+// The way from the office to the page where you give the boss a project
+const jobButtonText = () =>
+  !db.job
+    ? 'Give the boss a project ›'
+    : !currentStep()
+      ? 'See the finished project ›'
+      : running
+        ? 'The team is working on your project ›'
+        : 'Carry on with your project ›';
+
 let picked_people = null;
 function drawOffice(view) {
   const m = db.meeting;
@@ -327,7 +337,7 @@ function drawOffice(view) {
   const page = h(
     'div',
     { className: 'page office' },
-    h('button', { className: 'quiet', onclick: () => go('team') }, '‹ AI team'),
+    h('button', { className: 'quiet', onclick: () => go('home') }, '‹ Home'),
     h('h1', null, 'The office'),
     soft(
       m
@@ -336,7 +346,13 @@ function drawOffice(view) {
           : `Meeting: ${short(m.topic, 120)}`
         : 'Ask the whole team what they think. Everyone gives their own view, then the boss sums it up. Tap someone to leave them out.'
     ),
-    h('div', { className: 'desks' }, desk(db.boss, m, pick), ...db.agents.map(a => desk(a, m, pick)))
+    h(
+      'div',
+      { className: 'boss-row' },
+      desk(db.boss, m, pick),
+      h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText())
+    ),
+    h('div', { className: 'desks' }, ...db.agents.map(a => desk(a, m, pick)))
   );
   view.append(page);
 
