@@ -307,6 +307,7 @@ function turnAloud(m, t) {
 function readMeeting(m) {
   if (!window.speechSynthesis) return say('This browser cannot read out loud.');
   stopReading();
+  stopRadio();
   speechSynthesis.cancel();
   const mine = { turn: m.turns[0], who: 'Starting', voices: [], quiet: 0 };
   reading = mine;

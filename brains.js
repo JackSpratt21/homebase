@@ -169,6 +169,7 @@ async function askGemini(prompt, signal, opts = {}) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys.gemini },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }],
+          ...(opts.tools && { tools: opts.tools }),
           ...(opts.json && { generationConfig: { responseMimeType: 'application/json' } })
         })
       }
@@ -184,21 +185,22 @@ async function askGemini(prompt, signal, opts = {}) {
     }
     if (r.ok) {
       const j = await r.json(),
-        parts = j.candidates?.[0]?.content?.parts || [],
+        answer = j.candidates?.[0] || {},
+        parts = answer.content?.parts || [],
         text = parts
           .filter(p => !p.thought)
           .map(p => p.text || '')
           .join('')
           .trim();
       if (!text) throw new Error('Gemini sent back an empty answer. Try again.');
-      return text;
+      return opts.whole ? { ...answer, text } : text; // the whole answer also says which pages it opened
     }
     const why = (await r.json().catch(() => ({}))).error?.message || '';
     if (r.status === 401 || r.status === 403 || /api key/i.test(why))
       throw new Error('Gemini did not accept the key. Check it in settings.');
     if (r.status === 429 || r.status === 503)
       busy = true; // limit reached on this model, so try the next one
-    else if (r.status !== 404) throw new Error(`Gemini had a problem (${r.status}). Try again.`);
+    else if (r.status !== 404 && !(opts.tools && r.status === 400)) throw new Error(`Gemini had a problem (${r.status}). Try again.`);
   }
   throw Object.assign(
     new Error(

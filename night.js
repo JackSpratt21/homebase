@@ -56,6 +56,7 @@ function busy() {
     editing ||
     recording ||
     timerEnd ||
+    radioBusy() ||
     document.body.classList.contains('in-app') ||
     (db.workoutDraft && page !== 'home') ||
     (window.speechSynthesis && speechSynthesis.speaking)

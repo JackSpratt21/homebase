@@ -299,8 +299,10 @@ const PAGES = {
   helper: drawHelper,
   demo: drawDemo,
   sick: drawSick,
+  match: drawMatch,
   app: drawApp,
-  solo: drawApp
+  solo: drawApp,
+  radio: drawRadio
 };
 function draw(keep) {
   const view = $('view'),
@@ -341,7 +343,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo', 'radio'].includes(p) && !editing) draw(true);
   }
   return answer;
 }
