@@ -146,6 +146,34 @@ textarea::placeholder {
 #mic.live svg {
   animation: talk 0.5s infinite alternate;
 }
+#mic.busy svg {
+  opacity: 0.4;
+}
+#wake {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  color: var(--soft);
+  white-space: nowrap;
+}
+#wake::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+#wake.on {
+  color: var(--green);
+}
+#wake.on::before {
+  background: currentColor;
+}
+#wake.held {
+  color: var(--first);
+}
 @keyframes talk {
   to {
     transform: scaleY(0.4);
