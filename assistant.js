@@ -138,6 +138,8 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const boo = ghostCommand(l);
+  if (boo !== null) return boo;
   const ill = sickCommand(c);
   if (ill !== null) return ill;
   const design = lookCommand(l);

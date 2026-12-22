@@ -437,6 +437,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   sick day: WHAT IS WRONG (for when I'm sick, or say something hurts or is sore. Put it in my own words and leave nothing out. If I only said I'm sick, put just sick day. Use it again each time I add something. Homebase has its own advice, so never give any yourself)
   feeling better (ends the sick day)
   new design (changes how the home screen looks), keep this design, or normal home
+  ghost on, ghost off (the ghost that says hello when someone comes in, and its camera), or show the ghost
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)
