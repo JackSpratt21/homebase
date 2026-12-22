@@ -68,6 +68,7 @@ function drawSettings(view) {
       brainSettings(),
       opinionSettings(),
       syncSettings(),
+      nightSettings(),
       h('h2', null, 'Backup'),
       soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
       h(
@@ -263,13 +264,14 @@ function drawTimer() {
 // Lights the dots up from the middle out while the day is read aloud
 function morning() {
   const text = briefing();
+  speak(text); // straight away, while it still counts as your tap, or the iPad stays silent
+  heardMorning();
   db.lastMorning = dayKey();
   save();
   if (route().page !== 'home') go('home');
   const light = () => {
     if (!sky || route().page !== 'home') return setTimeout(light, 50);
     say(text);
-    speak(text);
     sky.items
       .slice()
       .sort((a, b) => !!b.first - !!a.first || a.ring - b.ring)
@@ -347,7 +349,7 @@ $('ask').onsubmit = e => {
 };
 $('timer').onclick = () => (timerEnd ? stopTimer() : startTimer(25));
 $('day').onclick = morning;
-$('toTeam').onclick = () => go('team');
+$('toTeam').onclick = () => go('office');
 $('toFind').onclick = () => go('find');
 $('hoover').onclick = () => say(runHoover());
 $('toSettings').onclick = () => go('settings');

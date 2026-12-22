@@ -362,7 +362,7 @@ function drawInside(view, title) {
           note.stage || 'Idea'
         )
       : null,
-    title === 'AI team room' ? h('button', { onclick: () => go('team') }, 'Open it') : null
+    title === 'AI team room' ? h('button', { onclick: () => go('office') }, 'Open it') : null
   );
   const done = all.length - open.length,
     box = shell(

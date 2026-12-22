@@ -429,7 +429,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   quiz me on MODULE
   timer MINUTES
   stop timer
-  open NAME (a note, a module, home, find, team, settings, gym or today)
+  open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)
   start hoover
   undo

@@ -21,6 +21,7 @@ const FILES = [
   'sync.js',
   'voice.js',
   'app.js',
+  'night.js',
   'saira.woff2',
   'manifest.json',
   'icon.png'
