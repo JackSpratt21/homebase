@@ -24,6 +24,8 @@ let mode = 'off',
   recording = null, // set while you're in a conversation, so night mode leaves the screen on
   ear = null, // the open microphone
   opening = null,
+  heldEar = false, // closed while the radio is on, and opened again after
+  spareCtx = null,
   spotter = null, // the worker that knows "Hey Homebase"
   spotterReady = false,
   recent = [], // the last two seconds, so "Hey Homebase, what's on today" can be said in one go
@@ -51,6 +53,8 @@ function drawWake() {
   b.setAttribute('aria-pressed', wakeOn);
   b.textContent = !wakeOn
     ? 'Hey Homebase is off'
+    : radio && (radio.playing || heldEar)
+      ? 'Paused for the radio'
     : !ear
       ? 'Tap to start listening'
       : !spotterReady
@@ -69,7 +73,8 @@ function openEar() {
   if (ear) return Promise.resolve(true);
   if (opening) return opening;
   const Ctx = window.AudioContext || window.webkitAudioContext,
-    ctx = new Ctx();
+    ctx = spareCtx || new Ctx(); // one that already ran during a tap can start again without another
+  spareCtx = null;
   ctx.resume().catch(() => {});
   if (window.speechSynthesis && !speechSynthesis.speaking) {
     // The iPad only lets a page talk by itself after it has talked during a tap once
@@ -107,7 +112,7 @@ function openEar() {
     .finally(() => (opening = null));
   return opening;
 }
-function closeEar() {
+function closeEar(keepCtx) {
   if (!ear) return;
   const { ctx, stream, src, tap } = ear;
   ear = null;
@@ -116,7 +121,19 @@ function closeEar() {
   tap.disconnect();
   src.disconnect();
   stream.getTracks().forEach(t => t.stop());
-  ctx.close().catch(() => {});
+  if (keepCtx) spareCtx = ctx;
+  else ctx.close().catch(() => {});
+}
+// The microphone is off while the radio plays, so it can't hear the phrase in a song
+function quietEar() {
+  if (!ear) return;
+  heldEar = true;
+  closeEar(true);
+  setMode('off');
+}
+function wakeEar() {
+  if (heldEar && wakeOn && !document.hidden) startWaiting();
+  heldEar = false;
 }
 function lostEar() {
   if (recording) hangUp();
@@ -214,6 +231,7 @@ async function startWaiting() {
     closeEar();
     return setMode('off');
   }
+  if (radio && radio.playing) return quietEar(); // it came on in the meantime
   if (mode === 'off') restEar();
 }
 // After a conversation: back to waiting for the phrase, or the microphone closes
@@ -230,6 +248,7 @@ function restEar() {
 
 $('wake').onclick = e => {
   e.stopPropagation();
+  stopRadio();
   if (wakeOn && ear) {
     if (recording) hangUp();
     setWake(false);
@@ -248,7 +267,7 @@ $('wake').onclick = e => {
 document.addEventListener(
   'click',
   e => {
-    if (wakeOn && !ear && !opening && keys.gemini && canRecord() && !e.target.closest?.('#wake, #mic'))
+    if (wakeOn && !ear && !opening && keys.gemini && canRecord() && !radio && !e.target.closest?.('#wake, #mic, #toRadio, .radio'))
       startWaiting();
   },
   true
@@ -280,6 +299,7 @@ function beep(high) {
 
 async function startTalk(woken) {
   stopReading(); // so it hears you and not the meeting
+  stopRadio();
   const before = woken ? recent.slice() : [];
   recording = hangUp;
   const id = ++talkId;
@@ -322,12 +342,16 @@ async function startTalk(woken) {
     if (reply.bye) break;
     first = false;
   }
-  if (id === talkId) hangUp();
+  if (id !== talkId) return;
+  const next = radioNext;
+  hangUp();
+  if (next) openRadio(next);
 }
 // Ends the conversation, whatever it was doing
 function hangUp() {
   talkId++;
   recording = null;
+  radioNext = '';
   if (asking) asking.abort();
   asking = null;
   if (mode === 'talk') speechSynthesis.cancel();
@@ -437,6 +461,8 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   sick day: WHAT IS WRONG (for when I'm sick, or say something hurts or is sore. Put it in my own words and leave nothing out. If I only said I'm sick, put just sick day. Use it again each time I add something. Homebase has its own advice, so never give any yourself)
   feeling better (ends the sick day)
   new design (changes how the home screen looks), keep this design, or normal home
+  radio (a minute of a random real station from somewhere in the world), radio globe or radio strip (the same, on a globe or along the bottom)
+  ghost on, ghost off (the ghost that says hello when someone comes in, and its camera), or show the ghost
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
   job match (shows how well a job advert suits me. I have to paste the link on the screen)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
@@ -497,6 +523,7 @@ function readReply(raw) {
       out.answer = briefing();
       out.spoken = true; // My day reads itself out
     } else out.answer = 'There you go.';
+    if (radioNext) out.bye = true;
   }
   if (!out.answer) out.answer = out.bye ? 'Talk to you later.' : "Sorry, I didn't catch that.";
   return out;
@@ -534,6 +561,7 @@ function toWav(pieces) {
 
 // Without a Gemini key, Safari in a tab and Chrome can still turn speech into commands themselves
 function listenInBrowser() {
+  stopRadio();
   const l = new Listen();
   l.lang = 'en-IE';
   let heard = false;

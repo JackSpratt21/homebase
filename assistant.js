@@ -5,6 +5,7 @@ const firstUpper = s => s.charAt(0).toUpperCase() + s.slice(1);
 function speak(text) {
   if (!window.speechSynthesis) return;
   stopReading(); // the meeting, if it was being read out
+  stopRadio();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';
@@ -138,12 +139,16 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const boo = ghostCommand(l);
+  if (boo !== null) return boo;
   const ill = sickCommand(c);
   if (ill !== null) return ill;
   const job = matchCommand(c);
   if (job !== null) return job;
   const design = lookCommand(l);
   if (design !== null) return design;
+  const tuned = radioCommand(l);
+  if (tuned !== null) return tuned;
   if (/gym|workout/.test(l) && /done|finished/.test(l) && l.split(' ').length < 6) {
     remember();
     return gymDone();

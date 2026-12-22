@@ -20,11 +20,15 @@ On the iPad it goes black at night when nobody is using it, and the first time I
 
 Every project has a 60-second demo for visitors (Projects, then Show a visitor). It's a few short scenes with something to play with, and a "Lost me" button that stops the clock and says it in plainer words. The ones I wrote are in `demo.js`, and any other project gets one made from its note.
 
+There's a ghost. When somebody comes into the room it leans in from the side, says one line and leaves. It uses the front camera, but only to check if something moved: it compares tiny grey pictures on the device and never saves or sends them. It's off until you turn it on in Settings, and `ghost off` turns the camera off too.
+
 Say `today's a sick day` and what's wrong, and it suggests what to do, based on the HSE's advice. It moves today's jobs, has messages ready to copy, and tells you to ring someone if it sounds serious. What you tell it stays on the device unless you ask Gemini. Anything you say out loud goes to Gemini to be understood, like every spoken command.
 
 The job match (Projects, then Job match) takes a link to a job advert and finds my proof for each thing they ask for. Gemini reads the advert, then looks through my project notes. It has to quote them word for word, and `match.js` throws away any quote that isn't really there. If a site blocks it, a screenshot of the advert works too. College modules only count as learning.
 
 The home screen redesigns itself at Sunday midnight, Tuesday midnight and Friday morning. It becomes one of nine pages (`redesign.js`), built around someone in the news, a place or a photo from Wikipedia, with the same jobs, clock and menu. Say `new design`, `keep this design` or `normal home`, or tap Change. It's per device, not on phones, and needs no key.
+
+The house radio plays a minute of a real station from a random place in the world. Tap Radio, or say `radio`. It runs on a globe that spins and lands there (`radio globe`), or in a strip along the bottom of any page (`radio strip`), and it opens the way it was used last. The stations come from [Radio Browser](https://www.radio-browser.info), a free public list. "Hey Homebase" is paused while it plays, so a song can't set it off.
 
 You can type or say things like:
 
@@ -48,4 +52,4 @@ It's plain HTML, CSS and JavaScript. Notes are saved in the browser with localSt
 - Draw C pointers and memory inside the C module
 - Workout logging, with sets and reps
 
-Weather is from [Open-Meteo](https://open-meteo.com). The font is Saira (SIL Open Font License).
+Weather is from [Open-Meteo](https://open-meteo.com). The globe's coastline is from [Natural Earth](https://www.naturalearthdata.com). The font is Saira (SIL Open Font License).
