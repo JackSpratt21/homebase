@@ -3293,3 +3293,138 @@ body.night .ghost::before {
     animation: none;
   }
 }
+
+/* Job match */
+.match-cols {
+  display: grid;
+  grid-template-columns: 5fr 6fr;
+  gap: 40px;
+  align-items: start;
+  margin-top: 18px;
+}
+.match-card {
+  min-width: 0;
+  padding: 24px;
+  border: 1px solid var(--ring);
+  border-radius: 8px;
+  background: #0c1420;
+  overflow-wrap: anywhere;
+}
+body.night .match-card {
+  background: none;
+}
+.match-side {
+  min-width: 0;
+}
+.match-side > .soft {
+  margin-bottom: 12px;
+}
+.match-job {
+  display: block;
+  font-size: 21px;
+  font-weight: 600;
+  line-height: 1.3;
+  margin-bottom: 6px;
+}
+.match-card > a {
+  display: block;
+  padding: 9px 0;
+  color: var(--blue);
+}
+.match-card > .solid {
+  margin-top: 16px;
+}
+.match-error {
+  color: var(--first);
+}
+.match-form input[type='text'] {
+  width: 100%;
+  min-height: 48px;
+  margin-top: 14px;
+  border-bottom: 1px solid var(--ring);
+  font-size: 18px;
+}
+.match-list {
+  list-style: none;
+}
+.match-list li > * {
+  display: grid;
+  grid-template-columns: 32px 1fr;
+  gap: 14px;
+  width: 100%;
+  padding: 0 0 18px;
+}
+.match-list b {
+  display: block;
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.match-list i {
+  margin-left: 10px;
+  font-size: 15px;
+  font-style: normal;
+  font-weight: 400;
+  color: var(--soft);
+}
+.match-list b + span {
+  color: var(--soft);
+  line-height: 1.4;
+}
+.match-list .none b + span {
+  color: var(--first);
+}
+.match-mark {
+  color: var(--green);
+}
+.match-list .learning .match-mark {
+  color: var(--blue);
+}
+.match-list .none .match-mark {
+  color: var(--first);
+}
+.match-mark svg {
+  display: block;
+  width: 30px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.match-sum {
+  margin: 4px 0 14px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--first);
+}
+.match-sum span {
+  display: block;
+  font-size: 17px;
+  font-weight: 400;
+  color: var(--ink);
+}
+.match-old button {
+  display: block;
+  width: 100%;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.match-old b,
+.match-old span {
+  display: block;
+  line-height: 1.4;
+}
+.match-old b {
+  font-weight: 600;
+}
+.match-old span {
+  color: var(--soft);
+}
+@media (max-width: 700px) {
+  .match-cols {
+    grid-template-columns: 1fr;
+    gap: 24px;
+  }
+}

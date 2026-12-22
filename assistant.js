@@ -143,6 +143,8 @@ function runCommand(raw) {
   if (boo !== null) return boo;
   const ill = sickCommand(c);
   if (ill !== null) return ill;
+  const job = matchCommand(c);
+  if (job !== null) return job;
   const design = lookCommand(l);
   if (design !== null) return design;
   const tuned = radioCommand(l);
