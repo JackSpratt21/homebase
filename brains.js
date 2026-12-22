@@ -168,7 +168,8 @@ async function askGemini(prompt, signal, opts = {}) {
         signal: one.signal,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys.gemini },
         body: JSON.stringify({
-          contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }]
+          contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }],
+          ...(opts.json && { generationConfig: { responseMimeType: 'application/json' } })
         })
       }
     );
