@@ -201,7 +201,7 @@ function runCommand(raw) {
   if ((m = c.match(/^(?:open|show|go to)\s+(?:my |the )?(.+)$/i))) {
     const name = m[1].toLowerCase(),
       t = guessNote(name);
-    if (['home', 'find', 'team', 'settings'].includes(name)) {
+    if (['home', 'find', 'office', 'settings'].includes(name)) {
       go(name);
       return '';
     }
@@ -215,7 +215,7 @@ function runCommand(raw) {
       return '';
     }
     if (/^(ai )?(team|agents)/.test(name)) {
-      go('team');
+      go('office');
       return '';
     }
     const area = FOLDERS.find(f => f.toLowerCase() === name);
