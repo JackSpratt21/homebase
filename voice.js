@@ -279,6 +279,7 @@ function beep(high) {
 }
 
 async function startTalk(woken) {
+  stopReading(); // so it hears you and not the meeting
   const before = woken ? recent.slice() : [];
   recording = hangUp;
   const id = ++talkId;
@@ -372,6 +373,7 @@ async function sayAloud(text, id) {
 }
 
 $('mic').onclick = () => {
+  stopReading();
   if (mode === 'hear' && take) return take.done(!take.spoke);
   if (mode === 'talk') {
     speechSynthesis.cancel(); // the conversation carries on, so you can cut in
