@@ -17,6 +17,7 @@ const FILES = [
   'apps.js',
   'demo.js',
   'sick.js',
+  'redesign.js',
   'team.js',
   'helpers.js',
   'office.js',

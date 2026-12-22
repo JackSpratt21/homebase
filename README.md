@@ -22,6 +22,8 @@ Every project has a 60-second demo for visitors (Projects, then Show a visitor).
 
 Say `today's a sick day` and what's wrong, and it suggests what to do, based on the HSE's advice. It moves today's jobs, has messages ready to copy, and tells you to ring someone if it sounds serious. What you tell it stays on the device unless you ask Gemini. Anything you say out loud goes to Gemini to be understood, like every spoken command.
 
+The home screen redesigns itself at Sunday midnight, Tuesday midnight and Friday morning. It becomes one of nine pages (`redesign.js`), built around someone in the news, a place or a photo from Wikipedia, with the same jobs, clock and menu. Say `new design`, `keep this design` or `normal home`, or tap Change. It's per device, not on phones, and needs no key.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
