@@ -61,7 +61,24 @@ const nextUp = m => m.queue[0] && memberOf(m.queue[0]);
 function addTurn(m, agent, text, by) {
   m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent) });
   m.queue.shift();
+  m.paused = null;
   save();
+}
+// Remembers whose turn was paused, so Unpause can put the same person back to work.
+// inPlace means Gemini was standing in for them.
+function pauseTurn(m, a, inPlace) {
+  if (db.meeting !== m) return; // ended, not paused
+  m.paused = { name: a.name, inPlace };
+  save();
+}
+const isPaused = (m, a) => !!(m.paused && a && m.paused.name === a.name);
+function unpause(m, a) {
+  if (meetingBusy) return;
+  const inPlace = isPaused(m, a) && m.paused.inPlace;
+  m.paused = null;
+  save();
+  say('');
+  return inPlace ? standIn(m, a) : runMeeting();
 }
 
 async function runMeeting() {
@@ -81,7 +98,10 @@ async function runMeeting() {
         // A speaker gets two and a half minutes, then the meeting moves on without them
         text = await ask(meetingPrompt(a, m), me.signal, own ? ai : undefined, 150000);
       } catch (e) {
-        if (e.name === 'AbortError' && me.signal.aborted) throw e;
+        if (e.name === 'AbortError' && me.signal.aborted) {
+          pauseTurn(m, a, false);
+          throw e;
+        }
         if (!e.late && !e.busy && !/busy|took too long|would answer|no free/i.test(e.message)) throw e;
         m.queue.shift();
         m.skipped = [...(m.skipped || []), `${personOf(a) || a.name}: ${e.message}`];
@@ -122,12 +142,15 @@ async function standIn(m, a) {
     const text = await ask(meetingPrompt(a, m), me.signal, undefined, 150000);
     if (text) addTurn(m, a, text, brain());
   } catch (e) {
-    say(e.name === 'AbortError' ? 'Stopped.' : e.message);
+    const stopped = e.name === 'AbortError';
+    if (stopped) pauseTurn(m, a, true);
+    say(stopped ? 'Paused the meeting.' : e.message);
   } finally {
     meetingBusy = null;
     draw();
   }
-  runMeeting();
+  // Paused means paused, even if they could answer by themselves
+  if (!isPaused(m, a)) runMeeting();
 }
 /* ----- Second opinion: someone on a different AI checks one answer ----- */
 // Picks a person whose AI answers by itself and isn't the AI that gave the answer.
@@ -336,6 +359,7 @@ function startRound(m, people) {
   stopReading();
   const rest = people.filter(n => n !== 'Boss' && memberOf(n));
   m.skipped = [];
+  m.paused = null;
   m.queue = [
     ...rest.filter(n => canAuto(memberOf(n), m)),
     ...rest.filter(n => !canAuto(memberOf(n), m)),
@@ -398,7 +422,7 @@ function desk(agent, m, pick) {
     h('span', { className: 'face' }, initials),
     h('b', null, personOf(agent) || name),
     h('span', null, `${agent === db.boss ? 'Boss' : name} · ${aiFor(agent)}${doesItself(aiFor(agent)) ? '' : ' · by hand'}`),
-    m && inRoom ? h('i', null, now ? (meetingBusy ? 'Talking…' : 'Your turn to ask') : spoke ? 'Spoke' : 'Listening') : null
+    m && inRoom ? h('i', null, now ? (meetingBusy ? 'Talking…' : isPaused(m, agent) ? 'Paused' : canAuto(agent, m) ? 'Up next' : 'Your turn to ask') : spoke ? 'Spoke' : 'Listening') : null
   );
 }
 
@@ -542,38 +566,50 @@ function drawOffice(view) {
       h('button', { className: 'quiet', onclick: () => meetingBusy && meetingBusy.abort() }, 'Pause')
     );
   } else if (a) {
-    const box = h('textarea', { rows: 5, placeholder: `Paste ${aiFor(a)}'s answer here` });
+    const name = personOf(a) || a.name,
+      paused = isPaused(m, a),
+      again = canAuto(a, m) || (paused && m.paused.inPlace && !!brain()), // can go back to writing it, so by hand is only a backup
+      box = h('textarea', { rows: 5, placeholder: `Paste ${aiFor(a)}'s answer here` });
     box.setAttribute('aria-label', 'Answer');
-    page.append(
-      h('h2', null, `${whoIs(a)}'s turn`),
-      h(
-        'div',
-        { className: 'row' },
-        brain()
-          ? h('button', { className: 'solid', onclick: () => standIn(m, a) }, `Let ${brain()} stand in`)
-          : null,
-        h('button', { className: brain() ? 'quiet' : 'solid', onclick: () => sendTo(aiFor(a), meetingPrompt(a, m), aiFor(a) === a.ai ? a.link : '') }, `Copy and open ${aiFor(a)}`)
+    const copy = h(
+        'button',
+        {
+          className: again || brain() ? 'quiet' : 'solid',
+          onclick: () => sendTo(aiFor(a), meetingPrompt(a, m), aiFor(a) === a.ai ? a.link : '')
+        },
+        `Copy and open ${aiFor(a)}`
       ),
-      box,
-      h(
-        'div',
-        { className: 'row' },
+      add = h(
+        'button',
+        {
+          className: 'solid',
+          onclick: () => {
+            if (!box.value.trim()) return say(`Paste ${name}'s answer first.`);
+            addTurn(m, a, box.value);
+            draw();
+            runMeeting();
+          }
+        },
+        'Add their answer'
+      ),
+      skip = h('button', { className: 'quiet', onclick: () => { m.queue.shift(); m.paused = null; save(); draw(); runMeeting(); } }, 'Skip them'),
+      gemini =
+        brain() && !(paused && m.paused.inPlace)
+          ? h('button', { className: again ? 'quiet' : 'solid', onclick: () => standIn(m, a) }, `Let ${brain()} stand in`)
+          : null;
+    page.append(h('h2', null, paused && again ? `${name} is paused` : `${whoIs(a)}'s turn`));
+    if (again)
+      page.append(
         h(
-          'button',
-          {
-            className: 'solid',
-            onclick: () => {
-              if (!box.value.trim()) return say(`Paste ${personOf(a) || a.name}'s answer first.`);
-              addTurn(m, a, box.value);
-              draw();
-              runMeeting();
-            }
-          },
-          'Add their answer'
+          'div',
+          { className: 'row' },
+          h('button', { className: 'solid', id: 'unpause', onclick: () => unpause(m, a) }, paused ? `Unpause ${name}` : `Let ${name} answer`),
+          gemini,
+          skip
         ),
-        h('button', { className: 'quiet', onclick: () => { m.queue.shift(); save(); draw(); runMeeting(); } }, 'Skip them')
-      )
-    );
+        h('details', { className: 'by-hand' }, h('summary', null, 'Or do it by hand'), h('div', { className: 'row' }, copy), box, h('div', { className: 'row' }, add))
+      );
+    else page.append(h('div', { className: 'row' }, gemini, copy), box, h('div', { className: 'row' }, add, skip));
   } else {
     const last = [...m.turns].reverse().find(t => !t.me);
     const reply = h('textarea', { rows: 3, placeholder: 'Reply to the team, or ask a follow-up' });
