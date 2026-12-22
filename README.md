@@ -24,6 +24,8 @@ You can type or say things like:
 - `quiz me on C`
 - `finished the GitHub pages setup`
 
+You can also talk to it. Say "Hey Homebase", or tap the wave, and ask it anything. It answers out loud and keeps listening until you go quiet or say goodbye. Waiting for the phrase happens on the device, with a small speech model in `wake/`. Only what you say after it goes to Gemini, with your tasks, study plan, gym log and note titles, so it can answer about your day. It's off until you turn it on, and Homebase has to stay open on the screen.
+
 ## Running it
 
 There's nothing to install. Open `index.html`, or run `npx serve` in the folder.
