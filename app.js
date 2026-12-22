@@ -347,7 +347,7 @@ $('ask').onsubmit = e => {
 };
 $('timer').onclick = () => (timerEnd ? stopTimer() : startTimer(25));
 $('day').onclick = morning;
-$('toTeam').onclick = () => go('team');
+$('toTeam').onclick = () => go('office');
 $('toFind').onclick = () => go('find');
 $('hoover').onclick = () => say(runHoover());
 $('toSettings').onclick = () => go('settings');

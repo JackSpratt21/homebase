@@ -135,7 +135,7 @@ function drawTeam(view) {
     step = active[0],
     box = h('div', { className: 'sky' }),
     panel = h('div', { className: 'desk' });
-  const head = corner('tl', '‹ Home', db.job ? short(db.job.goal, 44) : 'AI team room', () => go('home'));
+  const head = corner('tl', '‹ The office', db.job ? short(db.job.goal, 44) : 'AI team room', () => go('office'));
   view.append(h('div', { className: 'team' }, h('div', { className: 'table' }, box, head), panel));
   const planned = db.job && db.job.steps.length > 1;
   const items = db.agents.map(a => {
@@ -172,14 +172,6 @@ function drawTeam(view) {
     rings: [{ name: '', items }],
     margin: [40, 0, 0, 0]
   });
-  if (!editingAgent)
-    panel.append(
-      h(
-        'button',
-        { className: 'quiet office-door', onclick: () => go('office') },
-        'The office: ask the whole team what they think ›'
-      )
-    );
   panel.append(
     ...(editingAgent ? agentForm(editingAgent) : !db.job ? newJob() : step ? turn(active) : finished())
   );
@@ -272,6 +264,8 @@ async function runTeam() {
   running = me;
   const show = () => {
     if (route().page === 'team' && !editingAgent) draw();
+    // Only the button changes in the office, so anything half typed there stays
+    if ($('bossJob')) $('bossJob').textContent = jobButtonText();
   };
   try {
     for (let now = myTurns(), tries = 0; now.length; now = myTurns()) {
