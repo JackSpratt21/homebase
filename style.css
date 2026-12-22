@@ -903,6 +903,10 @@ summary {
     height: auto;
     min-height: 0;
   }
+  /* On its own it has to scroll above the dock */
+  #view > .page {
+    height: 100%;
+  }
   .title,
   h1 {
     font-size: 26px;
@@ -1817,5 +1821,91 @@ summary {
   .demo * {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Sick day */
+.sick .bar {
+  justify-content: space-between;
+}
+.sick-cols {
+  display: grid;
+  grid-template-columns: 210px 1fr;
+  gap: 44px;
+  align-items: start;
+}
+.sick-main:only-child {
+  grid-column: 1 / -1;
+}
+.sick-main h2 {
+  margin-top: 24px;
+}
+.sick-main ul {
+  margin: 8px 0 8px 22px;
+}
+.sick-main .tips li {
+  font-size: 20px;
+  line-height: 1.4;
+  margin-bottom: 8px;
+}
+.sick-main a {
+  color: var(--blue);
+}
+.sick-main .urgent {
+  margin: 12px 0;
+  padding: 18px 20px;
+  border: 3px solid #ff8f9d;
+  border-radius: 5px;
+  font-size: 24px;
+  line-height: 1.4;
+}
+.sick-message {
+  display: flex;
+  gap: 18px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+}
+.sick-message p {
+  color: var(--soft);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.glass {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+  padding-top: 12px;
+}
+.glass svg {
+  width: 150px;
+}
+.glass .water {
+  fill: var(--blue);
+  opacity: 0.65;
+}
+.glass .rim {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.glass b {
+  font-weight: 600;
+}
+.glass .solid {
+  margin-top: 8px;
+}
+@media (max-width: 700px) {
+  .sick-cols {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .glass {
+    order: 2;
   }
 }

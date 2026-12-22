@@ -295,6 +295,7 @@ const PAGES = {
   settings: drawSettings,
   helper: drawHelper,
   demo: drawDemo,
+  sick: drawSick,
   app: drawApp,
   solo: drawApp
 };

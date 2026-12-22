@@ -185,6 +185,16 @@ function todayCorner(first) {
     next = (top ? [top, ...all.filter(i => i !== top)] : all).slice(0, 3);
   const row = (top, under, onclick) =>
     h('button', { className: 'today-row', onclick }, h('b', null, top), h('span', null, under));
+  if (isSick()) {
+    const n = dueToday().length;
+    return h(
+      'div',
+      { className: 'corner first today' },
+      h('i', null, 'Today'),
+      row('Sick day', 'Rest. See what to do', () => go('sick')),
+      n ? row(`${plural(n, 'job')} due today`, 'Move to tomorrow', () => go('sick')) : null
+    );
+  }
   return h(
     'div',
     { className: 'corner first today' },
@@ -209,8 +219,8 @@ function drawHome(view) {
     h('div', { className: 'corner tl' }, h('b', { id: 'date' }), h('span', { id: 'weather' })),
     corner(
       'tr',
-      done ? 'Gym done' : SPLIT[db.gym.next],
-      done ? `Next is ${SPLIT[db.gym.next].toLowerCase()}` : 'Next gym session',
+      isSick() ? 'No gym today' : done ? 'Gym done' : SPLIT[db.gym.next],
+      isSick() ? 'You’re sick' : done ? `Next is ${SPLIT[db.gym.next].toLowerCase()}` : 'Next gym session',
       () => go('note', 'Gym')
     ),
     areaNav('Everything'),

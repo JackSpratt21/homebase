@@ -20,6 +20,8 @@ On the iPad it goes black at night when nobody is using it, and the first time I
 
 Every project has a 60-second demo for visitors (Projects, then Show a visitor). It's a few short scenes with something to play with, and a "Lost me" button that stops the clock and says it in plainer words. The ones I wrote are in `demo.js`, and any other project gets one made from its note.
 
+Say `today's a sick day` and what's wrong, and it suggests what to do, based on the HSE's advice. It moves today's jobs, has messages ready to copy, and tells you to ring someone if it sounds serious. What you tell it stays on the device unless you ask Gemini. Anything you say out loud goes to Gemini to be understood, like every spoken command.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
