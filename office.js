@@ -450,14 +450,15 @@ function drawOffice(view) {
       m
         ? m.kind === 'debrief'
           ? 'Weekly debrief'
-          : `Meeting: ${short(m.topic, 120)}`
+          : `${m.call ? 'Call' : 'Meeting'}: ${short(m.topic, 120)}`
         : 'Ask the whole team what they think. Everyone gives their own view, then the boss sums it up. Tap someone to leave them out.'
     ),
     h(
       'div',
       { className: 'boss-row' },
       desk(db.boss, m, pick),
-      h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText())
+      h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText()),
+      meetingBusy ? null : callButton(m ? 'Call them about this ›' : 'Call the team ›')
     ),
     h('div', { className: 'desks' }, ...db.agents.map(a => desk(a, m, pick)))
   );

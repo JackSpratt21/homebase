@@ -147,6 +147,8 @@ function runCommand(raw) {
   if (job !== null) return job;
   const design = lookCommand(l);
   if (design !== null) return design;
+  const ring = callCommand(l);
+  if (ring !== null) return ring;
   const tuned = radioCommand(l);
   if (tuned !== null) return tuned;
   if (/gym|workout/.test(l) && /done|finished/.test(l) && l.split(' ').length < 6) {

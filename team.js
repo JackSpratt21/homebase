@@ -695,7 +695,8 @@ function agentForm(agent) {
       null,
       ...Object.keys(AIS).map(x => h('option', { value: x, selected: x === backupOf(agent) }, x))
     ),
-    busy = db.job && db.job.steps.some(s => s.agent === agent.name);
+    busy = db.job && db.job.steps.some(s => s.agent === agent.name),
+    voice = helper ? null : voicePicker(agent); // the helpers aren't on calls
   const close = () => {
     editingAgent = null;
     if (helper) go('helper', agent.name);
@@ -727,6 +728,7 @@ function agentForm(agent) {
       brief: brief.value.trim(),
       link: url
     });
+    if (voice && +voice.pick.value !== voiceOf(agent).speaker) agent.voice = +voice.pick.value;
     if (isNew) db.agents.push(agent);
     save();
     close();
@@ -746,6 +748,8 @@ function agentForm(agent) {
       h('label', null, 'Role', name),
       h('label', null, 'Runs on', ai),
       h('label', null, 'Backup AI, for when that one runs out', backup),
+      voice && h('label', null, 'Voice on calls', voice.pick),
+      voice && voice.hear,
       h('label', null, 'Its role', brief),
       h('label', null, 'Project link, so it opens there and not in a blank chat', link)
     ),
