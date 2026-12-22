@@ -4,6 +4,7 @@
 const firstUpper = s => s.charAt(0).toUpperCase() + s.slice(1);
 function speak(text) {
   if (!window.speechSynthesis) return;
+  stopReading(); // the meeting, if it was being read out
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'en-GB';

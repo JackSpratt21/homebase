@@ -1307,6 +1307,26 @@ summary {
   padding-left: 14px;
   border-left: 2px solid var(--ring);
 }
+.turn.aloud {
+  box-shadow: -3px 0 var(--first);
+  padding-left: 14px;
+}
+.turn.aloud b {
+  color: var(--first);
+}
+.reading {
+  position: sticky;
+  bottom: -36px; /* over the page's own bottom padding */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding: 10px 14px;
+  background: var(--line);
+  border: 1px solid var(--ring);
+  border-radius: 6px;
+}
 .turn > button.small {
   font-size: 15px;
   margin-top: 6px;

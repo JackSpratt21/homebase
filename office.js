@@ -251,7 +251,88 @@ async function secondOpinion(m, t, who) {
   }
 }
 
+/* ----- Reading the whole meeting out ----- */
+let reading = null; // { turn, who, voices, timer } while it's being read
+// Links and symbols sound awful out loud
+const sayable = text =>
+  plain(text)
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, 'a link')
+    .replace(/^\s*(?:#+|[-+>])\s+/gm, '')
+    .replace(/\s*\|\s*/g, ', ');
+// Browsers can cut off one very long speech, so it goes in a few sentences at a time
+function inPieces(text) {
+  const out = [];
+  for (const line of text.split(/\n+/)) {
+    let piece = '';
+    for (const word of line.split(/\s+/).filter(Boolean)) {
+      const ended = /[.!?]$/.test(piece) && piece.length > 120;
+      if (piece && (ended || piece.length + word.length > 240)) {
+        out.push(piece);
+        piece = '';
+      }
+      piece += (piece ? ' ' : '') + word;
+    }
+    if (piece) out.push(piece);
+  }
+  return out;
+}
+function turnAloud(m, t) {
+  if (t === m.turns[0]) return m.kind === 'debrief' ? 'Your weekly debrief.' : `The meeting was about this. ${sayable(t.text)}`;
+  return `${t.me ? 'You said' : t.who + (t.second ? `, with a second opinion on ${t.second}` : '')}.\n${sayable(t.text)}`;
+}
+function readMeeting(m) {
+  if (!window.speechSynthesis) return say('This browser cannot read out loud.');
+  stopReading();
+  speechSynthesis.cancel();
+  const mine = { turn: m.turns[0], who: 'Starting', voices: [], quiet: 0 };
+  reading = mine;
+  for (const t of m.turns)
+    for (const piece of inPieces(turnAloud(m, t))) {
+      const u = new SpeechSynthesisUtterance(piece);
+      u.lang = 'en-GB';
+      u.onstart = () => {
+        if (reading !== mine) return;
+        mine.turn = t;
+        mine.who = t.me ? 'You' : t.who;
+        showReading();
+      };
+      mine.voices.push(u); // kept, because Safari can lose the ones nothing points at
+      speechSynthesis.speak(u); // all of them now, while it still counts as your tap
+    }
+  // Checks if it's finished, because Safari sometimes forgets to say
+  mine.timer = setInterval(() => {
+    mine.quiet = speechSynthesis.speaking || speechSynthesis.pending ? 0 : mine.quiet + 1;
+    if (mine.quiet > 3) stopReading();
+  }, 500);
+  showReading();
+}
+function stopReading() {
+  if (!reading) return;
+  clearInterval(reading.timer);
+  reading = null;
+  speechSynthesis.cancel();
+  showReading();
+}
+// Changes the page without drawing it again, so a reply you're typing isn't lost
+function showReading() {
+  const page = document.querySelector('.page.office');
+  if (!page) return;
+  const at = reading && db.meeting ? String(db.meeting.turns.indexOf(reading.turn)) : '';
+  page.querySelectorAll('.turn').forEach(el => el.classList.toggle('aloud', !!at && el.dataset.turn === at));
+  let bar = page.querySelector('.reading');
+  if (!reading) return bar && bar.remove();
+  if (!bar) {
+    bar = h('div', { className: 'reading' }, h('span'), h('button', { className: 'solid', onclick: stopReading }, 'Stop reading'));
+    page.append(bar);
+  }
+  bar.firstChild.textContent = `Reading out: ${reading.who}`;
+}
+window.addEventListener('hashchange', () => route().page !== 'office' && stopReading());
+window.addEventListener('pagehide', stopReading);
+
 function startRound(m, people) {
+  stopReading();
   const rest = people.filter(n => n !== 'Boss' && memberOf(n));
   m.skipped = [];
   m.queue = [
@@ -280,6 +361,7 @@ function toJob(m) {
   say('Here is the plan from the meeting. Check it, pick what it should be, then give it to the boss.');
 }
 function endMeeting() {
+  stopReading();
   if (meetingBusy) meetingBusy.abort();
   const m = db.meeting;
   if (m && m.turns.some(t => !t.me)) {
@@ -427,14 +509,14 @@ function drawOffice(view) {
     ...m.turns.map(t => {
       const body = h('div', { className: 'md' });
       if (t.me && m.kind === 'debrief' && t === m.turns[0])
-        return h('details', { className: 'turn me' }, h('summary', null, 'What the team was given about your week'), h('div', { className: 'md' }, t.text));
+        return h('details', { className: 'turn me', 'data-turn': m.turns.indexOf(t) }, h('summary', null, 'What the team was given about your week'), h('div', { className: 'md' }, t.text));
       if (t.me) body.textContent = t.text;
       else body.innerHTML = markdown(t.text);
       const second = !t.me && !t.second && !meetingBusy && secondFor(m, t),
         asking = secondAsk && secondAsk.m === m && secondAsk.t === t ? secondAsk.who : null;
       return h(
         'div',
-        { className: 'turn' + (t.me ? ' me' : '') + (t.second ? ' second' : '') },
+        { className: 'turn' + (t.me ? ' me' : '') + (t.second ? ' second' : ''), 'data-turn': m.turns.indexOf(t) },
         t.second ? soft(`Second opinion on ${t.second}`) : null,
         t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.meant ? (t.ai !== t.meant ? ` standing in for ${t.meant}` : '') : t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
         body,
@@ -500,6 +582,7 @@ function drawOffice(view) {
         'div',
         { className: 'row' },
         last ? h('button', { className: 'quiet', onclick: () => speak(plain(last.text)) }, 'Read the summary out') : null,
+        last ? h('button', { className: 'quiet', onclick: () => readMeeting(m) }, 'Read the whole meeting out') : null,
         h(
           'button',
           {
@@ -534,6 +617,7 @@ function drawOffice(view) {
       )
     );
   }
+  showReading(); // still going if the page was drawn again
 }
 
 /* ----- Weekly debrief: the team looks back at college, gym and projects ----- */
