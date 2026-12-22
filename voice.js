@@ -239,7 +239,7 @@ $('wake').onclick = e => {
   if (!keys.gemini) return say('Add your free Gemini key in Settings first, so Homebase can answer you.');
   if (!wakeOn)
     say(
-      'Listening for "Hey Homebase" while this stays open. Waiting is done on this device. What you say after it goes to Gemini, along with your tasks, gym log and note titles.'
+      'Listening for "Hey Homebase" while this stays open. Waiting is done on this device. What you say after it goes to Gemini, along with your tasks, study plan, gym log and note titles.'
     );
   setWake(true);
   startWaiting();
@@ -331,7 +331,10 @@ function hangUp() {
   asking = null;
   if (mode === 'talk') speechSynthesis.cancel();
   if (take) take.done(true);
-  if (mode === 'hear') beep(false);
+  if (mode === 'hear') {
+    beep(false);
+    say('');
+  }
   restEar();
 }
 
@@ -352,7 +355,7 @@ function listen(before, patience) {
       }
     };
     setMode('hear');
-    if (!before.length) say('Listening.');
+    say('Listening.');
   });
 }
 
