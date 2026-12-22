@@ -69,6 +69,7 @@ function drawSettings(view) {
       opinionSettings(),
       syncSettings(),
       nightSettings(),
+      lookSettings(),
       h('h2', null, 'Backup'),
       soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
       h(
@@ -270,6 +271,7 @@ function morning() {
   db.lastMorning = dayKey();
   save();
   if (route().page !== 'home') go('home');
+  if (lookReady()) return setTimeout(() => say(text), 60); // a redesign has no dots to light up
   const light = () => {
     if (!sky || route().page !== 'home') return setTimeout(light, 50);
     say(text);
@@ -307,6 +309,7 @@ function draw(keep) {
   if (sky) sky.stop();
   sky = null;
   view.textContent = '';
+  document.body.className = document.body.className.replace(/\blook\S*/g, '').trim();
   document.body.classList.toggle(
     'in-app',
     r.page === 'app' || r.page === 'solo' || (r.page === 'demo' && !!db.notes[r.title])
@@ -325,6 +328,7 @@ let wide = innerWidth > 700;
 window.onresize = () => {
   if (wide !== innerWidth > 700) {
     wide = !wide;
+    checkLook();
     if (!editing && !document.body.classList.contains('in-app')) draw();
   }
 };
@@ -370,7 +374,9 @@ setInterval(() => {
   }
 }, 1000);
 setInterval(loadWeather, 30 * 60000);
+setInterval(() => checkLook(), 60000);
 draw();
+openLook();
 drawTimer();
 loadWeather();
 tidyKeys();

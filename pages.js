@@ -177,41 +177,39 @@ function firstCorner(first) {
     : corner('first', 'All clear', 'Nothing left to do');
 }
 // Home shows the next three things, with nothing from College (modules change each semester)
-function todayCorner(first) {
+function todayRows(first) {
+  if (isSick()) {
+    const n = dueToday().length;
+    return [
+      { top: 'Sick day', under: 'Rest. See what to do', open: () => go('sick') },
+      n && { top: `${plural(n, 'job')} due today`, under: 'Move to tomorrow', open: () => go('sick') }
+    ].filter(Boolean);
+  }
   const all = homeItems()
       .filter(i => i.kind !== 'college')
       .sort((a, b) => a.rank - b.rank),
     top = first && all.find(i => i.title === first.title),
-    next = (top ? [top, ...all.filter(i => i !== top)] : all).slice(0, 3);
-  const row = (top, under, onclick) =>
-    h('button', { className: 'today-row', onclick }, h('b', null, top), h('span', null, under));
-  if (isSick()) {
-    const n = dueToday().length;
-    return h(
-      'div',
-      { className: 'corner first today' },
-      h('i', null, 'Today'),
-      row('Sick day', 'Rest. See what to do', () => go('sick')),
-      n ? row(`${plural(n, 'job')} due today`, 'Move to tomorrow', () => go('sick')) : null
-    );
-  }
-  return h(
+    next = (top ? [top, ...all.filter(i => i !== top)] : all).slice(0, 3),
+    rows = next.map(i => ({
+      top: firstUpper(i.next || i.title),
+      under: i.next && i.next !== i.title ? `${i.title}${i.due ? ', ' + dueText(i.due) : ''}` : i.due ? dueText(i.due) : '',
+      open: i.open
+    }));
+  if (!rows.length) rows.push({ top: 'All clear', under: 'Nothing left to do', open: null });
+  if (debriefDue()) rows.push({ top: 'Weekly debrief', under: 'Your team looks back at the week', open: () => startDebrief() });
+  return rows;
+}
+const todayCorner = first =>
+  h(
     'div',
     { className: 'corner first today' },
     h('i', null, 'Today'),
-    ...(next.length
-      ? next.map(i =>
-          row(
-            firstUpper(i.next || i.title),
-            i.next && i.next !== i.title ? `${i.title}${i.due ? ', ' + dueText(i.due) : ''}` : i.due ? dueText(i.due) : '',
-            i.open
-          )
-        )
-      : [row('All clear', 'Nothing left to do', null)]),
-    debriefDue() ? row('Weekly debrief', 'Your team looks back at the week', () => startDebrief()) : null
+    ...todayRows(first).map(r =>
+      h('button', { className: 'today-row', onclick: r.open }, h('b', null, r.top), h('span', null, r.under))
+    )
   );
-}
 function drawHome(view) {
+  if (lookReady()) return drawLook(view);
   const { first, scene } = homeScene(),
     done = db.gym.last === dayKey();
   const box = shell(
@@ -231,6 +229,7 @@ function drawHome(view) {
   drawWeather();
 }
 function refreshHome() {
+  if (!sky) return redrawLook();
   const { first, scene } = homeScene();
   sky.update(scene);
   drawClock();
