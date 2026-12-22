@@ -369,6 +369,11 @@ textarea::placeholder {
   top: 18px;
   text-align: right;
 }
+.br {
+  right: 28px;
+  bottom: 8px;
+  text-align: right;
+}
 .first {
   left: 28px;
   bottom: 8px;
@@ -803,6 +808,11 @@ summary {
   .tr {
     right: 16px;
     top: 10px;
+  }
+  .br {
+    right: 16px;
+    top: 56px;
+    bottom: auto;
   }
   .corner b {
     font-size: 17px;
@@ -1449,4 +1459,335 @@ summary {
   height: 22px;
   flex: none;
   accent-color: var(--blue);
+}
+
+/* 60-second demos for visitors */
+.demo {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 40px calc(28px + env(safe-area-inset-bottom));
+  animation: arrive 0.35s ease-out;
+}
+.demo-bar {
+  display: flex;
+  gap: 8px;
+}
+.demo-bar span {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--line);
+  overflow: hidden;
+}
+.demo-bar i {
+  display: block;
+  height: 100%;
+  background: var(--first);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.demo-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+}
+.demo-left {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.demo-stage {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  gap: 40px;
+  align-items: center;
+}
+.demo-name {
+  color: var(--purple);
+  font-size: 20px;
+  font-weight: 500;
+}
+.demo-words h1 {
+  font-size: 46px;
+  font-weight: 700;
+  line-height: 1.12;
+  margin: 8px 0 18px;
+}
+.demo-words p,
+.demo-words li {
+  font-size: 21px;
+  line-height: 1.45;
+  color: var(--soft);
+}
+.demo-words .plainer {
+  color: var(--ink);
+}
+.demo-words ul {
+  margin: 8px 0 0 22px;
+}
+.demo-words li {
+  color: var(--ink);
+}
+.demo-words.end {
+  grid-column: 1 / -1;
+}
+.demo-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding-top: 14px;
+}
+.demo-acts button {
+  min-width: 150px;
+  min-height: 56px;
+  padding: 0 22px;
+  text-align: center;
+  font-size: 20px;
+  font-weight: 600;
+  border-radius: 5px;
+  color: #05080f;
+}
+.demo-acts .yes {
+  background: var(--green);
+}
+.demo-acts .no {
+  background: #ff8f9d;
+}
+.demo-acts .plain {
+  color: var(--ink);
+  border: 1px solid var(--ring);
+}
+.demo-art svg {
+  display: block;
+  width: 100%;
+  max-height: 52vh;
+}
+.demo-art text {
+  fill: var(--ink);
+  font-size: 17px;
+}
+.demo-art .mid {
+  text-anchor: middle;
+}
+.demo-art .big {
+  font-size: 24px;
+}
+.demo-art .huge {
+  font-size: 38px;
+  font-weight: 700;
+}
+.demo-art .small {
+  font-size: 15px;
+}
+.demo-art .strong {
+  font-weight: 600;
+}
+.demo-art text.soft {
+  fill: var(--soft);
+}
+.demo-art .dark {
+  fill: #05080f;
+}
+.demo-art .gold-text {
+  fill: var(--first);
+}
+.demo-art .code {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  font-size: 21px;
+}
+.demo-art .line {
+  fill: none;
+  stroke: var(--ring);
+  stroke-width: 1.5;
+}
+.demo-art .bright {
+  stroke: var(--blue);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.demo-art .line.gold {
+  stroke: var(--first);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+.demo-art .outline {
+  fill: var(--space);
+  stroke: var(--ring);
+  stroke-width: 1.5;
+}
+.demo-art .picked {
+  stroke: var(--first);
+  stroke-width: 3;
+}
+.demo-art .dashed {
+  stroke-dasharray: 8 7;
+}
+.demo-art .track {
+  fill: var(--line);
+}
+.demo-art .gold-fill {
+  fill: var(--first);
+}
+.demo-art .coat {
+  fill: #c98a52;
+}
+.demo-art .mane {
+  fill: #4a2b18;
+}
+.demo-play {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.demo-play button {
+  flex: 1;
+  min-width: 104px;
+  min-height: 52px;
+  padding: 4px 10px;
+  text-align: center;
+  line-height: 1.2;
+  border: 1.5px solid var(--blue);
+  border-radius: 5px;
+}
+.demo-play .on {
+  background: var(--blue);
+  color: #05080f;
+  font-weight: 600;
+}
+.demo-card {
+  border: 1.5px solid var(--ring);
+  border-radius: 5px;
+  padding: 24px;
+  min-height: 210px;
+  font-size: 19px;
+}
+.demo-card b {
+  display: block;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.demo-card span {
+  display: block;
+  margin-top: 8px;
+  color: var(--soft);
+}
+.demo-card strong {
+  display: block;
+  font-size: 58px;
+  line-height: 1.2;
+  margin-top: 10px;
+  color: var(--first);
+}
+.demo-list {
+  margin-top: 14px;
+}
+.demo-list button {
+  display: block;
+  width: 100%;
+  padding: 13px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.35;
+}
+.demo-list b {
+  display: block;
+  font-size: 21px;
+  font-weight: 500;
+}
+.demo-list span {
+  color: var(--soft);
+}
+.demo .appear {
+  animation: demo-appear 0.5s ease-out both;
+}
+.demo .slide {
+  transition: transform 0.8s ease-in-out;
+}
+.demo .beat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: demo-beat 0.9s ease-in-out infinite alternate;
+}
+.demo .fill {
+  transform-box: fill-box;
+  transform-origin: left;
+  animation: demo-fill 1s ease-out both;
+}
+.demo .drop {
+  transform-box: fill-box;
+  transform-origin: left;
+  transform: scaleX(0.55);
+  animation: demo-drop 1.4s 1.8s ease-in-out both;
+}
+.demo .swing {
+  transform-box: fill-box;
+  transform-origin: top;
+  animation: demo-swing 2.4s ease-in-out infinite alternate;
+}
+@keyframes demo-appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes demo-beat {
+  from {
+    transform: scaleY(0.35);
+  }
+}
+@keyframes demo-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes demo-drop {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0.55);
+  }
+}
+@keyframes demo-swing {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+@media (max-width: 700px) {
+  .demo {
+    padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  }
+  .demo-stage {
+    grid-template-columns: 1fr;
+    align-content: start;
+    gap: 18px;
+  }
+  .demo-words h1 {
+    font-size: 30px;
+    margin: 4px 0 10px;
+  }
+  .demo-words p,
+  .demo-words li {
+    font-size: 17px;
+  }
+  .demo-acts button {
+    flex: 1;
+    min-width: 120px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .demo * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

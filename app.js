@@ -190,7 +190,8 @@ function drawClock() {
   const d = new Date(),
     t = d.getHours() + d.getMinutes() / 60,
     now = pad(d.getHours()) + ':' + pad(d.getMinutes());
-  document.body.classList.toggle('night', t >= 22.5 || t < 6.5);
+  // Visitors always get the bright colours
+  document.body.classList.toggle('night', (t >= 22.5 || t < 6.5) && !document.querySelector('.demo'));
   if ($('clock')) {
     $('clock').textContent = now;
     $('date').textContent = `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
@@ -293,6 +294,7 @@ const PAGES = {
   find: drawFind,
   settings: drawSettings,
   helper: drawHelper,
+  demo: drawDemo,
   app: drawApp,
   solo: drawApp
 };
@@ -304,7 +306,10 @@ function draw(keep) {
   if (sky) sky.stop();
   sky = null;
   view.textContent = '';
-  document.body.classList.toggle('in-app', r.page === 'app' || r.page === 'solo');
+  document.body.classList.toggle(
+    'in-app',
+    r.page === 'app' || r.page === 'solo' || (r.page === 'demo' && !!db.notes[r.title])
+  );
   (PAGES[r.page] || drawHome)(view, r.title);
   const page = view.querySelector('.page');
   if (page) page.scrollTop = top;
@@ -335,7 +340,7 @@ function handle(text, aloud) {
   if (location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'settings', 'find', 'helper'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo'].includes(p) && !editing) draw(true);
   }
 }
 $('ask').onsubmit = e => {

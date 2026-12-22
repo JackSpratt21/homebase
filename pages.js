@@ -243,7 +243,8 @@ function drawArea(view, area) {
     corner('tl', '‹ Home', plural(items.length, kind), () => go('home')),
     corner('tr', `New ${kind}`, `Add it to ${area}`, add),
     areaNav(area),
-    firstCorner(first)
+    firstCorner(first),
+    area === 'Projects' ? corner('br', 'Show a visitor', '60-second demos', () => go('demo')) : null
   );
   if (area === 'College') rings[0].items.push(...helperItems());
   sky = new Orbit(box, {
@@ -331,6 +332,7 @@ function drawInside(view, title) {
     'nav',
     { className: 'areas' },
     note.app ? h('button', { onclick: () => go('app', title) }, 'Open it') : null,
+    hasDemo(title) ? h('button', { onclick: () => go('demo', title) }, 'Demo') : null,
     h('button', { onclick: () => go('note', title) }, 'Read'),
     questions
       ? h(

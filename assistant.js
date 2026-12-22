@@ -198,6 +198,14 @@ function runCommand(raw) {
     morning();
     return '';
   }
+  if (/\bdemos?\b|^show (a|the|my) visitors?/i.test(c)) {
+    const name = c.replace(/^(?:open|show|play|start|run|give)\b/i, '').replace(/\b(?:me|a|an|the|my|of|for|demos?|visitors?|all|projects?)\b/gi, ' ').replace(/\s+/g, ' ').trim(),
+      t = name && findDemo(name);
+    if (t || !name) {
+      go('demo', t || '');
+      return '';
+    }
+  }
   if ((m = c.match(/^(?:open|show|go to)\s+(?:my |the )?(.+)$/i))) {
     const name = m[1].toLowerCase(),
       t = guessNote(name);

@@ -18,11 +18,14 @@ The gym page tracks weigh-ins against a goal. It was the first thing the AI team
 
 On the iPad it goes black at night when nobody is using it, and the first time I open it in the morning it offers to read my day out. The times are in Settings, and each device has its own.
 
+Every project has a 60-second demo for visitors (Projects, then Show a visitor). It's a few short scenes with something to play with, and a "Lost me" button that stops the clock and says it in plainer words. The ones I wrote are in `demo.js`, and any other project gets one made from its note.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
 - `quiz me on C`
 - `finished the GitHub pages setup`
+- `demo yardstick`
 
 ## Running it
 
