@@ -22,6 +22,7 @@ function briefing() {
     t = openTasks(),
     doing = inFolder('Projects').filter(x => db.notes[x].stage === 'Doing'),
     out = [greeting()];
+  if (isSick()) return `${greeting()}. It's a sick day, so rest. Nothing else matters today.`;
   if (w && w.day === dayKey()) out.push(`It is ${w.temp} degrees, ${w.sky}`);
   out.push(s && s.due <= dayKey() ? `Study today is ${s.text}` : 'No study planned today');
   out.push(
@@ -136,6 +137,8 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const ill = sickCommand(c);
+  if (ill !== null) return ill;
   if (/gym|workout/.test(l) && /done|finished/.test(l) && l.split(' ').length < 6) {
     remember();
     return gymDone();
@@ -197,6 +200,14 @@ function runCommand(raw) {
   if (/^(brief|(read )?(me )?my day|good morning)/.test(l)) {
     morning();
     return '';
+  }
+  if (/\bdemos?\b|^show (a|the|my) visitors?/i.test(c)) {
+    const name = c.replace(/^(?:open|show|play|start|run|give)\b/i, '').replace(/\b(?:me|a|an|the|my|of|for|demos?|visitors?|all|projects?)\b/gi, ' ').replace(/\s+/g, ' ').trim(),
+      t = name && findDemo(name);
+    if (t || !name) {
+      go('demo', t || '');
+      return '';
+    }
   }
   if ((m = c.match(/^(?:open|show|go to)\s+(?:my |the )?(.+)$/i))) {
     const name = m[1].toLowerCase(),

@@ -185,6 +185,16 @@ function todayCorner(first) {
     next = (top ? [top, ...all.filter(i => i !== top)] : all).slice(0, 3);
   const row = (top, under, onclick) =>
     h('button', { className: 'today-row', onclick }, h('b', null, top), h('span', null, under));
+  if (isSick()) {
+    const n = dueToday().length;
+    return h(
+      'div',
+      { className: 'corner first today' },
+      h('i', null, 'Today'),
+      row('Sick day', 'Rest. See what to do', () => go('sick')),
+      n ? row(`${plural(n, 'job')} due today`, 'Move to tomorrow', () => go('sick')) : null
+    );
+  }
   return h(
     'div',
     { className: 'corner first today' },
@@ -209,8 +219,8 @@ function drawHome(view) {
     h('div', { className: 'corner tl' }, h('b', { id: 'date' }), h('span', { id: 'weather' })),
     corner(
       'tr',
-      done ? 'Gym done' : SPLIT[db.gym.next],
-      done ? `Next is ${SPLIT[db.gym.next].toLowerCase()}` : 'Next gym session',
+      isSick() ? 'No gym today' : done ? 'Gym done' : SPLIT[db.gym.next],
+      isSick() ? 'You’re sick' : done ? `Next is ${SPLIT[db.gym.next].toLowerCase()}` : 'Next gym session',
       () => go('note', 'Gym')
     ),
     areaNav('Everything'),
@@ -243,7 +253,8 @@ function drawArea(view, area) {
     corner('tl', '‹ Home', plural(items.length, kind), () => go('home')),
     corner('tr', `New ${kind}`, `Add it to ${area}`, add),
     areaNav(area),
-    firstCorner(first)
+    firstCorner(first),
+    area === 'Projects' ? corner('br', 'Show a visitor', '60-second demos', () => go('demo')) : null
   );
   if (area === 'College') rings[0].items.push(...helperItems());
   sky = new Orbit(box, {
@@ -331,6 +342,7 @@ function drawInside(view, title) {
     'nav',
     { className: 'areas' },
     note.app ? h('button', { onclick: () => go('app', title) }, 'Open it') : null,
+    hasDemo(title) ? h('button', { onclick: () => go('demo', title) }, 'Demo') : null,
     h('button', { onclick: () => go('note', title) }, 'Read'),
     questions
       ? h(

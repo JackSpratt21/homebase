@@ -432,6 +432,9 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   quiz me on MODULE
   timer MINUTES
   stop timer
+  sick day: WHAT IS WRONG (for when I'm sick, or say something hurts or is sore. Put it in my own words and leave nothing out. If I only said I'm sick, put just sick day. Use it again each time I add something. Homebase has its own advice, so never give any yourself)
+  feeling better (ends the sick day)
+  demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)
   start hoover

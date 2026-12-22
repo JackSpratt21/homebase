@@ -18,11 +18,16 @@ The gym page tracks weigh-ins against a goal. It was the first thing the AI team
 
 On the iPad it goes black at night when nobody is using it, and the first time I open it in the morning it offers to read my day out. The times are in Settings, and each device has its own.
 
+Every project has a 60-second demo for visitors (Projects, then Show a visitor). It's a few short scenes with something to play with, and a "Lost me" button that stops the clock and says it in plainer words. The ones I wrote are in `demo.js`, and any other project gets one made from its note.
+
+Say `today's a sick day` and what's wrong, and it suggests what to do, based on the HSE's advice. It moves today's jobs, has messages ready to copy, and tells you to ring someone if it sounds serious. What you tell it stays on the device unless you ask Gemini. Anything you say out loud goes to Gemini to be understood, like every spoken command.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
 - `quiz me on C`
 - `finished the GitHub pages setup`
+- `demo yardstick`
 
 You can also talk to it. Say "Hey Homebase", or tap the wave, and ask it anything. It answers out loud and keeps listening until you go quiet or say goodbye. Waiting for the phrase happens on the device, with a small speech model in `wake/`. Only what you say after it goes to Gemini, with your tasks, study plan, gym log and note titles, so it can answer about your day. It's off until you turn it on, and Homebase has to stay open on the screen.
 
