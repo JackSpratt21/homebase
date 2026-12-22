@@ -312,6 +312,16 @@ for (let lon = 0; lon < 180; lon += 30)
   GRID.push(Array.from({ length: 73 }, (_, i) => onBall(i * 5, lon))); // up one side and down the other
 for (let lat = -60; lat <= 60; lat += 30) GRID.push(Array.from({ length: 73 }, (_, i) => onBall(lat, i * 5)));
 
+// The part of the page the globe has to itself. The rest is for the writing.
+function globeArea() {
+  const box = globe.canvas.parentElement,
+    pageW = box.clientWidth,
+    pageH = box.clientHeight,
+    a = isWide()
+      ? { x: 14, y: 22, w: pageW * 0.6 - 14, h: pageH - 22 }
+      : { x: 0, y: 10, w: pageW, h: Math.max(120, pageH - globe.panel.offsetHeight - 10) };
+  return { ...a, pageW, pageH, r: Math.min(a.w, a.h) / 2 - 14 };
+}
 function drawGlobe() {
   const { canvas, lat, lon } = globe,
     box = canvas.parentElement,
@@ -324,9 +334,10 @@ function drawGlobe() {
     canvas.height = Math.round(ht * scale);
   }
   const c = canvas.getContext('2d'),
-    r = Math.min(w, ht) / 2 - 14,
-    cx = w / 2,
-    cy = ht / 2,
+    area = globeArea(),
+    r = globe.grow || area.r, // the tour makes it bigger as it dives in
+    cx = area.x + area.w / 2,
+    cy = area.y + area.h / 2,
     [sinA, cosA, sinB, cosB] = [Math.sin(lon * RAD), Math.cos(lon * RAD), Math.sin(lat * RAD), Math.cos(lat * RAD)];
   // Turns a point on the ball to face you: x across, y down, z towards you
   const turn = (x, y, z) => {
@@ -391,19 +402,19 @@ function drawGlobe() {
 
   const pin = globe.pin,
     s = globe.landed && globe.target;
-  pin.hidden = !s;
+  pin.hidden = !s || (globe.grow > 0 && !radio);
   if (!s) return;
   const [x, y] = turn(...onBall(s.lat, s.lon)),
     px = cx + x * r,
     py = cy + y * r;
   pin.style.transform = `translate(${px}px, ${py}px)`;
   const name = globe.panel.querySelector('h1');
-  if (!name || !isWide()) return;
+  if (!name || !isWide() || globe.grow) return;
   const a = canvas.getBoundingClientRect(),
     b = name.getBoundingClientRect();
   c.beginPath();
   c.moveTo(px, py);
-  c.lineTo(w, Math.min(ht - 4, Math.max(4, b.top + b.height / 2 - a.top)));
+  c.lineTo(b.left - a.left - 12, Math.min(ht - 4, Math.max(4, b.top + b.height / 2 - a.top)));
   c.strokeStyle = getComputedStyle(document.body).getPropertyValue('--first');
   c.lineWidth = 2;
   c.stroke();
@@ -426,16 +437,20 @@ function spinGlobe(now) {
     g.lon = g.from.lon + g.from.by * ease;
     g.lat = g.from.lat + (g.target.lat * 0.75 - g.from.lat) * ease;
     if (t === 1) g.landed = true;
+    if (g.landed && radio && radio.playing) startTour(radio.station);
   } else g.lon += gap * 0.28;
   drawGlobe();
   g.frame = g.landed ? 0 : requestAnimationFrame(spinGlobe);
 }
 function turnTo(target) {
+  stopTour();
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   Object.assign(globe, { target, from: null, landed: false });
   if (target && still) {
     Object.assign(globe, { lat: target.lat * 0.75, lon: target.lon, landed: true });
-    return drawGlobe();
+    drawGlobe();
+    if (radio && radio.playing) startTour(target);
+    return;
   }
   if (still) return drawGlobe();
   if (!globe.frame) {
@@ -489,7 +504,10 @@ function globePanel() {
   // The first draw of the page, or the station changed
   const target = radio ? s : radioLast;
   if (globe.target !== target || (!target && radio && !globe.frame)) turnTo(target);
-  else drawGlobe();
+  else {
+    if (!radio) stopTour(true);
+    drawGlobe();
+  }
 }
 function drawRadio(view) {
   const canvas = h('canvas'),
@@ -506,18 +524,26 @@ function drawRadio(view) {
       panel
     )
   );
+  stopTour();
   if (globe) {
     cancelAnimationFrame(globe.frame);
     globe.watch.disconnect();
   }
   // Starts over Ireland, or where it already is
   globe = { canvas, pin, panel, lat: old ? old.lat * 0.75 : 40, lon: old ? old.lon : -8, target: old, landed: !!old, from: null, frame: 0 };
-  globe.watch = new ResizeObserver(() => drawGlobe());
+  globe.watch = new ResizeObserver(() => {
+    drawGlobe();
+    if (tour && tour.map) tourPadding(tour);
+  });
   globe.watch.observe(canvas.parentElement);
   showRadio();
+  if (radio && radio.playing && old) startTour(old); // it was already on, along the bottom
   loadLand().then(drawGlobe, () => {});
 }
-window.addEventListener('hashchange', () => showRadio());
+window.addEventListener('hashchange', () => {
+  if (route().page !== 'radio') stopTour();
+  showRadio();
+});
 
 /* ----- The button and what you can say ----- */
 function openRadio(way) {
