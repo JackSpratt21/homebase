@@ -479,7 +479,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
   add THING to the city (puts something in my impossible city the next day, like a lighthouse or a volcano)
   city guess THING (when I guess what the secret big build in my city is going to be, like city guess a teapot. If I ask what it is, say it's a secret until it's finished)
-  open the city
+  open the city, or open the iceberg (where the cities of past years are frozen)
   job match (shows how well a job advert suits me. I have to paste the link on the screen)
   dig guess ANIMAL (my guess at the skeleton in the fossil dig. "I think it's a T. rex", or any animal, is one of these, but a guess about the city is not. Never say if it's right)
   the dig (shows it), or how's the dig (says what day it is and what I guessed)

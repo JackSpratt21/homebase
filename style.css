@@ -4323,3 +4323,53 @@ body.night .city-sky {
     gap: 14px;
   }
 }
+
+/* The iceberg, where old cities go. It shares its words and cards with the city. */
+.ice {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  color: #e3edf7;
+  background: #08324c;
+}
+.ice canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  cursor: grab;
+}
+body.night .ice canvas {
+  opacity: 0.6;
+}
+.ice .city-name {
+  bottom: 18px;
+  max-width: 330px;
+}
+.ice .city-card {
+  bottom: 22px;
+}
+@media (max-width: 700px) {
+  .ice .city-name {
+    right: 16px;
+    max-width: none;
+  }
+}
+@media (max-width: 700px) {
+  .city-bar {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    row-gap: 0;
+  }
+  .city-bar input {
+    order: -1;
+    flex: 1 0 100%;
+  }
+  .city:not(.idle) .city-card {
+    bottom: 108px;
+  }
+  .city:not(.idle) .city-big {
+    bottom: 192px;
+  }
+}
