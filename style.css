@@ -4004,6 +4004,126 @@ body.night .match-card {
   }
 }
 
+/* The dig */
+.dig {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #4b3427;
+  color: #f4ead6;
+  text-shadow: 0 1px 6px rgba(25, 14, 6, 0.9);
+}
+.dig canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.night .dig canvas,
+.night .digging canvas {
+  filter: brightness(0.6);
+}
+.dig-old {
+  animation: brush-off 3s 0.9s ease-in-out forwards;
+}
+@keyframes brush-off {
+  to {
+    opacity: 0;
+  }
+}
+.dig-top {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 8px;
+}
+.dig-top h1 {
+  line-height: 1.15;
+}
+.dig-top p {
+  max-width: 900px;
+  line-height: 1.35;
+}
+.dig-low {
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  bottom: 14px;
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 8px 30px;
+  line-height: 1.3;
+}
+.dig-low b,
+.dig-low span {
+  display: block;
+}
+.dig-low b {
+  font-size: 21px;
+  font-weight: 500;
+}
+.dig-low form {
+  display: flex;
+  gap: 14px;
+}
+.dig-low input {
+  width: 250px;
+  height: 44px;
+  border-bottom: 1px solid #f4ead6;
+  outline: none;
+}
+.dig-low input::placeholder {
+  color: #e6d5b8;
+}
+.dig-low .solid {
+  background: #f4ead6;
+  color: #35251b;
+  text-shadow: none;
+}
+.dig-low nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  margin-left: auto;
+}
+.digging {
+  left: 28px;
+  top: 50%;
+  width: 150px;
+  transform: translateY(-50%);
+  font-size: 15px;
+}
+.digging canvas {
+  display: block;
+  width: 150px;
+  height: 90px;
+  border-radius: 3px;
+  margin-bottom: 6px;
+}
+.digging b {
+  font-size: 17px;
+}
+@media (max-width: 900px) {
+  .digging {
+    top: 84px;
+    transform: none;
+  }
+}
+@media (max-width: 700px) {
+  .digging {
+    display: none;
+  }
+  .dig-top,
+  .dig-low {
+    left: 16px;
+    right: 16px;
+  }
+  .dig-low input {
+    width: 200px;
+  }
+}
+
 /* The impossible city */
 .city {
   position: absolute;

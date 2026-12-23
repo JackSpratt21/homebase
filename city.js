@@ -255,7 +255,8 @@ function cityPlan(year) {
     adjectives = inShuffle(ODD_NAMES, rand),
     bag = DAILY.flatMap(([k, n]) => Array(n).fill(k)),
     total = bag.length;
-  let was = '';
+  let was = '',
+    gap = null; // where something was forgotten, until something new grows there
   for (let day = 1; day <= last; day++) {
     const date = cityDate(year, day);
     if (date.getDay() === 1 && last - day >= 2) {
@@ -268,8 +269,17 @@ function cityPlan(year) {
         put(b, { big: true, thing, paint: WALLS[Math.floor(rand() * 4)], day, end: Math.min(day + 6, last), key: dayKey(date), name: THINGS[thing][2] }, x, y, 2)
       );
     }
-    const b = choose(day, b => b.free.length, 1.4),
-      [x, y] = b.free[Math.floor(rand() * b.free.length)],
+    // The city forgets. About every ten days something small and old is gone, and nobody remembers it.
+    // Two days later something new grows in the gap. Big builds always stay.
+    if (!gap && day > 45 && rand() < 0.13) {
+      const old = days.slice(1, day - 40).filter(i => !i.until && !i.special);
+      gap = old[Math.floor(rand() * old.length)];
+      gap.until = day;
+    }
+    const grows = gap && day >= gap.until + 2 ? gap : null;
+    if (grows) gap = null;
+    const b = grows ? grows.block : choose(day, b => b.free.length, 1.4),
+      [x, y] = grows ? [grows.x - b.bx * 5, grows.y - b.by * 5] : b.free[Math.floor(rand() * b.free.length)],
       special = CITY_DAYS[dayKey(date).slice(5)];
     let thing, name;
     // About one in five is something odd, and the rest make it look like a city
@@ -281,8 +291,9 @@ function cityPlan(year) {
     names.add(name);
     const own = OWN_LINES[thing];
     let line = own && rand() < 0.5 ? own[Math.floor(rand() * own.length)] : lines[day % lines.length];
+    if (grows) line = `It grew where ${grows.name} used to be.`;
     if (special) [thing, name, line] = special;
-    days.push(put(b, { thing, name, line, day, special: !!special, paint: rand() < 0.65 ? b.paint : WALLS[Math.floor(rand() * 4)] }, x, y, 1));
+    days.push(put(b, { thing, name, line, day, special: !!special, over: grows, paint: rand() < 0.65 ? b.paint : WALLS[Math.floor(rand() * 4)] }, x, y, 1));
   }
   // For the creatures: what each neighbourhood is like
   const homes = order.map(b => ({
@@ -309,8 +320,13 @@ const cityMine = () => {
 function cityItem(plan, day) {
   const item = plan.days[day],
     wish = cityMine().wishes[dayKey(cityDate(plan.year, day))];
-  return THINGS[wish] ? { ...item, thing: wish, name: `the ${THINGS[wish][0]}`, line: 'You asked for this one.', wish: true } : item;
+  if (THINGS[wish]) return { ...item, thing: wish, name: `the ${THINGS[wish][0]}`, line: 'You asked for this one.', wish: true };
+  // Something I asked for is never forgotten. It gets a new coat of paint instead.
+  const under = item.over && cityItem(plan, item.over.day);
+  return under && under.wish ? { ...item, thing: under.thing, name: under.name, line: 'It got a new coat of paint.', wish: true } : item;
 }
+// What has disappeared by a day
+const forgotten = (plan, i, day) => i.until <= day && !(cityItem(plan, i.day).wish && !plan.days.some(o => o && o.over === i && o.day <= day));
 // 0 is a hole in the ground and 6 is finished. The last week of the year is short, so it goes up faster.
 const buildStage = (b, day) => (day >= b.end ? 6 : Math.round(((day - b.day) / (b.end - b.day)) * 6));
 const buildOn = (plan, day) => plan.builds.find(b => day >= b.day && day <= b.end);
@@ -488,7 +504,7 @@ class CityView {
       l = Math.min(l, flatten(X, Y + 4, 0)[0]);
       r = Math.max(r, flatten(X + 4, Y, 0)[0]);
       b = Math.max(b, flatten(X + 4, Y + 4, o.z - 1.6)[1]);
-      for (const i of o.items) if (i.day <= day) t = Math.min(t, flatten(i.x, i.y, i.z + CITY_ART[i.thing].tall * i.s)[1]);
+      for (const i of o.items) if (i.day <= day && !(i.until <= day)) t = Math.min(t, flatten(i.x, i.y, i.z + CITY_ART[i.thing].tall * i.s)[1]);
     }
     const k = Math.min((w * 0.95) / (r - l), (ht - top - bottom) / (b - t), 1.9);
     return { k, x: w / 2 - ((l + r) / 2) * k, y: top + (ht - top - bottom) / 2 - ((t + b) / 2) * k };
@@ -568,7 +584,7 @@ class CityView {
       this.link(pen, b, has(b.bx, b.by - 1), false);
       this.island(pen, b, snowy);
       b.items
-        .filter(i => i.day <= day)
+        .filter(i => i.day <= day && !forgotten(plan, i, day))
         .map(i => (i.big ? i : cityItem(plan, i.day)))
         .sort((a, c) => a.x + a.y + a.s - c.x - c.y - c.s)
         .forEach(i => this.place(pen, i));
@@ -819,7 +835,10 @@ function cityToSay(plan, day, card, big) {
     build = buildText(plan, day),
     now = cityToday(),
     today = plan.year === now.year && day === now.day;
-  card.replaceChildren(...cityLines([`${today ? 'New today' : 'New that day'}: ${item.name}`, item.line]));
+  const lost = plan.days.find(i => i && i.until === day && !cityItem(plan, i.day).wish);
+  card.replaceChildren(
+    ...cityLines([`${today ? 'New today' : 'New that day'}: ${item.name}`, item.line], lost && ['Something’s missing', `There used to be ${lost.name.replace(/^the /, /^the [aeiou]/.test(lost.name) ? 'an ' : 'a ')} here. Nobody remembers it.`])
+  );
   big.hidden = !build;
   if (build) big.replaceChildren(...cityLines([build.top, build.line, build.guess]));
 }

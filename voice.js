@@ -444,6 +444,7 @@ function aboutToday() {
       .map(t => `${t} (${db.notes[t].stage})`)
       .join(', ')}`,
     `Gym: next session is ${SPLIT[db.gym.next]}, last one was ${db.gym.last || 'not logged'}.`,
+    digFacts(),
     last.length &&
       `Last workouts:\n${last.map(x => `- ${x.day}: ${x.sets.map(s => `${s.ex} ${setText(s)}`).join(', ')}`).join('\n')}`,
     kg.length &&
@@ -480,6 +481,8 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   city guess THING (when I guess what the secret big build in my city is going to be, like city guess a teapot. If I ask what it is, say it's a secret until it's finished)
   open the city
   job match (shows how well a job advert suits me. I have to paste the link on the screen)
+  dig guess ANIMAL (my guess at the skeleton in the fossil dig. "I think it's a T. rex", or any animal, is one of these, but a guess about the city is not. Never say if it's right)
+  the dig (shows it), or how's the dig (says what day it is and what I guessed)
   call the team (rings my AI team, so they can all talk to me out loud)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)

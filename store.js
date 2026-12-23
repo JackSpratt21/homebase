@@ -321,6 +321,7 @@ function freshData() {
     agents: structuredClone(AGENTS),
     helpers: structuredClone(HELPERS),
     chats: {},
+    digs: {}, // my guesses, by the day each dig started
     version: 7,
     job: null,
     jobs: []

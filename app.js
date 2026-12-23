@@ -305,6 +305,7 @@ const PAGES = {
   app: drawApp,
   solo: drawApp,
   radio: drawRadio,
+  dig: drawDig,
   jar: drawJar,
   city: v => typeof drawCity === 'function' && drawCity(v) // city.js loads after this file
 };
