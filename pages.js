@@ -149,7 +149,8 @@ const homeAvoid = (w, ht) =>
     ? [
         [0, 0, 260, 70],
         [w - 220, 0, w, 70],
-        [0, ht - 66, 260, ht]
+        [0, ht - 66, 260, ht],
+        [w - 170, ht - 160, w, ht]
       ]
     : [];
 
@@ -222,7 +223,8 @@ function drawHome(view) {
       () => go('note', 'Gym')
     ),
     areaNav('Everything'),
-    todayCorner(first)
+    todayCorner(first),
+    smallJar()
   );
   sky = new Orbit(box, scene);
   drawClock();

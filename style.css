@@ -3812,3 +3812,96 @@ body.night .match-card {
   flex-wrap: wrap;
   justify-content: center;
 }
+
+/* The jar */
+.jar {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.jar-top {
+  position: absolute;
+  left: 28px;
+  top: 12px;
+  z-index: 1;
+  width: 30%;
+}
+.jar-top h1 {
+  margin: 2px 0 6px;
+  line-height: 1.2;
+}
+.jar-glass {
+  position: absolute;
+  inset: 10px 0 4px 28%;
+  display: grid;
+  place-items: center;
+}
+/* As big as fits, always 600 by 660 */
+.jar-glass canvas {
+  display: block;
+  width: min(48vw, 71vh);
+  aspect-ratio: 600 / 660;
+}
+.night .jar canvas,
+.night .jar-small canvas {
+  opacity: 0.8;
+}
+.jar-foot {
+  position: absolute;
+  left: 28px;
+  bottom: 14px;
+  z-index: 1;
+  max-width: 24%;
+  line-height: 1.35;
+}
+.jar-foot b,
+.jar-foot span {
+  display: block;
+}
+.jar-foot b {
+  font-size: 21px;
+  font-weight: 500;
+}
+.jar-small {
+  right: 26px;
+  bottom: 6px;
+}
+.jar-small canvas {
+  display: block;
+  width: 124px;
+  aspect-ratio: 600 / 660;
+}
+@media (max-width: 900px), (orientation: portrait) {
+  .jar {
+    display: flex;
+    flex-direction: column;
+    padding: 12px 28px;
+  }
+  .jar-top,
+  .jar-foot {
+    position: static;
+    width: auto;
+    max-width: none;
+  }
+  .jar-glass {
+    position: static;
+    flex: 1;
+    min-height: 0;
+  }
+  .jar-glass canvas {
+    width: min(84vw, 44vh, max(150px, 100vh - 470px));
+  }
+}
+@media (max-width: 700px) {
+  .jar {
+    padding: 8px 16px;
+  }
+  .jar-small {
+    right: 14px;
+    bottom: auto;
+    top: 56px;
+  }
+  .jar-small canvas {
+    width: 52px;
+  }
+}

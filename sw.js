@@ -28,6 +28,7 @@ const FILES = [
   'voice.js',
   'radio.js',
   'tour.js',
+  'jar.js',
   'app.js',
   'night.js',
   'ghost.js',

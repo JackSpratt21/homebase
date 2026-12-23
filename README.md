@@ -32,6 +32,8 @@ The house radio plays a minute of a real station from a random place in the worl
 
 On the globe it then dives down to the place and flies round it in 3D, stopping at landmarks with a photo of each (`tour.js`). It's drawn by [MapLibre](https://maplibre.org) with satellite pictures from [EOX](https://cloudless.eox.at) (contains modified Copernicus Sentinel data 2025, for non-commercial use), hills from [Mapzen's terrain tiles](https://registry.opendata.aws/terrain-tiles/), buildings from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap, and landmarks and photos from Wikipedia. None of it needs a key. If the device can't keep up, it leaves out the hills, then the buildings, then shows only the photos.
 
+The jar is a tiny forest under glass, in the corner of the home screen (`jar.js`). It lives by the real weather in my town: it rains in there when it's raining here, and frosts, freezes, snows and blows with it, with the real sun and moon. The trees grow with the warmth and rain of each real day and follow the seasons, and there's a fox. It needs nothing from me. Tap it, or say `the jar`.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`
