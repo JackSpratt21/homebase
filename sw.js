@@ -19,6 +19,8 @@ const FILES = [
   'sick.js',
   'match.js',
   'redesign.js',
+  'bones.js',
+  'dig.js',
   'team.js',
   'helpers.js',
   'office.js',

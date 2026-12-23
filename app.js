@@ -304,6 +304,7 @@ const PAGES = {
   app: drawApp,
   solo: drawApp,
   radio: drawRadio,
+  dig: drawDig,
   jar: drawJar
 };
 function draw(keep) {
