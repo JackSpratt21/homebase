@@ -22,6 +22,8 @@ Every project has a 60-second demo for visitors (Projects, then Show a visitor).
 
 There's a ghost. When somebody comes into the room it leans in from the side, says one line and leaves. It uses the front camera, but only to check if something moved: it compares tiny grey pictures on the device and never saves or sends them. It's off until you turn it on in Settings, and `ghost off` turns the camera off too.
 
+A different ghost comes twice a year, never on the same day (`rare.js`). He needs no camera and nothing sets him off. He waits until the home screen has been left alone for a couple of minutes, and goes when it's touched. Settings can rehearse him and check he's ready, without saying when he's due.
+
 Say `today's a sick day` and what's wrong, and it suggests what to do, based on the HSE's advice. It moves today's jobs, has messages ready to copy, and tells you to ring someone if it sounds serious. What you tell it stays on the device unless you ask Gemini. Anything you say out loud goes to Gemini to be understood, like every spoken command.
 
 The job match (Projects, then Job match) takes a link to a job advert and finds my proof for each thing they ask for. Gemini reads the advert, then looks through my project notes. It has to quote them word for word, and `match.js` throws away any quote that isn't really there. If a site blocks it, a screenshot of the advert works too. College modules only count as learning.
@@ -33,6 +35,8 @@ There's a fossil dig. A little soil goes every day for four weeks until there's 
 The house radio plays a minute of a real station from a random place in the world. Tap Radio, or say `radio`. It runs on a globe that spins and lands there (`radio globe`), or in a strip along the bottom of any page (`radio strip`), and it opens the way it was used last. The stations come from [Radio Browser](https://www.radio-browser.info), a free public list. "Hey Homebase" is paused while it plays, so a song can't set it off.
 
 On the globe it then dives down to the place and flies round it in 3D, stopping at landmarks with a photo of each (`tour.js`). It's drawn by [MapLibre](https://maplibre.org) with satellite pictures from [EOX](https://cloudless.eox.at) (contains modified Copernicus Sentinel data 2025, for non-commercial use), hills from [Mapzen's terrain tiles](https://registry.opendata.aws/terrain-tiles/), buildings from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap, and landmarks and photos from Wikipedia. None of it needs a key. If the device can't keep up, it leaves out the hills, then the buildings, then shows only the photos.
+
+The jar is a tiny forest under glass, in the corner of the home screen (`jar.js`). It lives by the real weather in my town: it rains in there when it's raining here, and frosts, freezes, snows and blows with it, with the real sun and moon. The trees grow with the warmth and rain of each real day and follow the seasons, and there's a fox. It needs nothing from me. Tap it, or say `the jar`.
 
 You can type or say things like:
 

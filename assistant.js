@@ -101,7 +101,7 @@ function remember() {
 }
 function undo() {
   if (!before) return 'Nothing to undo.';
-  db = JSON.parse(before);
+  db = { ...JSON.parse(before), visits: db.visits }; // the rare ghost can't be undone
   before = null;
   save();
   return 'Undone.';
@@ -140,6 +140,8 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const rare = rareCommand(l);
+  if (rare !== null) return rare;
   const boo = ghostCommand(l);
   if (boo !== null) return boo;
   const dug = digCommand(c);
@@ -152,6 +154,8 @@ function runCommand(raw) {
   if (design !== null) return design;
   const ring = callCommand(l);
   if (ring !== null) return ring;
+  const forest = jarCommand(l);
+  if (forest !== null) return forest;
   const tuned = radioCommand(l);
   if (tuned !== null) return tuned;
   if (/gym|workout/.test(l) && /done|finished/.test(l) && l.split(' ').length < 6) {

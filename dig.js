@@ -92,7 +92,7 @@ function digNews() {
 }
 // What Gemini gets told. It never gets the answer, so it can't let it slip.
 function digFacts() {
-  return `The dig (a fossil on my dashboard that loses a little soil each day): ${digStatus()}${digNow().done ? '' : " You don't know what it is either. If I ask, say so, and never guess or hint."}`;
+  return `The dig (a fossil on my dashboard that loses a little soil each day): ${digStatus().replace('Your guess', 'My guess').replace("You haven't", "I haven't").replace('You said', 'I said')}${digNow().done ? '' : " You don't know what it is either. If I ask, say so, and never guess or hint."}`;
 }
 
 function digCommand(c) {
@@ -112,7 +112,7 @@ function digCommand(c) {
     );
     if (!m || /\b(?:not|isn't|don't)\b/.test(l)) return null;
     const what = m[2],
-      animal = what.split(' ').length < 6 && (OTHER_GUESSES.test(what) || Object.values(ANIMALS).some(a => a.right.test(what)));
+      animal = what.split(' ').length < 6 && !/\b(?:allerg\w*|bites?|bit|scratch\w*|flu|hair|food|race|show|sale|app)\b/i.test(what) && (OTHER_GUESSES.test(what) || Object.values(ANIMALS).some(a => a.right.test(what)));
     const its = /\b(?:it's|its|it is|that's|this is)\b/.test(l);
     // A bare "it's a horse" is only a guess while you're looking at the dig
     if (route().page === 'city' && !about) return null;

@@ -30,9 +30,11 @@ const FILES = [
   'voice.js',
   'radio.js',
   'tour.js',
+  'jar.js',
   'app.js',
   'night.js',
   'ghost.js',
+  'rare.js',
   'saira.woff2',
   'manifest.json',
   'icon.png'

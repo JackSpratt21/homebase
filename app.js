@@ -70,6 +70,7 @@ function drawSettings(view) {
       syncSettings(),
       nightSettings(),
       ghostSettings(),
+      rareSettings(),
       lookSettings(),
       h('h2', null, 'Backup'),
       soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
@@ -303,7 +304,8 @@ const PAGES = {
   app: drawApp,
   solo: drawApp,
   radio: drawRadio,
-  dig: drawDig
+  dig: drawDig,
+  jar: drawJar
 };
 function draw(keep) {
   const view = $('view'),
@@ -344,7 +346,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo', 'radio'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo', 'radio', 'jar'].includes(p) && !editing) draw(true);
   }
   return answer;
 }
