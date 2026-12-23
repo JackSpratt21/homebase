@@ -354,7 +354,8 @@ function drawLook(view) {
       'nav',
       { className: 'lk-nav' },
       ...['College', 'Projects', 'Life'].map(a => h('button', { onclick: () => go('area', a) }, a)),
-      h('button', { onclick: () => go('note', 'Gym') }, isSick() ? 'No gym today' : db.gym.last === dayKey() ? 'Gym done' : SPLIT[db.gym.next])
+      h('button', { onclick: () => go('note', 'Gym') }, isSick() ? 'No gym today' : db.gym.last === dayKey() ? 'Gym done' : SPLIT[db.gym.next]),
+      h('button', { onclick: () => go('dig') }, 'The dig')
     ),
     piece(
       'credit',

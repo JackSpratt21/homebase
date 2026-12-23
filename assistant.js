@@ -33,6 +33,7 @@ function briefing() {
       : 'Your task list is clear'
   );
   if (doing.length) out.push(`You are working on ${doing.join(' and ')}`);
+  if (digNews()) out.push(digNews());
   out.push(`Next gym session is ${SPLIT[db.gym.next].toLowerCase()}`);
   return out.join('. ') + '.';
 }
@@ -141,6 +142,8 @@ function runCommand(raw) {
   if (/^undo/.test(l)) return undo();
   const boo = ghostCommand(l);
   if (boo !== null) return boo;
+  const dug = digCommand(c);
+  if (dug !== null) return dug;
   const ill = sickCommand(c);
   if (ill !== null) return ill;
   const job = matchCommand(c);

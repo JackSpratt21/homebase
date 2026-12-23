@@ -161,8 +161,9 @@ function homeScene() {
       centre: { title: '', clock: true },
       rings,
       links: linksBetween(rings.flatMap(r => r.items)),
-      margin: homeMargin(),
-      avoid: homeAvoid
+      // Room for the dig on the left, or under the date when the screen is tall
+      margin: innerWidth > 900 ? [0, 104, 0, 104] : homeMargin(),
+      avoid: (w, ht) => (isWide() && innerWidth <= 900 ? [...homeAvoid(w, ht), [0, 80, 190, 240], [0, ht - 260, 270, ht]] : homeAvoid(w, ht))
     }
   };
 }
@@ -222,6 +223,7 @@ function drawHome(view) {
       () => go('note', 'Gym')
     ),
     areaNav('Everything'),
+    digCorner(),
     todayCorner(first)
   );
   sky = new Orbit(box, scene);
@@ -234,6 +236,7 @@ function refreshHome() {
   sky.update(scene);
   drawClock();
   document.querySelector('.corner.first').replaceWith(todayCorner(first));
+  document.querySelector('.corner.digging').replaceWith(digCorner());
 }
 
 function drawArea(view, area) {
@@ -257,6 +260,7 @@ function drawArea(view, area) {
   );
   if (area === 'College') rings[0].items.push(...helperItems());
   if (area === 'Projects') rings[0].items.push({ key: 'job match', title: 'Job match', kind: 'life', size: 8, dive: true, open: () => go('match') });
+  if (area === 'Life') rings[0].items.push({ key: 'the dig', title: 'The dig', kind: 'life', size: 8, dive: true, open: () => go('dig') });
   sky = new Orbit(box, {
     centre: { title: area },
     rings,

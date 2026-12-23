@@ -302,7 +302,8 @@ const PAGES = {
   match: drawMatch,
   app: drawApp,
   solo: drawApp,
-  radio: drawRadio
+  radio: drawRadio,
+  dig: drawDig
 };
 function draw(keep) {
   const view = $('view'),
