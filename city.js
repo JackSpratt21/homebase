@@ -385,16 +385,15 @@ function keepCity(change) {
   change(mine);
   db.city = { wishes: { ...mine.wishes }, guesses: { ...mine.guesses } };
   save();
-  if (cityView) cityView.show();
 }
 function cityWish(thing) {
   const d = new Date();
   let key;
-  // One a day, and not on a day that already has its own thing
+  // One a day, and not instead of the first huts or the Christmas tree
   do {
     d.setDate(d.getDate() + 1);
     key = dayKey(d);
-  } while (cityMine().wishes[key] || CITY_DAYS[key.slice(5)]);
+  } while (cityMine().wishes[key] || ['01-01', '12-25'].includes(key.slice(5)));
   keepCity(m => (m.wishes[key] = thing));
   const n = daysUntil(key),
     name = THINGS[thing][0],

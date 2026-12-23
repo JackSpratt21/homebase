@@ -348,7 +348,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo', 'radio', 'jar', 'city'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo', 'radio', 'jar'].includes(p) && !editing) draw(true);
   }
   return answer;
 }

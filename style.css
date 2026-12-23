@@ -4286,6 +4286,7 @@ body.night .city-sky {
 .city-time b,
 .city-time span {
   display: block;
+  max-width: 250px;
 }
 .city-time .city-clock {
   font-size: 76px;
@@ -4294,6 +4295,9 @@ body.night .city-sky {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 700px) {
+  .tools {
+    overflow-x: auto;
+  }
   .city-home,
   .city-name {
     left: 16px;
