@@ -710,7 +710,7 @@ function agentForm(agent) {
     if (
       !boss &&
       !helper &&
-      [db.boss, ...db.agents].some(a => a !== agent && a.name.toLowerCase() === to.toLowerCase())
+      [db.boss, VISUALISER, ...db.agents].some(a => a !== agent && a.name.toLowerCase() === to.toLowerCase())
     )
       return say(`You already have a ${to}.`);
     if (db.job && !helper)
