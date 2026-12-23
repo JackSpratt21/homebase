@@ -22,6 +22,8 @@ Every project has a 60-second demo for visitors (Projects, then Show a visitor).
 
 There's a ghost. When somebody comes into the room it leans in from the side, says one line and leaves. It uses the front camera, but only to check if something moved: it compares tiny grey pictures on the device and never saves or sends them. It's off until you turn it on in Settings, and `ghost off` turns the camera off too.
 
+A different ghost comes twice a year, never on the same day (`rare.js`). He needs no camera and nothing sets him off. He waits until the home screen has been left alone for a couple of minutes, and goes when it's touched. Settings can rehearse him and check he's ready, without saying when he's due.
+
 Say `today's a sick day` and what's wrong, and it suggests what to do, based on the HSE's advice. It moves today's jobs, has messages ready to copy, and tells you to ring someone if it sounds serious. What you tell it stays on the device unless you ask Gemini. Anything you say out loud goes to Gemini to be understood, like every spoken command.
 
 The job match (Projects, then Job match) takes a link to a job advert and finds my proof for each thing they ask for. Gemini reads the advert, then looks through my project notes. It has to quote them word for word, and `match.js` throws away any quote that isn't really there. If a site blocks it, a screenshot of the advert works too. College modules only count as learning.

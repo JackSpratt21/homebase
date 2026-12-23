@@ -100,7 +100,7 @@ function remember() {
 }
 function undo() {
   if (!before) return 'Nothing to undo.';
-  db = JSON.parse(before);
+  db = { ...JSON.parse(before), visits: db.visits }; // the rare ghost can't be undone
   before = null;
   save();
   return 'Undone.';
@@ -139,6 +139,8 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const rare = rareCommand(l);
+  if (rare !== null) return rare;
   const boo = ghostCommand(l);
   if (boo !== null) return boo;
   const ill = sickCommand(c);

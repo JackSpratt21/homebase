@@ -161,7 +161,7 @@ function eyeTick() {
   const amount = glance(),
     away = noticed(amount, now);
   drawEye(amount);
-  if (away && !cover && !busy()) showGhost(away);
+  if (away && !cover && !busy() && !rareUp) showGhost(away);
 }
 
 /* ----- What it says ----- */

@@ -3391,6 +3391,104 @@ body.night .ghost::before {
     transform: scaleY(0.08);
   }
 }
+/* The rare ghost. His own colours, because the redesigned homes change the page's */
+.rare {
+  position: fixed;
+  right: 10vw;
+  bottom: 21vh;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 24px;
+  pointer-events: none;
+  font-family: Saira, sans-serif;
+  animation: rare-in 3s ease-out both;
+}
+.rare::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 74px;
+  width: 330px;
+  height: 330px;
+  margin: -165px;
+  background: radial-gradient(closest-side, #4a7ba8b0, transparent);
+}
+.rare svg {
+  position: relative;
+  width: 147px;
+  height: 147px;
+  fill: #c5dcf3;
+  animation: rare-float 5s ease-in-out infinite alternate;
+}
+.rare p {
+  position: relative;
+  max-width: 88vw;
+  padding: 14px 28px 16px;
+  border: 2px solid #ffb454;
+  border-radius: 10px;
+  background: #0c1420;
+  color: #e3edf7;
+}
+.rare b,
+.rare span {
+  display: block;
+}
+.rare b {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.rare span {
+  font-size: 21px;
+  line-height: 1.35;
+  color: #8ba0b6;
+}
+.rare.leaving {
+  opacity: 0;
+  transition: opacity 0.8s;
+  animation: none;
+}
+.look .rare::before {
+  display: none;
+}
+body.night .rare svg {
+  fill: #6c6a6b;
+}
+body.night .rare p {
+  border-color: #a8794a;
+  color: #a5917f;
+}
+body.night .rare span {
+  color: #857669;
+}
+body.night .rare::before {
+  opacity: 0.2;
+}
+@media (max-width: 700px) {
+  .rare {
+    right: 6vw;
+    left: 6vw;
+    bottom: 30vh;
+  }
+  .rare b {
+    font-size: 20px;
+  }
+  .rare span {
+    font-size: 17px;
+  }
+}
+@keyframes rare-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rare-float {
+  to {
+    transform: translateY(-14px);
+  }
+}
 /* On the page but out of sight: Safari pauses a video that isn't there */
 .ghost-eye {
   position: fixed;

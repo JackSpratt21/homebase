@@ -472,6 +472,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   new design (changes how the home screen looks), keep this design, or normal home
   radio (a minute of a random real station from somewhere in the world), radio globe or radio strip (the same, on a globe or along the bottom)
   ghost on, ghost off (the ghost that says hello when someone comes in, and its camera), or show the ghost
+  show the rare ghost, when was the rare ghost here, or when is the rare ghost coming (a different ghost, who comes twice a year on secret days)
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
   job match (shows how well a job advert suits me. I have to paste the link on the screen)
   call the team (rings my AI team, so they can all talk to me out loud)
