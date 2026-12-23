@@ -38,6 +38,7 @@ const FILES = [
   'cityart.js',
   'creatures.js',
   'city.js',
+  'iceberg.js',
   'saira.woff2',
   'manifest.json',
   'icon.png'

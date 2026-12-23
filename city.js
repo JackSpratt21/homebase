@@ -417,6 +417,10 @@ function cityCommand(c, l) {
     go('city');
     return '';
   }
+  if (/^(?:(?:open|show|see|go to)(?: me)? )?(?:the |my )?iceberg$/.test(l)) {
+    go('iceberg');
+    return '';
+  }
   if (/^(?:what(?:'s| is) (?:new|happening|going on) in (?:the |my )?(?:impossible )?city|(?:the |my )?city news)$/.test(l)) return cityNews();
   if ((m = c.match(/^(?:my )?city guess:? (?:it(?:'s| is) )?(.+)$/i))) return cityGuess(m[1]);
   if ((m = c.match(/^(?:i (?:think|guess|reckon|bet)(?: that)?|my guess is(?: that)?|maybe) (?:(?:it|the big build)(?:'s| is|'ll be| will be)(?: going to be)? )((?:a|an|the|some) .+)$/i)) && m[1].split(' ').length < 7) {
@@ -836,7 +840,8 @@ function cityToSay(plan, day, card, big) {
     today = plan.year === now.year && day === now.day;
   const lost = plan.days.find(i => i && i.until === day && !cityItem(plan, i.day).wish);
   card.replaceChildren(
-    ...cityLines([`${today ? 'New today' : 'New that day'}: ${item.name}`, item.line], lost && ['Something’s missing', `There used to be ${lost.name.replace(/^the /, /^the [aeiou]/.test(lost.name) ? 'an ' : 'a ')} here. Nobody remembers it.`])
+    ...cityLines([`${today ? 'New today' : 'New that day'}: ${item.name}`, item.line], lost && ['Something’s missing', `There used to be ${lost.name.replace(/^the /, /^the [aeiou]/.test(lost.name) ? 'an ' : 'a ')} here. Nobody remembers it.`],
+      plan.year > CITY_FROM && day < 8 && ['Last year’s city', `The city of ${plan.year - 1} is in the iceberg now.`])
   );
   big.hidden = !build;
   if (build) big.replaceChildren(...cityLines([build.top, build.line, build.guess]));
@@ -873,7 +878,7 @@ function drawCity(view) {
       h('div', { className: 'city-name' }, h('h1', null, 'The impossible city'), title, years),
       card,
       big,
-      h('div', { className: 'city-bar' }, play, slide, who)
+      h('div', { className: 'city-bar' }, play, slide, who, h('button', { onclick: () => go('iceberg') }, 'The iceberg'))
     )
   );
   const top = () => (year === now.year ? now.day : cityLast(year)),
