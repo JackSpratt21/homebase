@@ -71,6 +71,7 @@ function drawSettings(view) {
       nightSettings(),
       ghostSettings(),
       rareSettings(),
+      citySettings(),
       lookSettings(),
       h('h2', null, 'Backup'),
       soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
@@ -305,7 +306,8 @@ const PAGES = {
   solo: drawApp,
   radio: drawRadio,
   dig: drawDig,
-  jar: drawJar
+  jar: drawJar,
+  city: v => typeof drawCity === 'function' && drawCity(v) // city.js loads after this file
 };
 function draw(keep) {
   const view = $('view'),

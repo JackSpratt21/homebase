@@ -435,6 +435,7 @@ function aboutToday() {
     `Now: ${DAYS[d.getDay()]} ${dayKey()} ${pad(d.getHours())}:${pad(d.getMinutes())}, in ${db.settings.town}, Ireland.`,
     db.settings.name && `My name: ${db.settings.name}`,
     w && w.day === dayKey() && `Weather now: ${w.temp} degrees, ${w.sky}. There is no forecast here.`,
+    cityFacts(),
     timerEnd && `Focus timer: ${Math.ceil((timerEnd - Date.now()) / 60000)} minutes left`,
     `Open tasks:\n${openTasks().slice(0, 40).map(task).join('\n') || 'none'}`,
     `Study plan:\n${studyTasks().slice(0, 25).map(task).join('\n') || 'none'}`,
@@ -476,6 +477,9 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   ghost on, ghost off (the ghost that says hello when someone comes in, and its camera), or show the ghost
   show the rare ghost, when was the rare ghost here, or when is the rare ghost coming (a different ghost, who comes twice a year on secret days)
   demo PROJECT (shows a visitor the 60-second demo. Just demo on its own lists them)
+  add THING to the city (puts something in my impossible city the next day, like a lighthouse or a volcano)
+  city guess THING (when I guess what the secret big build in my city is going to be, like city guess a teapot. If I ask what it is, say it's a secret until it's finished)
+  open the city
   job match (shows how well a job advert suits me. I have to paste the link on the screen)
   dig guess ANIMAL (my guess at the skeleton in the fossil dig. "I think it's a T. rex", or any animal, is one of these, but a guess about the city is not. Never say if it's right)
   the dig (shows it), or how's the dig (says what day it is and what I guessed)
