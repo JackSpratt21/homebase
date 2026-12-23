@@ -154,6 +154,8 @@ function runCommand(raw) {
   if (design !== null) return design;
   const ring = callCommand(l);
   if (ring !== null) return ring;
+  const poll = voteCommand(c);
+  if (poll !== null) return poll;
   const forest = jarCommand(l);
   if (forest !== null) return forest;
   const tuned = radioCommand(l);

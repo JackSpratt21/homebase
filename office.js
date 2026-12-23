@@ -477,7 +477,8 @@ function drawOffice(view) {
       { className: 'boss-row' },
       desk(db.boss, m, pick),
       h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText()),
-      meetingBusy ? null : callButton(m ? 'Call them about this ›' : 'Call the team ›')
+      meetingBusy ? null : callButton(m ? 'Call them about this ›' : 'Call the team ›'),
+      voteButton()
     ),
     h('div', { className: 'desks' }, ...[...db.agents, VISUALISER].map(a => desk(a, m, pick)))
   );

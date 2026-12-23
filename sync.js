@@ -161,7 +161,7 @@ async function syncNow(loud) {
       saveKeys();
       if (changed && !editing && !document.querySelector('input:focus, textarea:focus')) {
         if (route().page === 'home') refreshHome();
-        else if (!['settings', 'office', 'team', 'helper', 'city'].includes(route().page)) draw(true);
+        else if (!['settings', 'office', 'vote', 'team', 'helper', 'city'].includes(route().page)) draw(true);
       }
       if (loud) say(changed ? 'Synced. Changes from your other devices are in.' : 'Synced. Everything is up to date.');
     } catch (e) {
