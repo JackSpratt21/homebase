@@ -155,6 +155,8 @@ function runCommand(raw) {
   if (forest !== null) return forest;
   const tuned = radioCommand(l);
   if (tuned !== null) return tuned;
+  const town = cityCommand(c, l);
+  if (town !== null) return town;
   if (/gym|workout/.test(l) && /done|finished/.test(l) && l.split(' ').length < 6) {
     remember();
     return gymDone();

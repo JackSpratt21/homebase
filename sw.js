@@ -33,6 +33,9 @@ const FILES = [
   'night.js',
   'ghost.js',
   'rare.js',
+  'cityart.js',
+  'creatures.js',
+  'city.js',
   'saira.woff2',
   'manifest.json',
   'icon.png'

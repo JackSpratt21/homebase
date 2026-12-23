@@ -71,6 +71,7 @@ function drawSettings(view) {
       nightSettings(),
       ghostSettings(),
       rareSettings(),
+      citySettings(),
       lookSettings(),
       h('h2', null, 'Backup'),
       soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
@@ -304,7 +305,8 @@ const PAGES = {
   app: drawApp,
   solo: drawApp,
   radio: drawRadio,
-  jar: drawJar
+  jar: drawJar,
+  city: v => typeof drawCity === 'function' && drawCity(v) // city.js loads after this file
 };
 function draw(keep) {
   const view = $('view'),
@@ -345,7 +347,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo', 'radio', 'jar'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'settings', 'find', 'helper', 'demo', 'radio', 'jar', 'city'].includes(p) && !editing) draw(true);
   }
   return answer;
 }
