@@ -151,6 +151,8 @@ function runCommand(raw) {
   if (design !== null) return design;
   const ring = callCommand(l);
   if (ring !== null) return ring;
+  const forest = jarCommand(l);
+  if (forest !== null) return forest;
   const tuned = radioCommand(l);
   if (tuned !== null) return tuned;
   if (/gym|workout/.test(l) && /done|finished/.test(l) && l.split(' ').length < 6) {
