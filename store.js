@@ -314,6 +314,7 @@ function freshData() {
     weights: [],
     workouts: [],
     workoutDraft: null,
+    visits: [], // when the rare ghost came
     weather: null,
     lastMorning: '',
     boss: { ...BOSS },

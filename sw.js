@@ -32,6 +32,7 @@ const FILES = [
   'app.js',
   'night.js',
   'ghost.js',
+  'rare.js',
   'saira.woff2',
   'manifest.json',
   'icon.png'
