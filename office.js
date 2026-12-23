@@ -13,17 +13,18 @@ const PEOPLE = {
   'Second coder': 'Dev',
   Reviewer: 'Rory',
   'Security checker': 'Sam',
-  Writer: 'Wren'
+  Writer: 'Wren',
+  Visualiser: 'Iris' // she draws the ideas, see pictures.js
 };
 const personOf = a => (a && (a.person || PEOPLE[a.name])) || '';
 const whoIs = a => (personOf(a) ? `${personOf(a)}, ${a.name}` : a.name);
-const memberOf = name => (name === 'Boss' ? db.boss : db.agents.find(a => a.name === name));
+const memberOf = name => (name === 'Boss' ? db.boss : name === VISUALISER.name ? VISUALISER : db.agents.find(a => a.name === name));
 let meetingBusy = null;
 
 // What the team is sent about the meeting so far. A long meeting is cut down to Gemma's last
 // summary and what came after it, so free models stay quick.
 const lineOf = t =>
-  t.me ? `Me: ${t.text}` : `${t.who}${t.second ? ` (second opinion on ${t.second})` : ''}: ${t.text.slice(0, 1500)}`;
+  t.me ? `Me: ${t.text}` : `${t.who}${t.second ? ` (second opinion on ${t.second})` : ''}: ${t.text.slice(0, t.ideas ? 6000 : 1500)}`;
 function meetingSoFar(m) {
   const all = m.turns.slice(1),
     text = all.map(lineOf).join('\n\n');
@@ -49,13 +50,13 @@ function meetingPrompt(agent, m) {
     : m.kind === 'debrief' && !boss
       ? `From your role only, look back at my week in under 80 words: one thing that went well, one thing to fix, and one thing you'd do next week. If my week has nothing for your role, say so in one line.`
       : boss
-    ? `Sum up the meeting for me: where the team agrees, where it disagrees, and what you recommend I do, in under 150 words. Name who said what when it matters. Be honest if the idea is weak.`
+    ? `Sum up the meeting for me: where the team agrees, where it disagrees, and what you recommend I do, in under 150 words. Name who said what when it matters. Be honest if the idea is weak.${ideasIn(m).length ? ` ${personOf(VISUALISER)} has drawn the numbered ideas and I'm looking at the pictures, so call each idea by its number and name, and say which one or two you'd do first.` : ''}`
     : `Give me your own honest opinion from your role, in under 120 words. Speak as yourself, in the first person. If you disagree with someone, say who and why. Don't repeat what others already said. If the idea is a bad one, say so plainly.`;
   return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
 // Answers by itself if its own AI is connected, or if you let Gemini stand in for the rest
-const canAuto = (agent, m) => doesItself(aiFor(agent)) || (!!brain() && !!m.gemini);
+const canAuto = (agent, m) => agent === VISUALISER ? canDraw() : doesItself(aiFor(agent)) || (!!brain() && !!m.gemini);
 const nextUp = m => m.queue[0] && memberOf(m.queue[0]);
 
 function addTurn(m, agent, text, by) {
@@ -90,6 +91,22 @@ async function runMeeting() {
     let a;
     while (db.meeting === m && (a = nextUp(m)) && canAuto(a, m)) {
       if (route().page === 'office') draw();
+      if (a === VISUALISER) {
+        // Whatever goes wrong with the pictures, Gemma still gets to sum up
+        try {
+          if (!(await visualise(m, me.signal))) say('There were no new ideas to draw.');
+        } catch (e) {
+          if (me.signal.aborted) {
+            pauseTurn(m, a, false);
+            throw e;
+          }
+          m.skipped = [...(m.skipped || []), `${personOf(a)}: ${e.message}`];
+          say(`${personOf(a)} couldn't draw the ideas. ${e.message}`);
+        }
+        m.queue.shift();
+        save();
+        continue;
+      }
       const ai = aiFor(a),
         own = doesItself(ai);
       m.since = Date.now();
@@ -363,6 +380,7 @@ function startRound(m, people) {
   m.queue = [
     ...rest.filter(n => canAuto(memberOf(n), m)),
     ...rest.filter(n => !canAuto(memberOf(n), m)),
+    ...(m.pictures && canDraw() ? [VISUALISER.name] : []),
     'Boss'
   ];
   save();
@@ -391,6 +409,7 @@ function endMeeting() {
   const m = db.meeting;
   if (m && m.turns.some(t => !t.me)) {
     db.meetings = [m, ...(db.meetings || [])].slice(0, 20);
+    dropOldPictures();
   }
   db.meeting = null;
   save();
@@ -399,7 +418,7 @@ function endMeeting() {
 
 function desk(agent, m, pick) {
   const name = agent.name,
-    inRoom = agent === db.boss || (m ? m.people.includes(name) : pick.has(name)),
+    inRoom = agent === db.boss || (m ? (agent === VISUALISER ? !!m.pictures || m.queue.includes(name) || ideasIn(m).length > 0 : m.people.includes(name)) : pick.has(name)),
     now = m && m.queue[0] === name,
     spoke = m && m.turns.some(t => t.name === name);
   const initials = (personOf(agent) || name)
@@ -421,8 +440,8 @@ function desk(agent, m, pick) {
     },
     h('span', { className: 'face' }, initials),
     h('b', null, personOf(agent) || name),
-    h('span', null, `${agent === db.boss ? 'Boss' : name} · ${aiFor(agent)}${doesItself(aiFor(agent)) ? '' : ' · by hand'}`),
-    m && inRoom ? h('i', null, now ? (meetingBusy ? 'Talking…' : isPaused(m, agent) ? 'Paused' : canAuto(agent, m) ? 'Up next' : 'Your turn to ask') : spoke ? 'Spoke' : 'Listening') : null
+    h('span', null, agent === VISUALISER ? (canDraw() ? 'Draws the ideas' : 'Needs a Gemini key') : `${agent === db.boss ? 'Boss' : name} · ${aiFor(agent)}${doesItself(aiFor(agent)) ? '' : ' · by hand'}`),
+    m && inRoom ? h('i', null, now ? (meetingBusy ? (agent === VISUALISER ? 'Drawing…' : 'Talking…') : isPaused(m, agent) ? 'Paused' : canAuto(agent, m) ? 'Up next' : 'Your turn to ask') : spoke ? 'Spoke' : 'Listening') : null
   );
 }
 
@@ -439,7 +458,7 @@ const jobButtonText = () =>
 let picked_people = null;
 function drawOffice(view) {
   const m = db.meeting;
-  if (!picked_people) picked_people = new Set(db.agents.map(a => a.name));
+  if (!picked_people) picked_people = new Set([...db.agents.map(a => a.name), VISUALISER.name]);
   const pick = picked_people;
   const page = h(
     'div',
@@ -451,7 +470,7 @@ function drawOffice(view) {
         ? m.kind === 'debrief'
           ? 'Weekly debrief'
           : `${m.call ? 'Call' : 'Meeting'}: ${short(m.topic, 120)}`
-        : 'Ask the whole team what they think. Everyone gives their own view, then the boss sums it up. Tap someone to leave them out.'
+        : 'Ask the whole team what they think. Everyone gives their own view, Iris draws the ideas, then the boss sums it up. Tap someone to leave them out.'
     ),
     h(
       'div',
@@ -460,7 +479,7 @@ function drawOffice(view) {
       h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText()),
       meetingBusy ? null : callButton(m ? 'Call them about this ›' : 'Call the team ›')
     ),
-    h('div', { className: 'desks' }, ...db.agents.map(a => desk(a, m, pick)))
+    h('div', { className: 'desks' }, ...[...db.agents, VISUALISER].map(a => desk(a, m, pick)))
   );
   view.append(page);
 
@@ -500,7 +519,7 @@ function drawOffice(view) {
             }
             const people = db.agents.map(a => a.name).filter(n => pick.has(n));
             if (!people.length) return say('Pick at least one person.');
-            db.meeting = { topic: t, day: dayKey(), people, gemini: gemini.checked, turns: [{ me: true, text: t }], queue: [] };
+            db.meeting = { topic: t, day: dayKey(), people, gemini: gemini.checked, pictures: pick.has(VISUALISER.name), turns: [{ me: true, text: t }], queue: [] };
             startRound(db.meeting, people);
           }
         },
@@ -537,8 +556,9 @@ function drawOffice(view) {
       if (t.me && m.kind === 'debrief' && t === m.turns[0])
         return h('details', { className: 'turn me', 'data-turn': m.turns.indexOf(t) }, h('summary', null, 'What the team was given about your week'), h('div', { className: 'md' }, t.text));
       if (t.me) body.textContent = t.text;
+      else if (t.ideas) body.append(ideaGallery(m, t));
       else body.innerHTML = markdown(t.text);
-      const second = !t.me && !t.second && !meetingBusy && secondFor(m, t),
+      const second = !t.me && !t.ideas && !t.second && !meetingBusy && secondFor(m, t),
         asking = secondAsk && secondAsk.m === m && secondAsk.t === t ? secondAsk.who : null;
       return h(
         'div',
@@ -546,7 +566,7 @@ function drawOffice(view) {
         t.second ? soft(`Second opinion on ${t.second}`) : null,
         t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.meant ? (t.ai !== t.meant ? ` standing in for ${t.meant}` : '') : t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
         body,
-        asking ? secondByHand(m, t, asking) : !t.me && !t.second && !meetingBusy ? secondPicker(m, t, second) : null
+        asking ? secondByHand(m, t, asking) : !t.me && !t.ideas && !t.second && !meetingBusy ? secondPicker(m, t, second) : null
       );
     })
   );
@@ -559,6 +579,40 @@ function drawOffice(view) {
       h('p', { className: 'working' }, busyNote),
       soft('If it takes over two and a half minutes, it stops by itself.'),
       h('button', { className: 'quiet', onclick: () => meetingBusy && meetingBusy.abort() }, 'Stop')
+    );
+  } else if (meetingBusy && a === VISUALISER) {
+    page.append(
+      h('p', { className: 'working' }, `${personOf(a)} is getting ready to draw…`),
+      soft('A full set takes a few minutes. The pictures appear above as they finish.'),
+      h('button', { className: 'quiet', onclick: () => meetingBusy && meetingBusy.abort() }, 'Pause')
+    );
+  } else if (a === VISUALISER) {
+    const name = personOf(a);
+    page.append(
+      h('h2', null, isPaused(m, a) ? `${name} is paused` : `${whoIs(a)}'s turn`),
+      canDraw() ? '' : soft('Add your free Gemini key in Settings on this device, and she can draw the ideas.'),
+      h(
+        'div',
+        { className: 'row' },
+        canDraw()
+          ? h('button', { className: 'solid', id: 'unpause', onclick: () => unpause(m, a) }, isPaused(m, a) ? `Unpause ${name}` : `Let ${name} draw`)
+          : h('button', { className: 'solid', onclick: () => go('settings') }, 'Open Settings'),
+        h(
+          'button',
+          {
+            className: 'quiet',
+            onclick: () => {
+              m.queue.shift();
+              m.paused = null;
+              m.turns.forEach(t => delete t.drawing);
+              save();
+              draw();
+              runMeeting();
+            }
+          },
+          'Skip the pictures'
+        )
+      )
     );
   } else if (meetingBusy && a) {
     page.append(
@@ -612,7 +666,7 @@ function drawOffice(view) {
       );
     else page.append(h('div', { className: 'row' }, gemini, copy), box, h('div', { className: 'row' }, add, skip));
   } else {
-    const last = [...m.turns].reverse().find(t => !t.me);
+    const last = [...m.turns].reverse().find(t => !t.me && !t.ideas);
     const reply = h('textarea', { rows: 3, placeholder: 'Reply to the team, or ask a follow-up' });
     reply.setAttribute('aria-label', 'Your reply');
     page.append(
@@ -621,6 +675,21 @@ function drawOffice(view) {
         { className: 'row' },
         last ? h('button', { className: 'quiet', onclick: () => speak(plain(last.text)) }, 'Read the summary out') : null,
         last ? h('button', { className: 'quiet', onclick: () => readMeeting(m) }, 'Read the whole meeting out') : null,
+        last && canDraw() && m.kind !== 'debrief'
+          ? h(
+              'button',
+              {
+                className: 'quiet',
+                id: 'drawIdeas',
+                onclick: () => {
+                  m.queue = [VISUALISER.name];
+                  save();
+                  runMeeting();
+                }
+              },
+              ideasIn(m).length ? 'Draw any new ideas' : 'Draw the ideas'
+            )
+          : null,
         h(
           'button',
           {

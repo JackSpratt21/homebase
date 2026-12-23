@@ -3715,3 +3715,100 @@ body.night .match-card {
     animation: none;
   }
 }
+
+/* Iris's gallery of the team's ideas */
+.idea-grid {
+  display: grid;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 24px 20px;
+  margin: 14px 0;
+}
+.idea {
+  margin: 0;
+  min-width: 0;
+}
+.idea .picture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.idea div.picture {
+  padding: 0 16px;
+  border-style: dashed;
+  border-color: var(--ring);
+}
+.idea img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.idea b {
+  display: block;
+  font-weight: 500;
+  font-size: 19px;
+  line-height: 1.3;
+  margin: 10px 0 2px;
+}
+.idea i,
+.big-picture i {
+  font-style: normal;
+  color: var(--first);
+}
+.idea figcaption span {
+  display: block;
+  color: var(--soft);
+  font-size: 16px;
+  line-height: 1.4;
+}
+.idea em {
+  font-style: normal;
+  color: var(--ink);
+}
+.big-picture {
+  width: 100vw;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 0;
+  background: var(--space);
+  color: var(--ink);
+}
+.big-picture[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.big-picture img {
+  width: min(100%, 90vh);
+  height: auto;
+  min-height: 0;
+  border: 1px solid var(--ring);
+  border-radius: 12px;
+}
+.big-picture h2,
+.big-picture p {
+  margin: 0;
+  max-width: 66ch;
+  text-align: center;
+}
+.big-picture p {
+  color: var(--soft);
+}
+.big-picture .row {
+  flex-wrap: wrap;
+  justify-content: center;
+}
