@@ -985,7 +985,7 @@ function drawCity(view) {
     const b = buildText(cityPlan(year), Math.min(day, item.end));
     say2(b.done ? [firstUpper(item.name), guessResult(item), `Finished on ${cityWhen(dayKey(cityDate(year, item.end)))}.`] : [b.top, b.line, b.guess]);
   };
-  cityView = new CityView(box, [44, 92]);
+  cityView = new CityView(box, isWide() ? [44, 92] : [100, 280]);
   drawYears();
   paint();
   words();
