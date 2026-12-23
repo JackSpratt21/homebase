@@ -4001,6 +4001,8 @@ body.night .match-card {
   }
   .jar-small canvas {
     width: 52px;
+  }
+}
 
 /* The impossible city */
 .city {
