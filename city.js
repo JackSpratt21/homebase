@@ -542,7 +542,7 @@ class CityView {
       { w, ht } = view,
       now = new Date(),
       date = cityDate(year, day),
-      { colours, light } = citySky(now),
+      { colours, light } = this.dark ? { colours: SKIES.night, light: 0 } : citySky(now),
       rand = cityDice('sky' + year),
       sky = g.createLinearGradient(0, 0, 0, ht);
     this.light = light;
