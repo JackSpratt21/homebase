@@ -11,7 +11,8 @@ const everyMeeting = () => [db.meeting, ...(db.meetings || [])].filter(Boolean);
 const meetingById = id => everyMeeting().find(m => m.id === id);
 const idOf = m => m.id || (m.id = noteKey());
 const titleOf = (m, n = 70) => (m.kind === 'debrief' ? 'Weekly debrief' : m.title || short(m.topic, n));
-const sameName = (a, b) => a.trim().toLowerCase() === b.trim().toLowerCase();
+const nameKey = s => s.trim().toLowerCase().replace(/^(?:the|my)\s+/, '');
+const sameName = (a, b) => nameKey(a) === nameKey(b);
 
 async function askJson(prompt, signal) {
   const raw = await askGemini(prompt, signal, { json: true, perModel: 40000, models: NOTE_MODELS() });
@@ -37,14 +38,27 @@ function putAway() {
   dropOldPictures();
   db.meeting = null;
 }
+// Conversations a call can carry on, from this call or any before it, newest first
+const openTopics = () => (db.meetings || []).filter(m => m.title && !m.kind && !m.forgotten && !(m.queue || []).length);
+function carryOn(back) {
+  db.meetings = db.meetings.filter(x => x !== back);
+  Object.assign(back, { day: dayKey(), call: true });
+  if (!call.topics.includes(idOf(back))) call.topics.push(back.id);
+  db.meeting = back;
+}
 // Puts what you're about to say in the right conversation. Done before it's written down.
 function setTopic({ heard, topic, moved }) {
-  const m = db.meeting;
-  if (!m) return newTopic(heard, topic);
+  const m = db.meeting,
+    back = topic && openTopics().find(x => x !== m && sameName(x.title, topic));
+  if (!m) return back ? carryOn(back) : newTopic(heard, topic);
   if (!call.topics.includes(idOf(m))) call.topics.push(m.id);
   if (!m.title && call.started === m.id) {
     // It opened with a hello, and this is what the call is really about
-    if (topic) Object.assign(m, { title: topic, topic: heard });
+    if (back) {
+      carryOn(back);
+      back.turns.push(...m.turns);
+      call.topics = call.topics.filter(id => id !== m.id);
+    } else if (topic) Object.assign(m, { title: topic, topic: heard });
     return;
   }
   if (!moved || !topic || sameName(topic, titleOf(m))) {
@@ -53,10 +67,9 @@ function setTopic({ heard, topic, moved }) {
   }
   writeNotes(m.id); // the last of the one you're leaving
   putAway();
-  const back = db.meetings.find(x => call.topics.includes(x.id) && sameName(titleOf(x), topic));
-  if (!back) return newTopic(heard, topic);
-  db.meetings = db.meetings.filter(x => x !== back);
-  db.meeting = back;
+  // Looked up again, because the oldest may just have been dropped
+  if (back && db.meetings.includes(back)) carryOn(back);
+  else newTopic(heard, topic);
 }
 // So they still remember the rest of the call after the topic changes
 function restOfCall() {
@@ -91,7 +104,7 @@ function notesPrompt(m) {
 {"answers": [{"asked": "", "answer": ""}], "points": [], "agreed": [], "todos": []}
 
 - "answers" is the most important. Each real question I asked, in a few words, with the answer I got in one or two plain sentences that make sense without reading the rest. If people disagreed, say who thought what. If nobody answered it, put "Not answered yet." Leave out small talk like hello, and put questions about the same thing together.
-- "points" are other things worth keeping that aren't in the answers, five at most.
+- "points" are other things worth keeping that aren't in the answers, eight at most.
 - "agreed" is only what I said yes to or decided myself. Something the team suggested that I didn't take up is not agreed.
 - "todos" is what has to be done because of that: what I said I'd do, or agreed should be done. Each one is short, starts with a verb and makes sense on its own a week later. If something is a to-do, don't put it in "agreed" as well. Leave it empty if I didn't clearly agree to do anything.${listed.length ? `\n- These are on my to-do list already, so leave them out of "todos", even in other words: ${listed.map(x => `"${x}"`).join(', ')}.` : ''}
 - Leave a list empty when there's nothing for it. Never add anything that wasn't said.
@@ -107,9 +120,9 @@ function readNotes(r) {
     answers: (Array.isArray(r.answers) ? r.answers : [])
       .map(a => ({ asked: text(a && a.asked), answer: text(a && a.answer) }))
       .filter(a => a.asked && a.answer)
-      .slice(0, 20),
-    points: list(r.points, 6),
-    agreed: list(r.agreed, 10),
+      .slice(-40),
+    points: list(r.points, 10),
+    agreed: list(r.agreed, 25),
     todos: list(r.todos, 10)
   };
 }
@@ -273,6 +286,31 @@ function showCallNotes() {
       : [soft(`${callName(db.boss)} writes down what you asked and what the answer was. It shows up here as you go.`)])
   );
 }
+// Everything about one topic, to paste into Claude or another AI. Pictures go as words.
+async function copyTopics(list) {
+  const text = list
+    .map(m => `# ${titleOf(m)}\n\nMy AI team in ${APP_NAME} and I talked about this, last on ${m.day}. It's for information.\n\n${notesText(m) ? notesText(m) + '\n\n' : ''}## What was said\n\n${m.turns.map(t => `**${t.me ? 'Me' : t.who}:** ${t.text}`).join('\n\n')}`)
+    .join('\n\n---\n\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+const copyButton = ids =>
+  h(
+    'button',
+    {
+      className: 'quiet',
+      onclick: async e => {
+        const b = e.target,
+          ok = await copyTopics(ids.map(meetingById).filter(Boolean));
+        b.textContent = ok ? 'Copied. Paste it to Claude' : "Couldn't copy. Tap to try again";
+      }
+    },
+    'Copy for Claude'
+  );
 // After hanging up: every topic from the call, on one page
 function notesAfter(ids) {
   const topics = ids.map(meetingById).filter(m => m && m.turns.some(t => !t.me));
@@ -308,7 +346,8 @@ function notesAfter(ids) {
           }
         },
         'Read them out'
-      )
+      ),
+      copyButton(topics.map(m => m.id))
     )
   );
   el.setAttribute('role', 'dialog');
