@@ -307,7 +307,7 @@ function runPage(html, owner, onCheck) {
 function drawApp(view, title) {
   const owner = title ? db.notes[title] : db.job,
     html = owner && (title ? owner.app : jobPage(owner).html),
-    back = () => (title ? go('orbit', title) : go('team'));
+    back = () => (title ? go(OWN_APP ? 'note' : 'orbit', title) : go('team'));
   if (!html)
     return view.append(
       h(
@@ -329,7 +329,7 @@ function drawApp(view, title) {
         : h(
             'div',
             { className: 'app-bar' },
-            h('button', { className: 'quiet', onclick: back }, '‹ Homebase'),
+            h('button', { className: 'quiet', onclick: back }, OWN_APP ? '‹ Back' : '‹ Homebase'),
             h('b', null, short(name, 40)),
             h(
               'span',
