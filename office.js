@@ -711,6 +711,7 @@ function drawOffice(view) {
           },
           'Save as a note'
         ),
+        last ? copyButton([idOf(m)]) : null,
         canSort(m) ? h('button', { className: 'quiet', onclick: e => sortByTopic(idOf(m), e.target) }, 'Split it by topic') : null
       ),
       reply,
