@@ -33,7 +33,7 @@ const newTopic = (heard, title) => {
   call.topics.push(m.id);
 };
 function putAway() {
-  db.meetings = [db.meeting, ...(db.meetings || [])].slice(0, 20);
+  db.meetings = keepMeetings([db.meeting, ...(db.meetings || [])]);
   dropOldPictures();
   db.meeting = null;
 }
@@ -341,7 +341,7 @@ ${parts}`);
       return { ...rest, id: i ? noteKey() : m.id, title: g.title, topic: g.turns[0].text, turns: g.turns };
     });
     db.meeting = made[0];
-    db.meetings = [...made.slice(1), ...(db.meetings || [])].slice(0, 20);
+    db.meetings = keepMeetings([...made.slice(1), ...(db.meetings || [])]);
     dropOldPictures();
     save();
     draw();

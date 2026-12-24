@@ -4703,3 +4703,21 @@ html[data-app='team'] {
     max-height: 45%;
   }
 }
+
+/* What the team remembers */
+.memories {
+  margin-top: 26px;
+}
+.memory {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.memory h3 {
+  font-size: 16px;
+  font-weight: 500;
+  margin: 0;
+}
+.memory p {
+  margin: 4px 0 6px;
+  white-space: pre-line;
+}
