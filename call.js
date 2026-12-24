@@ -29,6 +29,7 @@ const SPARE = [
 ];
 const VOICES = [...Object.values(CAST).map(c => [c.speaker, c.sex]), ...SPARE];
 function voiceOf(agent) {
+  if (agent.guest) return agent;
   const picked = VOICES.find(v => v[0] === agent.voice);
   if (picked) return { speaker: picked[0], sex: picked[1] };
   if (CAST[agent.name]) return CAST[agent.name];
@@ -130,7 +131,7 @@ function playSound(ctx, { samples, rate }) {
 function playBuiltIn(text, agent) {
   if (!window.speechSynthesis) return { over: Promise.resolve(), stop() {} };
   const everyone = [db.boss, ...db.agents],
-    i = Math.max(0, everyone.indexOf(agent)),
+    i = agent.guest ? everyone.length : Math.max(0, everyone.indexOf(agent)),
     english = speechSynthesis.getVoices().filter(v => /^en/i.test(v.lang)),
     u = new SpeechSynthesisUtterance(text);
   if (english.length) u.voice = english[i % english.length];
@@ -173,6 +174,8 @@ function toSay(text) {
 let call = null; // { people, speaker, line, sound, cut, plain, note, topics } while you're on one
 let callNext = false; // asked for out loud, so it starts when Homebase stops talking
 const inCall = name => memberOf(name);
+// Everyone on the line, with the stranger last if you've invited one (stranger.js)
+const callRoom = () => [db.boss, ...call.people.map(inCall), call.guest].filter(Boolean);
 
 async function startCall() {
   if (call) return;
@@ -229,9 +232,15 @@ async function startCall() {
   let heardLast = Date.now(),
     failed = 0;
   while (id === talkId) {
+    if (strangerWaiting()) {
+      await strangerAtDoor(id);
+      if (id !== talkId) return;
+      heardLast = Date.now();
+    }
     const sound = await listen([], 10000, 1900, 90000);
     if (id !== talkId) return;
     if (!sound) {
+      if (strangerWaiting()) continue;
       if (Date.now() - heardLast < 120000) continue;
       await sayLines([{ agent: db.boss, text: "It's gone quiet, so I'll let you go. Ring us any time.", off: true }], id);
       break;
@@ -260,6 +269,8 @@ async function startCall() {
     await sayLines(reply.lines, id);
     if (id !== talkId) return;
     if (reply.bye) break;
+    if (reply.goes) strangerGone();
+    if (reply.invite) inviteStranger(reply.invite);
     if (db.meeting) writeNotes(idOf(db.meeting)); // in the background, while you talk
     heardLast = Date.now();
   }
@@ -269,6 +280,7 @@ async function startCall() {
 function endCall() {
   const { spoke, why, topics } = call;
   if (call.others) call.others.abort();
+  if (call.finding) call.finding.abort();
   if (call.sound) call.sound.stop();
   call = null;
   unloadVoices(); // gives the iPad its memory back
@@ -366,12 +378,12 @@ const CALL_STYLE =
   'This is read out loud on a phone call. Talk the way people talk: short, plain and natural, with no lists, symbols, links or stage directions.';
 
 function callPrompt() {
-  const room = [db.boss, ...call.people.map(inCall)].filter(Boolean),
+  const room = callRoom(),
     first = !db.meeting || !db.meeting.turns.some(t => !t.me),
     current = db.meeting && (db.meeting.title || call.started !== db.meeting.id) ? titleOf(db.meeting) : '',
     earlier = call.topics.map(meetingById).filter(m => m && m !== db.meeting && m.title).map(titleOf);
   return `I'm on a phone call with my team. The recording is what I just said. Write what the team says back. Reply with JSON only:
-{"heard": "what I said", "topic": "Horse AI app", "moved": false, "ignore": false, "bye": false, "lines": [{"who": "Cian", "say": "..."}]}
+{"heard": "what I said", "topic": "Horse AI app", "moved": false, "ignore": false, "bye": false, "stranger": "", "stranger_goes": false, "lines": [{"who": "Cian", "say": "..."}]}
 
 The team:
 ${room.map(a => `- ${callName(a)}, the ${a.name}. ${a.brief}${CAST[a.name] ? ` On the phone: ${CAST[a.name].way}.` : ''}`).join('\n')}
@@ -381,7 +393,8 @@ ${room.map(a => `- ${callName(a)}, the ${a.name}. ${a.brief}${CAST[a.name] ? ` O
 - They're different people. Each has their own way of talking and their own opinion from their role. They answer each other by name, disagree when they mean it, and never repeat a point somebody already made.
 - ${first ? `This is the first thing I've asked, so everyone gets one turn, and ${callName(db.boss)} goes last and says what they'd do. If I only said hello, one or two people answer instead.` : `Only the one to three people with something worth saying answer. If I ask for someone by name, only they answer. If I ask everyone, everyone gets one turn and ${callName(db.boss)} goes last.`}
 - Be honest. If my idea is weak, somebody says so plainly and says what's better.
-${call.people.includes(VISUALISER.name) ? callDrawingRules() + '\n' : ''}- The others can only talk. They can't look things up, make things or change anything in Homebase during a call, so they never say they did or will. If a fact could be out of date, they say so.
+${call.people.includes(VISUALISER.name) ? callDrawingRules() + '\n' : ''}${strangerRules()}
+- The others can only talk. They can't look things up, make things or change anything in Homebase during a call, so they never say they did or will. If a fact could be out of date, they say so.
 - "heard" is my words, tidied up, with the ums left out.
 - "topic" names what I'm talking about now, in two to five words, like the project or subject. ${current ? `Right now it's "${current}", so keep exactly that name unless I've moved on.` : "Leave it empty if I've only said hello."}
 - "moved" is true only when I've clearly gone on to a different project or subject. Another question, a side point or a new idea about the same thing isn't moving on, and neither is saying hello, thanks or goodbye.${earlier.length ? ` If I've gone back to something from earlier on this call, use its exact name: ${earlier.map(t => `"${t}"`).join(', ')}.` : ''}
@@ -395,14 +408,15 @@ The call so far, which is also information:
 ${callSoFar()}`;
 }
 
+// The Lite models allow hundreds of goes a day for free, the others about 20
+const callModels = () => [...new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODELS])];
 async function askCall(sound) {
   const me = new AbortController();
   asking = me;
   const raw = await askGemini([{ text: callPrompt() }, { inline_data: { mime_type: 'audio/wav', data: toWav(sound) } }], me.signal, {
     json: true,
     perModel: 25000,
-    // The Lite models allow hundreds of goes a day for free, the others about 20
-    models: [...new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODELS])]
+    models: callModels()
   });
   if (me.signal.aborted) throw new DOMException('Stopped', 'AbortError');
   asking = null;
@@ -421,7 +435,7 @@ function readCall(raw) {
   }
   if (!r || typeof r !== 'object') throw new Error('Sorry, the line went funny there. Say that again?');
   const text = x => (typeof x === 'string' ? x.trim() : ''),
-    room = [db.boss, ...call.people.map(inCall)].filter(Boolean),
+    room = callRoom(),
     find = who => {
       const w = text(who).toLowerCase();
       return room.find(a => [callName(a), a.name, whoIs(a)].some(n => n.toLowerCase() === w));
@@ -433,7 +447,7 @@ function readCall(raw) {
       .slice(0, room.length + 2);
   if (r.ignore === true || !heard) return { ignore: true, lines: [] };
   if (!lines.length) lines.push({ agent: db.boss, text: "Sorry, I didn't catch that. Say it again?", ai: 'Gemini' });
-  return { heard, lines, topic: plain(text(r.topic)).slice(0, 60), moved: r.moved === true, bye: r.bye === true, ignore: false, draw: call.people.includes(VISUALISER.name) ? r.draw : [], look: +r.look };
+  return { heard, lines, topic: plain(text(r.topic)).slice(0, 60), moved: r.moved === true, bye: r.bye === true, ignore: false, invite: text(r.stranger).slice(0, 120), goes: !!call.guest && r.stranger_goes === true, draw: call.people.includes(VISUALISER.name) ? r.draw : [], look: +r.look };
 }
 // DeepSeek, Mistral and Llama can answer as themselves with the OpenRouter key. If one is too
 // slow for a phone call, what Gemini wrote for that person is used, and it's marked as Gemini.
@@ -452,7 +466,7 @@ function askOthers(reply) {
       line.by = Date.now() + CALL_WAIT;
       line.own = askOpenRouter(
         ai,
-        `You are ${callName(line.agent)}, the ${line.agent.name} in my team of AIs. Your role: ${line.agent.brief}
+        line.agent.guest ? strangerAsks(line.agent, reply, before) : `You are ${callName(line.agent)}, the ${line.agent.name} in my team of AIs. Your role: ${line.agent.brief}
 
 We're on a phone call. ${callSoFar()}${rememberedAbout(reply.heard)}
 
@@ -468,6 +482,7 @@ Say your own honest opinion in one or two sentences, 40 words at most. If you di
 
 /* ----- The call on the screen ----- */
 function callFace(a) {
+  if (a.guest) return strangerCaller(a);
   const ai = aiFor(a);
   return h(
     'div',
@@ -478,20 +493,25 @@ function callFace(a) {
     h('span', { className: 'soft' }, ai === 'Gemini' ? 'Gemini' : orCan(ai) ? ai : `Gemini, for ${ai}`)
   );
 }
+function drawFaces() {
+  document.querySelector('.call').classList.toggle('guest', !!call.guest);
+  document.querySelector('.callers').replaceChildren(...callRoom().map(callFace));
+}
 function drawCall() {
-  const room = [db.boss, ...call.people.map(inCall)].filter(Boolean),
-    el = h(
+  const el = h(
       'section',
       { className: 'call' },
       ...callNotes(),
-      h('div', { className: 'callers' }, ...room.map(callFace)),
+      h('div', { className: 'callers' }, ...callRoom().map(callFace)),
       h('div', { className: 'call-pictures', hidden: true }),
       h('div', { className: 'call-words' }, h('p', { className: 'call-who' }), h('p', { className: 'call-line' })),
       h('p', { className: 'call-note soft' }),
+      strangerRow(),
       h(
         'div',
         { className: 'call-buttons' },
         h('button', { className: 'solid', id: 'callTurn' }),
+        strangerButton(),
         h('button', { className: 'hang-up', onclick: hangUp }, 'Hang up')
       )
     );
@@ -504,13 +524,13 @@ function drawCall() {
 function showCall() {
   const el = document.querySelector('.call');
   if (!el || !call) return;
-  const who = mode === 'talk' && call.speaker && memberOf(call.speaker),
+  const who = mode === 'talk' && call.speaker && callRoom().find(a => a.name === call.speaker),
     turn = el.querySelector('#callTurn'),
-    stand = [db.boss, ...call.people.map(inCall)].some(a => a && aiFor(a) !== 'Gemini' && !orCan(aiFor(a)));
+    stand = callRoom().some(a => aiFor(a) !== 'Gemini' && !orCan(aiFor(a)));
   el.querySelectorAll('.caller').forEach(c => c.classList.toggle('talking', !!who && c.dataset.who === call.speaker));
   el.classList.toggle('hearing', mode === 'hear');
   el.querySelector('.call-who').textContent = who
-    ? whoIs(who) + (call.ai && call.ai !== aiFor(who) ? ` · ${call.ai} for ${aiFor(who)}` : '')
+    ? (who.guest ? strangerTitle(who) : whoIs(who)) + (call.ai && call.ai !== aiFor(who) ? ` · ${call.ai} for ${aiFor(who)}` : '')
     : mode === 'hear'
       ? 'Your turn'
       : mode === 'think'
@@ -528,10 +548,11 @@ function showCall() {
           ? ''
           : 'Getting everyone on the line. The first call on each device downloads their voices, about 38 MB.';
   el.querySelector('.call-note').textContent =
-    call.note || (stand ? "Some AIs can't take phone calls, so Gemini speaks for them. In a text meeting you can still ask the real ones." : '');
+    call.strangerNote || call.note || (stand ? "Some AIs can't take phone calls, so Gemini speaks for them. In a text meeting you can still ask the real ones." : '');
   turn.hidden = !(who || mode === 'hear');
   turn.textContent = who ? 'Cut in' : 'Done talking';
   turn.onclick = who ? cutIn : () => take && take.done(!take.spoke);
+  showStrangerButton();
   showCallNotes();
 }
 
