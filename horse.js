@@ -85,42 +85,48 @@ function horsePriceGraph(points) {
   return box;
 }
 
+// The numbers and news on the page, also used when Hey Homebase is asked about the market
+function horseSummary(db) {
+  const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
+  const news = horseRows(
+    db,
+    `SELECT title, note, url, direction, published FROM news_items
+     WHERE published >= ? ORDER BY importance DESC, published DESC`,
+    [since]
+  );
+  const ups = news.filter(n => n.direction === 'up').length,
+    downs = news.filter(n => n.direction === 'down').length;
+  const lots = horseRows(
+    db,
+    `SELECT substr(s.sale_date, 1, 7) AS month, l.price_eur AS p FROM auction_lots l
+     JOIN auction_sales s ON s.id = l.sale_id
+     WHERE l.sold = 1 AND l.price_eur > 0 ORDER BY s.sale_date`
+  );
+  const byMonth = {};
+  lots.forEach(r => (byMonth[r.month] = byMonth[r.month] || []).push(r.p));
+  const months = Object.keys(byMonth)
+    .sort()
+    .slice(-12)
+    .map(m => ({ month: m, mid: median(byMonth[m]), n: byMonth[m].length }));
+  const sales = horseRows(
+    db,
+    `SELECT s.sale_name, s.sale_date, s.lots_sold, s.lots_offered, src.name AS source
+     FROM auction_sales s JOIN sources src ON src.id = s.source_id
+     ORDER BY s.sale_date DESC LIMIT 5`
+  );
+  const outlook = horseRows(
+    db,
+    `SELECT breed_group, sentence FROM breed_outlook
+     WHERE country = 'ALL' AND age_band = 'all' AND direction IS NOT NULL ORDER BY sales_n DESC`
+  );
+  return { news, ups, downs, months, sales, outlook };
+}
+
 function horseLive(box) {
   box.replaceChildren(soft('Loading the latest market data…'));
   openHorseDb()
     .then(({ db, man }) => {
-      const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10);
-      const news = horseRows(
-        db,
-        `SELECT title, note, url, direction, published FROM news_items
-         WHERE published >= ? ORDER BY importance DESC, published DESC`,
-        [since]
-      );
-      const ups = news.filter(n => n.direction === 'up').length,
-        downs = news.filter(n => n.direction === 'down').length;
-      const lots = horseRows(
-        db,
-        `SELECT substr(s.sale_date, 1, 7) AS month, l.price_eur AS p FROM auction_lots l
-         JOIN auction_sales s ON s.id = l.sale_id
-         WHERE l.sold = 1 AND l.price_eur > 0 ORDER BY s.sale_date`
-      );
-      const byMonth = {};
-      lots.forEach(r => (byMonth[r.month] = byMonth[r.month] || []).push(r.p));
-      const months = Object.keys(byMonth)
-        .sort()
-        .slice(-12)
-        .map(m => ({ month: m, mid: median(byMonth[m]), n: byMonth[m].length }));
-      const sales = horseRows(
-        db,
-        `SELECT s.sale_name, s.sale_date, s.lots_sold, s.lots_offered, src.name AS source
-         FROM auction_sales s JOIN sources src ON src.id = s.source_id
-         ORDER BY s.sale_date DESC LIMIT 5`
-      );
-      const outlook = horseRows(
-        db,
-        `SELECT breed_group, sentence FROM breed_outlook
-         WHERE country = 'ALL' AND age_band = 'all' AND direction IS NOT NULL ORDER BY sales_n DESC`
-      );
+      const { news, ups, downs, months, sales, outlook } = horseSummary(db);
       box.replaceChildren(
         soft(`Market data from ${shortDate(man.updated)}. It updates by itself every day.`),
         h('h2', null, 'Market mood'),
