@@ -469,7 +469,7 @@ function drawOffice(view) {
       m
         ? m.kind === 'debrief'
           ? 'Weekly debrief'
-          : `${m.call ? 'Call' : 'Meeting'}: ${short(m.topic, 120)}`
+          : `${m.call ? 'Call' : 'Meeting'}: ${titleOf(m, 120)}`
         : 'Ask the whole team what they think. Everyone gives their own view, Iris draws the ideas, then the boss sums it up. Tap someone to leave them out.'
     ),
     h(
@@ -547,7 +547,7 @@ function drawOffice(view) {
                 runMeeting(); // anyone who hadn't spoken yet carries on
               }
             },
-            `Continue: ${old.kind === 'debrief' ? 'Weekly debrief' : short(old.topic, 70)} (${shortDate(old.day)}, ${plural(old.turns.filter(t => !t.me).length, 'answer')})`
+            `Continue: ${titleOf(old)} (${shortDate(old.day)}, ${plural(old.turns.filter(t => !t.me).length, 'answer')})`
           )
         )
       );
@@ -555,6 +555,7 @@ function drawOffice(view) {
   }
 
   page.append(
+    notesInOffice(m),
     ...m.turns.map(t => {
       const body = h('div', { className: 'md' });
       if (t.me && m.kind === 'debrief' && t === m.turns[0])
@@ -699,12 +700,13 @@ function drawOffice(view) {
           {
             className: 'quiet',
             onclick: () => {
-              const text = m.turns.map(t => `**${t.me ? 'Me' : t.who}:** ${t.text}`).join('\n\n');
-              say(makeNote('Meeting: ' + short(m.topic, 50), 'Projects', null, text));
+              const text = (notesText(m) ? notesText(m) + '\n\n## What was said\n\n' : '') + m.turns.map(t => `**${t.me ? 'Me' : t.who}:** ${t.text}`).join('\n\n');
+              say(makeNote('Meeting: ' + titleOf(m, 50), 'Projects', null, text));
             }
           },
           'Save as a note'
-        )
+        ),
+        canSort(m) ? h('button', { className: 'quiet', onclick: e => sortByTopic(idOf(m), e.target) }, 'Split it by topic') : null
       ),
       reply,
       h(

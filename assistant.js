@@ -29,7 +29,7 @@ function greeting() {
 function briefing() {
   const w = db.weather,
     s = studyTasks()[0],
-    t = openTasks(),
+    t = openTasks().filter(x => !db.notes[x.title].calls),
     doing = inFolder('Projects').filter(x => db.notes[x].stage === 'Doing'),
     out = [greeting()];
   if (isSick()) return `${greeting()}. It's a sick day, so rest. Nothing else matters today.`;
@@ -112,6 +112,7 @@ function undo() {
   db = { ...JSON.parse(before), visits: db.visits }; // the rare ghost can't be undone
   before = null;
   save();
+  if (route().page === 'office' && !meetingBusy) draw(); // like a meeting split by topic
   return 'Undone.';
 }
 
