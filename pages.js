@@ -626,6 +626,7 @@ function drawNote(view, title) {
       { className: 'foot' },
       h('button', { onclick: () => go('orbit', title) }, 'See its orbit'),
       isProject(title) && h('button', { onclick: () => startInterview(title) }, 'Interview me'),
+      note.interviews && cvLines(note.text).length > 0 && h('button', { onclick: () => copyCvLines(title) }, 'Copy CV lines'),
       h(
         'button',
         {

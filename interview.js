@@ -250,7 +250,7 @@ function hartePrompt() {
     last = answers + 1 >= QUESTIONS || Date.now() - from > 6 * 60000,
     tasks = tasksIn(title);
   return `You are Ms Harte, an Irish software hiring manager on a short phone interview about a student's own project. The recording is their answer to your last question. Reply with JSON only:
-{"heard": "what they said", "ignore": false, "say": "what you say next", "finished": false, "good": "", "fix": "", "better": ""}
+{"heard": "what they said", "ignore": false, "say": "what you say next", "finished": false, "good": "", "fix": "", "better": "", "cv": []}
 
 - "heard" is their words as they said them. Don't improve them.
 - "ignore" is true when nobody is answering you, such as silence, a TV or music.
@@ -264,6 +264,7 @@ ${
 - If they want to stop, finish now.`
 }
 - To finish, set "finished" to true. In "say", at most 80 words and no question: react to the last answer, say the best thing about how they came across, then the one thing to fix, then goodbye. Fill in "good" (what came across well), "fix" (the one or two things to fix, and how) and "better" (their weakest answer, said better, in the first person, using only facts they gave), each in one to three plain sentences, talking to them as "you" in the first two. Leave them empty until then.
+- When you finish, also put one to three lines for their CV in "cv". Each is one line of at most 25 words that starts with a strong verb, like "Built" or "Fixed", with no "I" and no full stop. Only use things they said they did themselves, or that the notes show as done. Never use plans, and never add numbers, tools or results they didn't give. Don't repeat a CV line they already have. If they haven't done anything yet, leave it empty.
 
 This interview: ${now.name.toLowerCase()}. Question ${answers + 1} of ${QUESTIONS} was just answered.
 
@@ -304,7 +305,24 @@ function readHarte(raw) {
     say = text(r.say).slice(0, 900);
   if (r.ignore === true || !heard) return { ignore: true };
   if (!say) throw new Error('Sorry, the line went funny there.');
-  return { heard, say, result: r.finished === true ? { good: text(r.good), fix: text(r.fix), better: text(r.better) } : null };
+  return { heard, say, result: r.finished === true ? { good: text(r.good), fix: text(r.fix), better: text(r.better), cv: (Array.isArray(r.cv) ? r.cv : []).map(x => text(x).replace(/^[-*•\s]+/, '').slice(0, 250)).filter(Boolean).slice(0, 3) } : null };
+}
+
+/* ----- Lines for my CV, at the top of the same note. I copy the ones I like myself ----- */
+const CV_PART = /^## CV lines\n\n([\s\S]*?)\n\n---\n\n/;
+const cvLines = text => ((text.match(CV_PART) || [])[1] || '').split('\n').map(l => l.replace(/^\s*[-*]\s+/, '').trim()).filter(Boolean);
+function addCvLines(text, fresh) {
+  const old = cvLines(text),
+    all = [...fresh.filter(l => !old.some(o => o.toLowerCase() === l.toLowerCase())), ...old];
+  return all.length ? `## CV lines\n\n${all.map(l => `- ${l}`).join('\n')}\n\n---\n\n${text.replace(CV_PART, '')}` : text;
+}
+async function copyCvLines(title) {
+  try {
+    await navigator.clipboard.writeText(cvLines(db.notes[title].text).join('\n'));
+    say('CV lines copied. Check each one is true before you use it.');
+  } catch (e) {
+    say("This browser wouldn't copy them. Hold your finger on a line to select it.");
+  }
 }
 
 /* ----- Written down, newest first, in a note inside the project ----- */
@@ -319,12 +337,17 @@ function keepInterview({ title, part, said, result }) {
   } else out.push('It stopped early, so there is no feedback.');
   out.push('### What was said', ...said.map(t => `**${t.me ? 'Me' : HARTE.name}:** ${safe(t.text)}`));
   const text = out.join('\n\n');
+  const cv = result ? (result.cv || []).map(safe) : [];
   let note = interviewsOf(title);
-  if (note) db.notes[note].text = `${text}\n\n---\n\n${db.notes[note].text}`.trim();
+  if (note) {
+    const old = db.notes[note].text;
+    // The CV lines stay on top, above the newest interview
+    db.notes[note].text = addCvLines(`${text}\n\n---\n\n${old.replace(CV_PART, '')}`.trim(), [...cv, ...cvLines(old)]);
+  }
   else {
     note = cleanTitle(`${title.slice(0, 60)} interviews`);
     for (let i = 2; findNote(note); i++) note = cleanTitle(`${title.slice(0, 60)} interviews ${i}`);
-    db.notes[note] = { folder: 'Projects', parent: title, stage: 'Idea', interviews: true, text };
+    db.notes[note] = { folder: 'Projects', parent: title, stage: 'Idea', interviews: true, text: addCvLines(text, cv) };
   }
   save();
   return note;
