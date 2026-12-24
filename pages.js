@@ -376,12 +376,14 @@ function drawInside(view, title) {
             onclick: () => {
               note.stage = STAGES[(STAGES.indexOf(note.stage) + 1) % 3];
               save();
+              stageMoved(title);
               draw();
             }
           },
           note.stage || 'Idea'
         )
       : null,
+    isProject(title) ? h('button', { onclick: () => startInterview(title) }, 'Interview') : null,
     title === 'AI team room' ? h('button', { onclick: () => go('office') }, 'Open it') : null
   );
   const done = all.length - open.length,
@@ -623,6 +625,7 @@ function drawNote(view, title) {
       'div',
       { className: 'foot' },
       h('button', { onclick: () => go('orbit', title) }, 'See its orbit'),
+      isProject(title) && h('button', { onclick: () => startInterview(title) }, 'Interview me'),
       h(
         'button',
         {

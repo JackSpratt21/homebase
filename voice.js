@@ -387,6 +387,7 @@ async function startTalk(woken) {
   if (id !== talkId) return;
   const next = radioNext,
     ring = callNext;
+  if (typeof ring === 'function') return ring();
   if (ring && !meetingBusy) return startCall(); // the microphone stays open for it
   hangUp();
   if (ring) startCall(); // says why it can't
@@ -546,6 +547,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   dig guess ANIMAL (my guess at the skeleton in the fossil dig. "I think it's a T. rex", or any animal, is one of these, but a guess about the city is not. Never say if it's right)
   the dig (shows it), or how's the dig (says what day it is and what I guessed)
   call the team (rings my AI team, so they can all talk to me out loud)
+  interview me about PROJECT (Ms Harte, an interviewer, rings and asks me about that project)
   team vote QUESTION (everyone on my AI team answers it on the screen, then they vote for the best answer. Only if I ask for a vote)
   the bets (shows the bets my AI team have on with each other, and says who's winning)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)

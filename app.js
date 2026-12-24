@@ -70,6 +70,7 @@ function drawSettings(view) {
       syncSettings(),
       assistantSettings(),
       teamAppSettings(),
+      interviewSettings(),
       nightSettings(),
       ghostSettings(),
       rareSettings(),

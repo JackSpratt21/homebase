@@ -81,6 +81,7 @@ function finish(said) {
     remember();
     db.notes[project].stage = 'Done';
     save();
+    if (typeof stageMoved === 'function') stageMoved(project);
     return `${project} is finished. Nice one.`;
   }
   const scored = openTasks()
@@ -170,6 +171,8 @@ function runCommand(raw) {
   if (design !== null) return design;
   const ring = callCommand(l);
   if (ring !== null) return ring;
+  const harte = typeof interviewCommand === 'function' ? interviewCommand(c) : null; // not in the team's own app
+  if (harte !== null) return harte;
   const poll = voteCommand(c);
   if (poll !== null) return poll;
   const bets = betsCommand(l);
