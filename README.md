@@ -34,6 +34,8 @@ There's an impossible city (City, or say `open the city`). It starts as three hu
 
 The home screen redesigns itself at Sunday midnight, Tuesday midnight and Friday morning. It becomes one of nine pages (`redesign.js`), built around someone in the news, a place or a photo from Wikipedia, with the same jobs, clock and menu. Say `new design`, `keep this design` or `normal home`, or tap Change. It's per device, not on phones, and needs no key.
 
+Behind the normal orbit home is the real sky (`daylight.js`). The sun is where it really is for my town, and a line under the weather says how much light is left. It can be turned off in Settings.
+
 There's a fossil dig. A little soil goes every day for four weeks until there's a whole skeleton, then two days later a new one starts (`dig.js`, and the skeletons are in `bones.js`, which has spoilers). It works from the date, so there's nothing to do. Say or type `I think it's a T. rex` to guess. It keeps the guess and the day, and only says if it was right when the skeleton is out.
 
 The house radio plays a minute of a real station from a random place in the world. Tap Radio, or say `radio`. It runs on a globe that spins and lands there (`radio globe`), or in a strip along the bottom of any page (`radio strip`), and it opens the way it was used last. The stations come from [Radio Browser](https://www.radio-browser.info), a free public list. "Hey Homebase" is paused while it plays, so a song can't set it off.

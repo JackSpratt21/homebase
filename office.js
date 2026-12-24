@@ -743,7 +743,7 @@ function drawOffice(view) {
 const weekAgo = () => {
   const d = new Date();
   d.setDate(d.getDate() - 7);
-  return d.toISOString().slice(0, 10);
+  return dayKey(d);
 };
 const taskKey = t => `${t.title}: ${t.text}`;
 const debriefDue = () => !db.lastDebrief || daysUntil(db.lastDebrief) <= -6;

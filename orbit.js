@@ -184,7 +184,7 @@ class Orbit {
       else lines[i] = (lines[i] + ' ' + word).trim();
     });
     g.innerHTML = clock
-      ? `<text id="clock" class="clock" x="${this.cx}" y="${this.cy + 19}"></text>`
+      ? `<text id="clock" class="clock" x="${this.cx}" y="${this.cy + 19}">${$('clock') ? $('clock').textContent : ''}</text>`
       : lines
           .slice(0, 4)
           .map(
