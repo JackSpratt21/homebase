@@ -4,7 +4,7 @@
 // API keys and the GitHub token are kept apart (homebase-keys) and are never synced.
 'use strict';
 
-const SYNC_FILE = 'homebase-sync.json';
+const SYNC_FILE = OWN_APP ? 'homebase-team-sync.json' : 'homebase-sync.json';
 const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt'];
 let syncSnap = null,
   syncTimer = null,
@@ -92,8 +92,8 @@ async function gh(path, opts = {}) {
   });
   if (r.status === 401) throw new Error('GitHub did not accept the token. Make a new one and paste it in Settings.');
   if (r.status === 403 || r.status === 404)
-    throw new Error("GitHub wouldn't let Homebase use your gists. Make sure the token has the gist box ticked.");
-  if (!r.ok) throw new Error(`GitHub had a problem (${r.status}). Homebase will try again later.`);
+    throw new Error("GitHub wouldn't let this app use your gists. Make sure the token has the gist box ticked.");
+  if (!r.ok) throw new Error(`GitHub had a problem (${r.status}). It will try again later.`);
   return r.json();
 }
 async function findGist() {
@@ -136,7 +136,7 @@ async function syncNow(loud) {
       const changed = JSON.stringify(merged) !== before;
       if (changed) {
         try {
-          localStorage.setItem('homebase-before-sync', before); // a way back, just in case
+          localStorage.setItem(KEY + '-before-sync', before); // a way back, just in case
         } catch (e) {
           /* no room for a spare copy */
         }
@@ -150,7 +150,7 @@ async function syncNow(loud) {
       if (!id) {
         const g = await gh('/gists', {
           method: 'POST',
-          body: JSON.stringify({ description: 'Homebase sync (private)', public: false, files: { [SYNC_FILE]: { content: body } } })
+          body: JSON.stringify({ description: `${APP_NAME} sync (private)`, public: false, files: { [SYNC_FILE]: { content: body } } })
         });
         keys.gistId = id = g.id;
       } else if (theirsText !== JSON.stringify({ ...out, syncedAt: 0 })) {
@@ -160,7 +160,8 @@ async function syncNow(loud) {
       keys.syncError = '';
       saveKeys();
       if (changed && !editing && !document.querySelector('input:focus, textarea:focus')) {
-        if (route().page === 'home') refreshHome();
+        if (OWN_APP) teamSynced();
+        else if (route().page === 'home') refreshHome();
         else if (!['settings', 'office', 'vote', 'team', 'helper', 'city'].includes(route().page)) draw(true);
       }
       if (loud) say(changed ? 'Synced. Changes from your other devices are in.' : 'Synced. Everything is up to date.');

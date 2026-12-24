@@ -2,9 +2,9 @@
 // then they vote for the best one. Nobody can vote for their own.
 //
 // Everyone who shares an AI is asked in one message, so with only the Gemini key a whole vote
-// is two messages: one for the answers and one for the votes. DeepSeek, Mistral and Llama answer
-// and vote as themselves with the OpenRouter key. Gemini also writes a spare for them, which is
-// only used if they don't reply, and it always says who really wrote what.
+// is usually two messages: one for the answers and one for the votes. DeepSeek, Mistral and Llama
+// answer and vote as themselves with the OpenRouter key. Gemini also writes a spare for them, which
+// is used if they don't reply in time, and it always says who really wrote what.
 'use strict';
 
 const VOTES_KEPT = 12;
@@ -51,48 +51,111 @@ async function askInTime(work, signal, ms) {
     signal.removeEventListener('abort', quit);
   }
 }
-function askSource(source, prompt, signal, models) {
+// Google's quickest models. They hold hundreds of free goes a day, and barely stop to think.
+const QUICK_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+// Gemini is held to a form (shape) with a box for every person, so nobody can be left out or pick
+// their own answer. The reply is read as it's written, so part(raw) can show each answer early.
+async function quickGemini(prompt, shape, part, signal) {
+  for (const model of QUICK_MODELS) {
+    const one = new AbortController(),
+      quit = () => one.abort();
+    let timer = setTimeout(quit, 12000); // now and then one hangs, so the next gets a go
+    signal.addEventListener('abort', quit);
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
+        method: 'POST',
+        signal: one.signal,
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys.gemini },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', responseJsonSchema: shape }
+        })
+      });
+      if (!r.ok) continue;
+      const reader = r.body.getReader(),
+        words = new TextDecoder();
+      let left = '',
+        raw = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        clearTimeout(timer);
+        left += done ? '\n' : words.decode(value, { stream: true });
+        const lines = left.split('\n');
+        left = lines.pop();
+        for (const line of lines)
+          if (line.startsWith('data:'))
+            for (const p of JSON.parse(line.slice(5)).candidates?.[0]?.content?.parts || []) if (!p.thought) raw += p.text || '';
+        if (done) break;
+        if (part) part(raw);
+        timer = setTimeout(quit, 12000);
+      }
+      if (Object.keys(readJSON(raw)).length) return raw;
+    } catch (e) {
+      if (signal.aborted) throw e;
+      if (e instanceof TypeError && !navigator.onLine) throw e;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', quit);
+    }
+  }
+  // The slower way, which tries every model and says what's wrong if none of them can
+  return askGemini(prompt, signal, { json: true, perModel: 40000, models: [...new Set([...QUICK_MODELS, ...MODELS])] });
+}
+const OWN_WAIT = 15000; // the same as on a call
+function askSource(source, prompt, signal, { shape, part }) {
   if (source === 'My PC') return askInTime(async s => ({ raw: await askPC(prompt, s), by: 'My PC' }), signal, TOO_LONG);
-  if (source === 'Gemini')
-    return askInTime(async s => ({ raw: await askGemini(prompt, s, { json: true, perModel: 60000, models }), by: 'Gemini' }), signal, 150000);
+  if (source === 'Gemini') return askInTime(async s => ({ raw: await quickGemini(prompt, shape, part, s), by: 'Gemini' }), signal, 150000);
   return askInTime(
     s => askOpenRouter(source, prompt, s).then(raw => ({ raw, by: orMaker(orLast) })),
     signal,
-    voteStandIn() ? 60000 : 120000 // there's a spare to use, so no need to wait long
+    voteStandIn() ? OWN_WAIT : 120000 // there's a spare to use, so no need to wait long
   );
 }
 // Asks each AI once, for everyone it speaks for. put(name, what, by) is called as each one comes in.
-async function askEveryone(agents, signal, { prompt, read, put, models }) {
+// Anyone in tired didn't answer in time earlier, so their stand-in goes straight ahead.
+async function askEveryone(agents, signal, { prompt, shape, read, put, early, tired }) {
   const stand = voteStandIn(),
-    own = new Map();
+    own = new Map(),
+    done = new Set(),
+    alone = a => orCan(aiFor(a)) && !(stand && tired.has(aiFor(a)));
   let trouble = null;
-  const get = (source, who, first) =>
-    askSource(source, prompt(who, first), signal, models).then(({ raw, by }) => {
-      const found = read(raw, who, first, by);
-      return new Map([...found].map(([name, what]) => [name, { what, by }]));
-    });
+  const use = (who, from) => {
+    for (const a of who) {
+      const x = !signal.aborted && !done.has(a.name) && from.get(a.name);
+      if (!x) continue;
+      done.add(a.name);
+      put(a.name, x.what, x.by);
+    }
+    return who.filter(a => !done.has(a.name));
+  };
+  const get = (source, who, first) => {
+    const sort = (raw, by) => new Map([...read(raw, who, first, by)].map(([name, what]) => [name, { what, by }])),
+      // Only for the ones it stands in for. The others still have time to answer as themselves.
+      part = early && source === 'Gemini' ? raw => use(who.filter(a => !alone(a)), sort(raw, source)) : null;
+    return askSource(source, prompt(who, first), signal, { shape: shape(who, first), part }).then(({ raw, by }) => sort(raw, by));
+  };
   const nothing = e => {
     trouble = trouble || e;
     return new Map();
   };
-  for (const a of agents) if (orCan(aiFor(a))) own.set(aiFor(a), [...(own.get(aiFor(a)) || []), a]);
-  const spare = stand ? get(stand, agents, true).catch(nothing) : Promise.resolve(new Map()),
-    use = (who, from) => {
-      const left = [];
-      for (const a of who) {
-        const x = from.get(a.name);
-        if (x) put(a.name, x.what, x.by);
-        else left.push(a);
-      }
-      return left;
-    };
+  for (const a of agents) if (alone(a)) own.set(aiFor(a), [...(own.get(aiFor(a)) || []), a]);
+  const spare = stand ? get(stand, agents, true).catch(nothing) : Promise.resolve(new Map());
   await Promise.all([
-    spare.then(got => signal.aborted || use(agents.filter(a => !orCan(aiFor(a))), got)),
+    spare.then(got => use(agents.filter(a => !alone(a)), got)),
     ...[...own].map(async ([ai, who], i) => {
-      const left = use(who, signal.aborted ? new Map() : await get(ai, who, !stand && i === 0).catch(nothing));
-      if (left.length && !signal.aborted) use(left, await spare);
+      const left = use(
+        who,
+        await get(ai, who, !stand && i === 0).catch(e => {
+          tired.add(ai);
+          return nothing(e);
+        })
+      );
+      if (left.length) use(left, await spare);
     })
   ]);
+  // Anyone still missing gets one more go
+  const left = agents.filter(a => !done.has(a.name));
+  if (stand && left.length && done.size && !signal.aborted) use(left, await get(stand, left, false).catch(nothing));
   if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
   return trouble;
 }
@@ -103,15 +166,18 @@ function readJSON(raw) {
     return {};
   }
 }
-const sayer = (who, agents) => {
-  const w = String(who || '').trim().toLowerCase();
-  return agents.find(a => [callName(a), a.name, whoIs(a)].some(n => n.toLowerCase() === w));
-};
+// Each person has a short code in the message, p1, p2 and so on, so names can't get mixed up
+const codeOf = i => 'p' + (i + 1);
+const formFor = (agents, box) => ({
+  type: 'object',
+  properties: Object.fromEntries(agents.map((a, i) => [codeOf(i), box(a)])),
+  required: agents.map((a, i) => codeOf(i))
+});
 const tidyWhy = (x, max) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 
 /* ----- The answers ----- */
 const castList = agents =>
-  agents.map(a => `- ${callName(a)}, the ${a.name}. ${a.brief}${CAST[a.name] ? ` Their way: ${CAST[a.name].way}.` : ''}`).join('\n');
+  agents.map((a, i) => `- ${codeOf(i)}: ${callName(a)}, the ${a.name}. ${a.brief}${CAST[a.name] ? ` Their way: ${CAST[a.name].way}.` : ''}`).join('\n');
 function answersPrompt(v, agents) {
   const many = agents.length > 1;
   return `I'm asking everyone on my team of AIs the same question. ${many ? 'You speak for the people below. Answer once as each of them.' : `You are ${callName(agents[0])}. Answer as yourself.`} After this the team votes for the best answer.
@@ -125,23 +191,32 @@ The question: ${v.question.slice(0, 6000)}${aboutMe(v.question)}
 - Be honest. If my question is based on a bad idea, say so and say what's better.
 - You can't look anything up, so never say you did. If a fact could be out of date, say so.
 
-Reply with JSON only:
-{"answers": [{"who": "${callName(agents[0])}", "say": "..."}]}`;
+Reply with JSON only, with ${many ? `all ${agents.length} people in it, by their codes` : 'your code'}:
+{${agents.map((a, i) => `"${codeOf(i)}": "..."`).join(', ')}}`;
 }
+const answersForm = agents => formFor(agents, () => ({ type: 'string' }));
 function readAnswers(raw, agents) {
-  const out = new Map(),
-    list = readJSON(raw).answers;
-  for (const x of Array.isArray(list) ? list : []) {
-    const a = sayer(x && x.who, agents) || (agents.length === 1 && agents[0]),
-      text = typeof (x && x.say) === 'string' ? x.say.trim().slice(0, 1500) : '';
-    if (a && text && !out.has(a.name)) out.set(a.name, text);
-  }
+  const out = new Map();
+  agents.forEach((a, i) => {
+    // Looks for each finished answer, so it works while the rest is still being written
+    const m = raw.match(new RegExp(`"${codeOf(i)}"\\s*:\\s*("(?:[^"\\\\]|\\\\.)*")`, 's'));
+    if (!m) return;
+    let text;
+    try {
+      text = JSON.parse(m[1].replace(/\n/g, '\\n'));
+    } catch (e) {
+      return;
+    }
+    if (text.trim() && text.trim() !== '...') out.set(a.name, text.trim().slice(0, 1500));
+  });
   // Free models sometimes just answer, which is fine when there's only one person
   if (!out.size && agents.length === 1 && raw.trim() && !/^\s*(```|\{)/.test(raw)) out.set(agents[0].name, raw.trim().slice(0, 1500));
   return out;
 }
 
 /* ----- The votes ----- */
+// The answer numbers somebody can vote for, which is all of them but their own
+const choices = (agent, order) => order.map((n, i) => i + 1).filter(i => order[i - 1] !== agent.name);
 // The answers are shuffled for each AI, because AIs lean towards whatever comes first
 function votesPrompt(v, agents, order, boss) {
   const many = agents.length > 1;
@@ -156,25 +231,37 @@ The answers:
 ${order.map((n, i) => `Answer ${i + 1}: ${v.answers[n].text}`).join('\n\n')}
 
 - Each person has one vote, for the answer that would help me most, judged by what somebody in their role cares about.
-- Nobody can vote for their own answer: ${agents.map(a => (order.includes(a.name) ? `${callName(a)} can't pick ${order.indexOf(a.name) + 1}` : `${callName(a)} can pick any`)).join(', ')}.
+- Nobody can vote for their own answer. ${agents.map((a, i) => `${callName(a)} (${codeOf(i)}) picks from ${choices(a, order).join(', ')}`).join('. ')}.
 - Vote honestly.${many ? " Don't spread the votes out to be nice, and don't make everyone agree if they wouldn't." : ''}
 - "why" is their reason in their own words, under 20 words. Don't mention answer numbers in it.${boss ? `\n- "order" is ${callName(db.boss)}'s own ranking of every answer number, best first. ${callName(db.boss)} runs the team, and it only counts if there's a tie.` : ''}
 
-Reply with JSON only:
-{"votes": [{"who": "${callName(agents[0])}", "vote": 2, "why": "..."}]${boss ? ', "order": [2, 1, 3]' : ''}}`;
+Reply with JSON only, with ${many ? `all ${agents.length} votes in it, by their codes` : 'your vote in it'}. "vote" is just the answer number:
+{${agents.map((a, i) => `"${codeOf(i)}": {"why": "...", "vote": ${choices(a, order)[0]}}`).join(', ')}${boss ? `, "order": [${order.map((n, i) => i + 1).join(', ')}]` : ''}}`;
 }
+const votesForm = (agents, order, boss) => {
+  const form = formFor(agents, a => ({
+    type: 'object',
+    properties: { why: { type: 'string' }, vote: { type: 'integer', enum: choices(a, order) } },
+    required: ['why', 'vote']
+  }));
+  if (boss) {
+    form.properties.order = { type: 'array', items: { type: 'integer' } };
+    form.required.push('order');
+  }
+  return form;
+};
 function readVotes(raw, agents, order) {
   const j = readJSON(raw),
     votes = new Map(),
     selfish = [],
     at = n => order[Math.round(Number(String(n).replace(/\D/g, ''))) - 1];
-  for (const x of Array.isArray(j.votes) ? j.votes : []) {
-    const a = sayer(x && x.who, agents) || (agents.length === 1 && agents[0]),
+  agents.forEach((a, i) => {
+    const x = j[codeOf(i)],
       pick = x && at(x.vote);
-    if (!a || !pick || votes.has(a.name)) continue;
+    if (!pick) return;
     if (pick === a.name) selfish.push(a.name);
     else votes.set(a.name, { for: pick, why: tidyWhy(x.why, 200) });
-  }
+  });
   return { votes, selfish, ranking: [...new Set((Array.isArray(j.order) ? j.order : []).map(at).filter(Boolean))] };
 }
 // Counts them. A tie goes to whichever of the tied answers Gemma ranked highest.
@@ -214,6 +301,13 @@ const showVote = id => {
   const r = route();
   if (r.page === 'vote' && r.title === id) draw(true);
 };
+// Puts one answer in without drawing the page again, so it doesn't jump while you're reading
+function showAnswer(id, name) {
+  const r = route(),
+    v = voteById(id),
+    old = [...document.querySelectorAll('.vote .answer')].find(el => el.dataset.who === name);
+  if (old && r.page === 'vote' && r.title === id) old.replaceWith(answerCard(v, v.people.find(p => p.name === name), 0, null));
+}
 async function runVote(id) {
   if (voting || !voteById(id)) return;
   const stop = new AbortController(),
@@ -229,6 +323,7 @@ async function runVote(id) {
   pasting = '';
   voting = { id, stop, note: 'Everyone is writing their answer…' };
   change(v => delete v.why);
+  const tired = new Set(); // AIs that were too slow or busy to answer as themselves
   let why = '';
   try {
     let v = voteById(id),
@@ -237,8 +332,17 @@ async function runVote(id) {
     if (missing.length)
       trouble = await askEveryone(missing, signal, {
         prompt: agents => answersPrompt(v, agents),
+        shape: answersForm,
         read: readAnswers,
-        put: (name, text, by) => change(now => (now.answers[name] = { text, by }))
+        early: true,
+        tired,
+        put: (name, text, by) => {
+          const now = voteById(id);
+          if (!now) return;
+          now.answers[name] = { text, by };
+          save();
+          showAnswer(id, name);
+        }
       });
     v = voteById(id);
     if (!v) return;
@@ -255,15 +359,15 @@ async function runVote(id) {
         orders.set(agents, shuffled(Object.keys(v.answers)));
         return votesPrompt(v, agents, orders.get(agents), first);
       },
+      shape: (agents, first) => votesForm(agents, orders.get(agents), first),
+      tired,
       read: (raw, agents, first, by) => {
         const got = readVotes(raw, agents, orders.get(agents));
         if (first && got.ranking.length) boss = { order: got.ranking, by };
         got.selfish.forEach(n => selfish.add(n));
         return got.votes;
       },
-      put: (name, vote, by) => (votes[name] = { ...vote, by }),
-      // The Lite models allow hundreds of goes a day for free, so the others are saved for answers
-      models: [...new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODELS])]
+      put: (name, vote, by) => (votes[name] = { ...vote, by })
     });
     if (!Object.keys(votes).length) throw trouble || new Error("The votes came back in a mess, so they couldn't be counted. Try again.");
     change(now => {
@@ -294,7 +398,7 @@ function startCount(v) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return endCount(v.id);
   counting = { id: v.id, n: 0, timer: 0 };
   draw();
-  counting.timer = setTimeout(nextBallot, 900);
+  counting.timer = setTimeout(nextBallot, 500);
 }
 function stopCount() {
   if (counting) clearTimeout(counting.timer);
@@ -319,7 +423,7 @@ function nextBallot() {
     if (tie && winner && !c.tied) {
       c.tied = true;
       call.textContent = `It's a tie! ${callName(db.boss)} has the casting vote…`;
-      c.timer = setTimeout(nextBallot, 2200);
+      c.timer = setTimeout(nextBallot, 1800);
     } else endCount(v.id);
     return;
   }
@@ -335,7 +439,7 @@ function nextBallot() {
     void card.offsetWidth; // starts the flash again
     card.classList.add('hit');
   }
-  c.timer = setTimeout(nextBallot, c.n === ballots(v).length ? 1800 : 1500);
+  c.timer = setTimeout(nextBallot, c.n === ballots(v).length ? 1400 : 1100);
 }
 window.addEventListener('hashchange', stopCount);
 
@@ -384,7 +488,7 @@ function pasteAnswer(v, p) {
       {
         className: 'quiet',
         onclick: () =>
-          sendTo(p.ai, answersPrompt(v, [agent]).replace(/Reply with JSON only:[\s\S]*$/, 'Reply with only the answer.'), p.ai === agent.ai ? agent.link : '')
+          sendTo(p.ai, answersPrompt(v, [agent]).replace(/Reply with JSON only[\s\S]*$/, 'Reply with only the answer.'), p.ai === agent.ai ? agent.link : '')
       },
       `Copy and open ${p.ai}`
     ),

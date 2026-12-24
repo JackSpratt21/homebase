@@ -13,7 +13,7 @@ const canRecord = () => !!navigator.mediaDevices?.getUserMedia;
 
 let wakeOn = false;
 try {
-  wakeOn = localStorage.getItem(WAKE_KEY) === 'on';
+  wakeOn = !OWN_APP && localStorage.getItem(WAKE_KEY) === 'on';
 } catch (e) {
   /* storage is blocked, so it starts off */
 }
@@ -105,7 +105,7 @@ function openEar() {
       ctx.close();
       noMic(
         e.name === 'NotAllowedError'
-          ? 'Homebase is not allowed to use the microphone. On the iPad go to Settings, Safari, Microphone and pick Ask or Allow, then try again.'
+          ? APP_NAME + ' is not allowed to use the microphone. On the iPad go to Settings, Safari, Microphone and pick Ask or Allow, then try again.'
           : undefined
       );
       return false;

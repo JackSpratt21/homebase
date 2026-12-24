@@ -345,7 +345,8 @@ ${parts}`);
     dropOldPictures();
     save();
     draw();
-    say(`Split into ${made.map(x => x.title).join(' and ')}. This is the first one, and the rest are under Earlier meetings. Say undo to put it back.`);
+    say(`Split into ${made.map(x => x.title).join(' and ')}. This is the first one, and the rest are under Earlier meetings.`);
+    $('offer').append(h('button', { className: 'quiet', onclick: () => say(undo()) }, 'Put it back'));
   } catch (e) {
     say(e instanceof TypeError ? "Couldn't reach Gemini. Check the Wi-Fi and try again." : e.message);
   } finally {

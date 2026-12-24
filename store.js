@@ -212,7 +212,10 @@ const STARTER = {
 };
 
 /* ----- Load and save ----- */
-const KEY = 'homebase';
+// team.html is the AI team as an app of its own. It shares this code but none of the data.
+const OWN_APP = document.documentElement.dataset.app === 'team';
+const APP_NAME = OWN_APP ? 'The AI team' : 'Homebase';
+const KEY = OWN_APP ? 'homebase-team' : 'homebase';
 const BOSS = {
   name: 'Boss',
   ai: 'Gemini',
@@ -296,9 +299,11 @@ function addSummaries(notes) {
 }
 function freshData() {
   const notes = {};
-  for (const t in STARTER)
-    notes[t] = { folder: STARTER[t][0], text: STARTER[t][1], stage: STARTER[t][2] || 'Idea' };
-  addSummaries(notes);
+  if (!OWN_APP) {
+    for (const t in STARTER)
+      notes[t] = { folder: STARTER[t][0], text: STARTER[t][1], stage: STARTER[t][2] || 'Idea' };
+    addSummaries(notes);
+  }
   return {
     notes,
     settings: {

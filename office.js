@@ -463,7 +463,7 @@ function drawOffice(view) {
   const page = h(
     'div',
     { className: 'page office' },
-    h('button', { className: 'quiet', onclick: () => go('home') }, '‹ Home'),
+    OWN_APP ? null : h('button', { className: 'quiet', onclick: () => go('home') }, '‹ Home'),
     h('h1', null, 'The office'),
     soft(
       m
@@ -489,11 +489,14 @@ function drawOffice(view) {
       gemini = h('input', { type: 'checkbox', checked: false });
     topic.setAttribute('aria-label', 'What to discuss');
     page.append(
-      h(
-        'button',
-        { className: 'quiet', onclick: startDebrief },
-        debriefDue() ? 'Start the weekly debrief ›' : `Run the weekly debrief again (last one ${shortDate(db.lastDebrief)}) ›`
-      ),
+      // The debrief is about college, the gym and projects, which only Homebase knows
+      OWN_APP
+        ? ''
+        : h(
+            'button',
+            { className: 'quiet', onclick: startDebrief },
+            debriefDue() ? 'Start the weekly debrief ›' : `Run the weekly debrief again (last one ${shortDate(db.lastDebrief)}) ›`
+          ),
       topic,
       brain()
         ? h(

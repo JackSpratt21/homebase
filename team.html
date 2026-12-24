@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" data-app="team">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="AI team" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b0a10" />
+    <title>AI team</title>
+    <link rel="manifest" href="team-manifest.json" />
+    <link rel="apple-touch-icon" href="team-icon.png" />
+    <link rel="icon" href="team-icon.png" />
+    <link rel="stylesheet" href="style.css?v=50" />
+  </head>
+  <body>
+    <main id="view"></main>
+    <footer class="dock">
+      <div class="talk">
+        <p id="reply" aria-live="polite"></p>
+        <div id="offer"></div>
+        <form id="ask">
+          <!-- voice.js draws on these two. Here you talk by ringing the team instead. -->
+          <button type="button" id="mic" hidden></button>
+          <input
+            id="command"
+            aria-label="Ask the team"
+            placeholder="Ask the team anything"
+            autocomplete="off"
+          />
+          <button type="button" id="wake" hidden></button>
+        </form>
+      </div>
+      <nav class="tools">
+        <button data-to="office">Office</button>
+        <button data-to="vote">Vote</button>
+        <button data-to="team">Projects</button>
+        <button data-to="saved">Saved</button>
+        <button id="ring">Call</button>
+        <button data-to="settings">Settings</button>
+      </nav>
+    </footer>
+    <!-- The AI team by itself. The same files as Homebase, without the rest of it.
+         Change the number here and in index.html when the files change. -->
+    <script src="store.js?v=50"></script>
+    <script src="notes.js?v=50"></script>
+    <script src="router.js?v=50"></script>
+    <script src="assistant.js?v=50"></script>
+    <script src="orbit.js?v=50"></script>
+    <script src="pages.js?v=50"></script>
+    <script src="brains.js?v=50"></script>
+    <script src="teamlink.js?v=50"></script>
+    <script src="apps.js?v=50"></script>
+    <script src="team.js?v=50"></script>
+    <script src="pictures.js?v=50"></script>
+    <script src="office.js?v=50"></script>
+    <script src="call.js?v=50"></script>
+    <script src="notetaker.js?v=50"></script>
+    <script src="vote.js?v=50"></script>
+    <script src="sync.js?v=50"></script>
+    <script src="voice.js?v=50"></script>
+    <script src="teamapp.js?v=50"></script>
+  </body>
+</html>
