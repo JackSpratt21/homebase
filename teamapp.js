@@ -125,6 +125,12 @@ function drawSavedNote(view, title) {
   } else {
     const body = h('div', { className: 'md', innerHTML: markdown(note.text) });
     drawCharts(body);
+    body.onclick = e => {
+      const b = e.target.closest('[data-line]');
+      if (!b) return;
+      toggleTask(title, +b.dataset.line);
+      draw(true);
+    };
     page.append(body);
   }
   page.append(
