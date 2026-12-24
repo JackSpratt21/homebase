@@ -480,7 +480,8 @@ function drawOffice(view) {
       desk(db.boss, m, pick),
       h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText()),
       meetingBusy ? null : callButton(m ? 'Call them about this ›' : 'Call the team ›'),
-      voteButton()
+      voteButton(),
+      betsButton()
     ),
     h('div', { className: 'desks' }, ...[...db.agents, VISUALISER].map(a => desk(a, m, pick)))
   );

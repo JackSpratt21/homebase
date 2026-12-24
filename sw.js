@@ -36,6 +36,7 @@ const FILES = [
   'notetaker.js',
   'memory.js',
   'vote.js',
+  'bets.js',
   'sync.js',
   'voice.js',
   'radio.js',

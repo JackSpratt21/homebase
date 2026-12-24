@@ -58,6 +58,7 @@ function route() {
 const PAGES = {
   office: drawOffice,
   vote: drawVote,
+  bets: drawBets,
   team: drawTeam,
   app: drawApp,
   solo: drawApp,
@@ -250,7 +251,7 @@ $('ask').onsubmit = e => {
     text = box.value.trim();
   if (!text) return;
   const ring = callCommand(text.toLowerCase().replace(/[.!?]+$/, '')),
-    answer = ring === null ? voteCommand(text) : ring;
+    answer = ring ?? voteCommand(text) ?? betsCommand(text);
   if (answer === null) askTeam(text);
   else if (answer) say(answer);
   // Kept if it couldn't be asked yet, so it doesn't have to be typed again

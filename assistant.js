@@ -25,6 +25,7 @@ function briefing() {
     doing = inFolder('Projects').filter(x => db.notes[x].stage === 'Doing'),
     out = [greeting()];
   if (isSick()) return `${greeting()}. It's a sick day, so rest. Nothing else matters today.`;
+  if (betsForfeit()) out.push(betsForfeit());
   if (w && w.day === dayKey()) out.push(`It is ${w.temp} degrees, ${w.sky}`);
   out.push(s && s.due <= dayKey() ? `Study today is ${s.text}` : 'No study planned today');
   out.push(
@@ -159,6 +160,8 @@ function runCommand(raw) {
   if (ring !== null) return ring;
   const poll = voteCommand(c);
   if (poll !== null) return poll;
+  const bets = betsCommand(l);
+  if (bets !== null) return bets;
   const forest = jarCommand(l);
   if (forest !== null) return forest;
   const tuned = radioCommand(l);
