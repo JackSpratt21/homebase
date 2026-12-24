@@ -312,6 +312,7 @@ const PAGES = {
   radio: drawRadio,
   dig: drawDig,
   jar: drawJar,
+  window: drawWindow,
   city: v => typeof drawCity === 'function' && drawCity(v), // these two load after this file
   iceberg: v => typeof drawIceberg === 'function' && drawIceberg(v)
 };
@@ -354,7 +355,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'jar', 'iceberg'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
   }
   return answer;
 }

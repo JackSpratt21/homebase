@@ -44,6 +44,8 @@ const FILES = [
   'radio.js',
   'tour.js',
   'jar.js',
+  'views.js',
+  'window.js',
   'app.js',
   'night.js',
   'ghost.js',
