@@ -378,7 +378,7 @@ function callSoFar() {
   const m = db.meeting;
   if (!m) return '(The call has just started.)';
   const said = m.turns.slice(1).slice(-40).map(t => `${t.me ? 'Me' : t.who}: ${t.text.slice(0, 700)}`);
-  return `It's about: ${m.title ? m.title + '. ' : ''}${m.topic.slice(0, 5000)}\n\n${said.join('\n')}${restOfCall()}`;
+  return `It's about: ${m.title ? m.title + '. ' : ''}${m.topic.slice(0, 5000)}\n\n${m.notes && m.turns.length > 41 ? `From before that: ${memoryText(m)}\n\n` : ''}${said.join('\n')}${restOfCall()}`;
 }
 const CALL_STYLE =
   'This is read out loud on a phone call. Talk the way people talk: short, plain and natural, with no lists, symbols, links or stage directions.';
@@ -387,7 +387,7 @@ function callPrompt() {
   const room = callRoom(),
     first = !db.meeting || !db.meeting.turns.some(t => !t.me),
     current = db.meeting && (db.meeting.title || call.started !== db.meeting.id) ? titleOf(db.meeting) : '',
-    earlier = call.topics.map(meetingById).filter(m => m && m !== db.meeting && m.title).map(titleOf);
+    earlier = openTopics().map(m => m.title);
   return `I'm on a phone call with my team. The recording is what I just said. Write what the team says back. Reply with JSON only:
 {"heard": "what I said", "topic": "Horse AI app", "moved": false, "ignore": false, "bye": false, "stranger": "", "stranger_goes": false, "lines": [{"who": "Cian", "say": "..."}]}
 
@@ -403,7 +403,7 @@ ${call.people.includes(VISUALISER.name) ? callDrawingRules() + '\n' : ''}${stran
 - The others can only talk. They can't look things up, make things or change anything in Homebase during a call, so they never say they did or will. If a fact could be out of date, they say so.
 - "heard" is my words, tidied up, with the ums left out.
 - "topic" names what I'm talking about now, in two to five words, like the project or subject. ${current ? `Right now it's "${current}", so keep exactly that name unless I've moved on.` : "Leave it empty if I've only said hello."}
-- "moved" is true only when I've clearly gone on to a different project or subject. Another question, a side point or a new idea about the same thing isn't moving on, and neither is saying hello, thanks or goodbye.${earlier.length ? ` If I've gone back to something from earlier on this call, use its exact name: ${earlier.map(t => `"${t}"`).join(', ')}.` : ''}
+- "moved" is true only when I've clearly gone on to a different project or subject. Another question, a side point or a new idea about the same thing isn't moving on, and neither is saying hello, thanks or goodbye.${earlier.length ? ` These already have a conversation, from this call or an earlier one. If I'm on one of them now, even in other words, use its exact name: ${earlier.map(t => `"${t}"`).join(', ')}.` : ''}
 - "bye" is true when I'm finished, like "that's all, thanks" or "talk to you later". Then one person says goodbye.
 - "ignore" is true when nobody is speaking to the team, such as silence, a TV or music.
 
