@@ -204,7 +204,7 @@ function checkPings() {
   say(line);
   speak(line);
 }
-setInterval(checkPings, 1000);
+if (!OWN_APP) setInterval(checkPings, 1000); // the team's app shares them, but only Homebase says them
 
 function assistantSettings() {
   const known = db.remembered || [],

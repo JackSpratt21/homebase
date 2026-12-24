@@ -13,7 +13,7 @@ const canRecord = () => !!navigator.mediaDevices?.getUserMedia;
 
 let wakeOn = false;
 try {
-  wakeOn = localStorage.getItem(WAKE_KEY) === 'on';
+  wakeOn = !OWN_APP && localStorage.getItem(WAKE_KEY) === 'on';
 } catch (e) {
   /* storage is blocked, so it starts off */
 }
@@ -135,7 +135,7 @@ function openEar() {
       ctx.close();
       noMic(
         e.name === 'NotAllowedError'
-          ? 'Homebase is not allowed to use the microphone. On the iPad go to Settings, Safari, Microphone and pick Ask or Allow, then try again.'
+          ? APP_NAME + ' is not allowed to use the microphone. On the iPad go to Settings, Safari, Microphone and pick Ask or Allow, then try again.'
           : undefined
       );
       return false;
@@ -477,7 +477,7 @@ function aboutToday() {
   return [
     `Now: ${DAYS[d.getDay()]} ${dayKey()} ${pad(d.getHours())}:${pad(d.getMinutes())}, in ${db.settings.town}, Ireland.`,
     db.settings.name && `My name: ${db.settings.name}`,
-    w && w.day === dayKey() && `Weather now: ${w.temp} degrees, ${w.sky}. For later or other days, look up the forecast.`,
+    w && w.day === dayKey() && `Weather now: ${w.temp} degrees, ${w.sky}. That is only for right now.`,
     (db.remembered || []).length && `What I asked you to remember:\n${db.remembered.map(f => `- ${f}`).join('\n')}`,
     pings.length && `Reminders set: ${pings.map(p => `${pingTime(p.at)} ${p.text}`).join(', ')}`,
     cityFacts(),

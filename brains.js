@@ -9,15 +9,16 @@ const MODELS = [
   'gemini-3.5-flash',
   'gemini-3.1-flash-lite'
 ];
+const KEYS_AT = OWN_APP ? 'homebase-team-keys' : 'homebase-keys';
 let keys = { use: '', gemini: '', pc: '', all: false, openrouter: '' };
 try {
-  keys = { ...keys, ...JSON.parse(localStorage.getItem('homebase-keys')) };
+  keys = { ...keys, ...JSON.parse(localStorage.getItem(KEYS_AT)) };
 } catch (e) {
   /* none saved yet */
 }
 function saveKeys() {
   try {
-    localStorage.setItem('homebase-keys', JSON.stringify(keys));
+    localStorage.setItem(KEYS_AT, JSON.stringify(keys));
   } catch (e) {
     say('This browser would not save the key.');
   }
@@ -151,6 +152,37 @@ const wait = (ms, signal) =>
     });
   });
 
+// Reads an answer as it's being written. onText gets everything so far, each time more arrives.
+// If nothing comes for 20 seconds, it gives up on that model.
+async function readStream(r, onText, one, signal) {
+  const reader = r.body.getReader(),
+    words = new TextDecoder(),
+    quit = () => one.abort();
+  let timer,
+    left = '',
+    text = '';
+  if (signal) signal.addEventListener('abort', quit);
+  if (signal && signal.aborted) quit();
+  try {
+    for (;;) {
+      timer = setTimeout(quit, 20000);
+      const { done, value } = await reader.read();
+      clearTimeout(timer);
+      const lines = (left + (done ? words.decode() + '\n' : words.decode(value, { stream: true }))).split(/\r?\n/);
+      left = lines.pop();
+      for (const line of lines)
+        if (line.startsWith('data:'))
+          for (const p of JSON.parse(line.slice(5)).candidates?.[0]?.content?.parts || []) if (!p.thought) text += p.text || '';
+      if (done) return text.trim();
+      onText(text);
+    }
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', quit);
+  }
+}
+
+// opts: models, perModel, tools, json, whole, think ('low' answers sooner) and onText (see readStream)
 async function askGemini(prompt, signal, opts = {}) {
   let busy = false;
   for (const model of opts.models || MODELS) {
@@ -162,7 +194,7 @@ async function askGemini(prompt, signal, opts = {}) {
     let r;
     try {
       r = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:${opts.onText ? 'streamGenerateContent?alt=sse' : 'generateContent'}`,
       {
         method: 'POST',
         signal: one.signal,
@@ -170,7 +202,12 @@ async function askGemini(prompt, signal, opts = {}) {
         body: JSON.stringify({
           contents: [{ role: 'user', parts: Array.isArray(prompt) ? prompt : [{ text: prompt }] }],
           ...(opts.tools && { tools: opts.tools }),
-          ...(opts.json && { generationConfig: { responseMimeType: 'application/json' } })
+          ...((opts.json || opts.think) && {
+            generationConfig: {
+              ...(opts.json && { responseMimeType: 'application/json' }),
+              ...(opts.think && { thinkingConfig: { thinkingLevel: opts.think } })
+            }
+          })
         })
       }
     );
@@ -182,6 +219,18 @@ async function askGemini(prompt, signal, opts = {}) {
     } finally {
       clearTimeout(timer);
       if (signal) signal.removeEventListener('abort', quit);
+    }
+    if (r.ok && opts.onText) {
+      let text;
+      try {
+        text = await readStream(r, opts.onText, one, signal);
+      } catch (e) {
+        if (signal && signal.aborted) throw e;
+        busy = true; // it stopped half way, so try the next one
+        continue;
+      }
+      if (text) return text;
+      continue;
     }
     if (r.ok) {
       const j = await r.json(),
@@ -200,7 +249,7 @@ async function askGemini(prompt, signal, opts = {}) {
       throw new Error('Gemini did not accept the key. Check it in settings.');
     if (r.status === 429 || r.status === 503)
       busy = true; // limit reached on this model, so try the next one
-    else if (r.status !== 404 && !(opts.tools && r.status === 400)) throw new Error(`Gemini had a problem (${r.status}). Try again.`);
+    else if (r.status !== 404 && !((opts.tools || opts.think) && r.status === 400)) throw new Error(`Gemini had a problem (${r.status}). Try again.`);
   }
   throw Object.assign(
     new Error(
@@ -321,7 +370,7 @@ function brainSettings() {
     'div',
     null,
     h('label', null, 'Ollama model', model),
-    h('p', { className: 'soft' }, 'Only works when Homebase is open on the PC that runs Ollama.')
+    h('p', { className: 'soft' }, 'Only works when this is open on the PC that runs Ollama.')
   );
   const show = () => {
     gem.hidden = use.value !== 'Gemini';
