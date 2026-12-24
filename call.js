@@ -19,12 +19,13 @@ const CAST = {
   'Second coder': { speaker: 26, sex: 'm', way: 'keen and fast, likes proving the Coder wrong' },
   Reviewer: { speaker: 106, sex: 'm', way: 'a friendly critic who finds the hole in every plan' },
   'Security checker': { speaker: 61, sex: 'm', way: 'careful and a little paranoid, with a sense of humour about it' },
-  Writer: { speaker: 88, sex: 'f', way: 'cheeky, cuts waffle, good with a phrase' }
+  Writer: { speaker: 88, sex: 'f', way: 'cheeky, cuts waffle, good with a phrase' },
+  Visualiser: { speaker: 94, sex: 'f', way: 'quiet and quick, happiest with a pencil in her hand' }
 };
 // For anyone you add yourself, and to pick from if you don't like a voice
 const SPARE = [
   [8, 'f'], [92, 'm'], [41, 'f'], [71, 'm'], [30, 'f'], [75, 'm'], [58, 'f'],
-  [28, 'm'], [103, 'f'], [102, 'm'], [42, 'f'], [82, 'm'], [94, 'f'], [95, 'm']
+  [28, 'm'], [103, 'f'], [102, 'm'], [42, 'f'], [82, 'm'], [95, 'm']
 ];
 const VOICES = [...Object.values(CAST).map(c => [c.speaker, c.sex]), ...SPARE];
 function voiceOf(agent) {
@@ -183,9 +184,11 @@ async function startCall() {
   const id = ++talkId,
     m = db.meeting,
     people = (m ? m.people : db.agents.map(a => a.name).filter(n => !picked_people || picked_people.has(n))).filter(inCall);
+  // Iris comes too, to draw what you talk about, unless you left her out
+  if (canDraw() && (m || !picked_people || picked_people.has(VISUALISER.name))) people.push(VISUALISER.name);
   recording = hangUp; // keeps the screen on, and lets the wave button end it
   callNext = false;
-  call = { people, speaker: '', line: '', sound: null, cut: false, plain: false, note: '', ringing: true, topics: [], started: '' };
+  call = { people, speaker: '', line: '', sound: null, cut: false, plain: false, note: '', ringing: true, topics: [], started: '', pictures: [], looking: null };
   drawCall();
   if (!(await openEar())) {
     const why = $('reply').textContent; // it has just said what's wrong with the microphone
@@ -253,6 +256,7 @@ async function startCall() {
     if (id !== talkId) return;
     if (reply.ignore) continue;
     writeDown({ me: true, text: reply.heard });
+    drawOnCall(reply);
     await sayLines(reply.lines, id);
     if (id !== talkId) return;
     if (reply.bye) break;
@@ -377,7 +381,7 @@ ${room.map(a => `- ${callName(a)}, the ${a.name}. ${a.brief}${CAST[a.name] ? ` O
 - They're different people. Each has their own way of talking and their own opinion from their role. They answer each other by name, disagree when they mean it, and never repeat a point somebody already made.
 - ${first ? `This is the first thing I've asked, so everyone gets one turn, and ${callName(db.boss)} goes last and says what they'd do. If I only said hello, one or two people answer instead.` : `Only the one to three people with something worth saying answer. If I ask for someone by name, only they answer. If I ask everyone, everyone gets one turn and ${callName(db.boss)} goes last.`}
 - Be honest. If my idea is weak, somebody says so plainly and says what's better.
-- They can only talk. They can't look things up, make things or change anything in Homebase during a call, so they never say they did or will. If a fact could be out of date, they say so.
+${call.people.includes(VISUALISER.name) ? callDrawingRules() + '\n' : ''}- The others can only talk. They can't look things up, make things or change anything in Homebase during a call, so they never say they did or will. If a fact could be out of date, they say so.
 - "heard" is my words, tidied up, with the ums left out.
 - "topic" names what I'm talking about now, in two to five words, like the project or subject. ${current ? `Right now it's "${current}", so keep exactly that name unless I've moved on.` : "Leave it empty if I've only said hello."}
 - "moved" is true only when I've clearly gone on to a different project or subject. Another question, a side point or a new idea about the same thing isn't moving on, and neither is saying hello, thanks or goodbye.${earlier.length ? ` If I've gone back to something from earlier on this call, use its exact name: ${earlier.map(t => `"${t}"`).join(', ')}.` : ''}
@@ -429,7 +433,7 @@ function readCall(raw) {
       .slice(0, room.length + 2);
   if (r.ignore === true || !heard) return { ignore: true, lines: [] };
   if (!lines.length) lines.push({ agent: db.boss, text: "Sorry, I didn't catch that. Say it again?", ai: 'Gemini' });
-  return { heard, lines, topic: plain(text(r.topic)).slice(0, 60), moved: r.moved === true, bye: r.bye === true, ignore: false };
+  return { heard, lines, topic: plain(text(r.topic)).slice(0, 60), moved: r.moved === true, bye: r.bye === true, ignore: false, draw: call.people.includes(VISUALISER.name) ? r.draw : [], look: +r.look };
 }
 // DeepSeek, Mistral and Llama can answer as themselves with the OpenRouter key. If one is too
 // slow for a phone call, what Gemini wrote for that person is used, and it's marked as Gemini.
@@ -481,6 +485,7 @@ function drawCall() {
       { className: 'call' },
       ...callNotes(),
       h('div', { className: 'callers' }, ...room.map(callFace)),
+      h('div', { className: 'call-pictures', hidden: true }),
       h('div', { className: 'call-words' }, h('p', { className: 'call-who' }), h('p', { className: 'call-line' })),
       h('p', { className: 'call-note soft' }),
       h(
