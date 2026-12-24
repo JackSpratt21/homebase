@@ -184,7 +184,7 @@ function answersPrompt(v, agents) {
 
 ${castList(agents)}
 
-The question: ${v.question.slice(0, 6000)}${aboutMe(v.question)}
+The question: ${v.question.slice(0, 6000)}${aboutMe(v.question)}${rememberedFor(v.question)}
 
 - Start with a straight answer to the question, then the reason. Under 70 words each, in plain text, in the first person.
 - Answer from that person's own role and way of thinking.${many ? ' They are different people, so they should reach different answers where the question allows it. Never write the same answer twice in other words.' : ''}

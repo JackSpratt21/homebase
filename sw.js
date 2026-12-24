@@ -32,6 +32,8 @@ const FILES = [
   'office.js',
   'pictures.js',
   'call.js',
+  'notetaker.js',
+  'memory.js',
   'interview.js',
   'vote.js',
   'sync.js',
