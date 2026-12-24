@@ -3176,7 +3176,7 @@ body.night .tour-card {
 .tour-card {
   position: absolute;
   left: 28px;
-  bottom: 40px;
+  bottom: 62px;
   width: 290px;
   padding: 10px;
   border-radius: 8px;
@@ -4654,6 +4654,11 @@ body.night .ice canvas {
   margin-left: auto;
   margin-right: auto;
 }
+@media (max-width: 899px) {
+  .call-notes {
+    max-height: 45%;
+  }
+}
 /* Beside everyone when there's room, instead of on top of them */
 @media (min-width: 900px) {
   .call:has(.call-notes:not([hidden])) {
@@ -4662,10 +4667,10 @@ body.night .ice canvas {
   .call:has(.call-notes:not([hidden])) .call-top {
     margin-right: -408px;
   }
-  .call:has(.call-notes:not([hidden])) .caller {
+  .call:not(.drawing):has(.call-notes:not([hidden])) .caller {
     width: 102px;
   }
-  .call:has(.call-notes:not([hidden])) .caller .face {
+  .call:not(.drawing):has(.call-notes:not([hidden])) .caller .face {
     width: 50px;
     height: 50px;
     font-size: 17px;
@@ -4673,6 +4678,101 @@ body.night .ice canvas {
   .call:has(.call-notes:not([hidden])) .caller .soft {
     display: none;
   }
+}
+
+/* Iris's pictures on a call. Everyone else gets smaller, so there's room to look */
+.call-pictures {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.call-pictures[hidden] {
+  display: none;
+}
+.call-pictures p {
+  margin: 0;
+}
+.call-pictures i {
+  font-style: normal;
+  color: var(--first);
+}
+.call-picture {
+  display: grid;
+  place-items: center;
+  width: min(100%, 46vh); /* leaves room for the words and the buttons */
+  aspect-ratio: 4 / 3;
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+  border: 1px solid var(--ring);
+  border-radius: 12px;
+}
+.call-pictures img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.call-thumbs {
+  display: flex;
+  max-width: 100%;
+  gap: 8px;
+  overflow-x: auto;
+}
+.call-thumbs button {
+  flex: none;
+  width: 64px;
+  height: 48px;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: center;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+}
+.call-thumbs button[aria-pressed='true'] {
+  border-color: var(--first);
+}
+.call.drawing {
+  gap: 12px;
+  padding-top: calc(16px + env(safe-area-inset-top));
+}
+/* Hanging up is always in reach, however much is on the screen */
+.call.drawing .call-buttons {
+  position: sticky;
+  bottom: 0;
+  background: var(--space);
+}
+.call:has(.call-notes:not([hidden])) .call-picture {
+  width: min(100%, 40vh);
+}
+.call.drawing .callers {
+  gap: 4px 2px;
+  max-width: none;
+}
+.call.drawing .caller {
+  width: 72px;
+}
+.call.drawing .caller .face {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 2px;
+  font-size: 15px;
+}
+.call.drawing .caller b {
+  font-size: 13px;
+}
+.call.drawing .caller .soft {
+  display: none;
+}
+.call.drawing .call-words {
+  gap: 2px;
+  min-height: 84px;
+}
+.call.drawing .call-line {
+  font-size: 20px;
+  line-height: 1.3;
+}
 
 /* The AI team's own app (team.html) */
 html[data-app='team'] {
@@ -4697,11 +4797,6 @@ html[data-app='team'] {
   border-radius: 3px;
   padding: 11px 14px;
   margin: 12px 0;
-}
-@media (max-width: 899px) {
-  .call-notes {
-    max-height: 45%;
-  }
 }
 
 /* What the team remembers */

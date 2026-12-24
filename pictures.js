@@ -19,12 +19,22 @@ async function askVisualiser(prompt, signal, opts) {
   if (brain() === 'My PC') return { text: await askPC(prompt, signal), by: 'My PC' };
   if (keys.gemini)
     try {
-      return { text: await askGemini(prompt, signal, { perModel: 100000, ...opts }), by: 'Gemini' };
+      return { text: await askGemini(prompt, signal, { perModel: 60000, ...opts }), by: 'Gemini' };
     } catch (e) {
       if (signal.aborted || !keys.openrouter) throw e;
     }
   const text = await askOpenRouter('DeepSeek', prompt, signal);
   return { text, by: orMaker(orLast) };
+}
+
+// Four pictures are drawn at once. Each starts on a different model, because the free limit is a few
+// goes a minute on each one. The Lite models are only for when the others have run out.
+const DRAWERS = ['gemini-4-hydrogen', 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash'];
+const LITE = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+let nextDrawer = 0;
+function drawerModels() {
+  const at = nextDrawer++ % DRAWERS.length;
+  return [...DRAWERS.slice(at), ...DRAWERS.slice(0, at), ...LITE];
 }
 
 /* ----- Gathering the ideas ----- */
@@ -56,16 +66,18 @@ Reply with JSON only:
 - If there are no ideas to draw, reply {"ideas": []}.`;
 }
 function readIdeas(raw, m) {
-  let j;
   try {
-    j = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+    return tidyIdeas(JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)).ideas, ideasIn(m));
   } catch (e) {
     throw new Error('the list of ideas came back broken');
   }
+}
+// had is the ideas drawn already, so none is drawn twice and the numbers carry on
+function tidyIdeas(list, had) {
   const text = (x, max) => (typeof x === 'string' ? x.replace(/\s+/g, ' ').trim().slice(0, max) : ''),
-    seen = new Set(ideasIn(m).map(i => i.title.toLowerCase()));
-  let n = Math.max(0, ...ideasIn(m).map(i => i.n));
-  return (Array.isArray(j.ideas) ? j.ideas : [])
+    seen = new Set(had.map(i => i.title.toLowerCase()));
+  let n = Math.max(0, ...had.map(i => i.n));
+  return (Array.isArray(list) ? list : [])
     .map(i => ({
       title: text(i && i.title, 70),
       by: text(i && i.by, 60),
@@ -75,7 +87,7 @@ function readIdeas(raw, m) {
     }))
     .filter(i => i.title && !seen.has(i.title.toLowerCase()) && seen.add(i.title.toLowerCase()))
     .slice(0, 24)
-    .map(i => ({ n: ++n, ...i }));
+    .map(i => ({ n: ++n, id: Math.random().toString(36).slice(2, 10), ...i }));
 }
 // The same list in words, for Gemma, for reading out and for saving as a note
 const ideasText = ideas =>
@@ -91,26 +103,29 @@ The project: ${m.topic.slice(0, 1500)}
 The idea: ${idea.title}. ${idea.what}
 ${other ? `Draw this version of it: ${idea.other}` : `What to show: ${idea.show || idea.what}`}
 
-${/\b(homebase|dashboard)\b/i.test(m.topic) ? HOMEBASE_LOOK : "Pick colours that suit the project. If it's an app or website, draw the real screen, filling the picture. If it's a thing or a place, draw that instead."}
+${/\b(homebase|dashboard)\b/i.test(`${m.topic} ${idea.what} ${idea.show}`) ? HOMEBASE_LOOK : "Pick colours that suit the project. If it's an app or website, draw the real screen, filling the picture. If it's a thing or a place, draw that instead."}
 
 Rules:
 - Reply with only the SVG, starting with <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 900"> and ending with </svg>.
 - Fill the whole 1200 by 900, background first. Make it look like a finished design, with one clear main thing, good spacing and a few well-chosen colours. Gradients are fine.
 - Use real-looking words and numbers, not placeholders. Text is font-family="sans-serif", at least 26 high, with nothing overlapping and nothing running off the edge. SVG text doesn't wrap, so split long lines yourself.
 - Draw everything with shapes, paths and text. No <image>, <foreignObject>, <script>, animation, links or outside files.
-- Keep it under 12,000 characters, so it isn't cut off.`;
+- Draw from back to front, because I watch it appear. Start straight away with the background and the main thing, and add the details last.
+- Keep it under 7,000 characters, so it's quick. A few well-placed shapes beat lots of tiny ones. Use <defs> and <use> for anything repeated, whole numbers, and no comments or ids you don't need.`;
 }
 // Finds the picture in an answer and tidies it. Gives back '' if it's no good.
-function cleanPicture(text) {
+// half is true while it's still being drawn, so the end is missing.
+function cleanPicture(text, half) {
   const from = text.search(/<svg[\s>]/i),
-    to = text.toLowerCase().lastIndexOf('</svg>');
+    to = half ? text.lastIndexOf('>') - 5 : text.toLowerCase().lastIndexOf('</svg>');
   if (from < 0 || to < from) return '';
   // Read as a web page, which forgives small mistakes, then written back out properly
   const svg = new DOMParser().parseFromString(text.slice(from, to + 6), 'text/html').querySelector('svg');
+  if (!svg) return '';
   svg
     .querySelectorAll('script, foreignObject, image, iframe, a, animate, animateTransform, animateMotion, set')
     .forEach(el => (el.localName === 'a' ? el.replaceWith(...el.childNodes) : el.remove()));
-  if (svg.querySelectorAll('rect, path, circle, ellipse, polygon, polyline, line, text').length < 5) return '';
+  if (svg.querySelectorAll('rect, path, circle, ellipse, polygon, polyline, line, text').length < (half ? 2 : 5)) return '';
   if (!svg.getAttribute('viewBox'))
     svg.setAttribute('viewBox', `0 0 ${parseFloat(svg.getAttribute('width')) || 1200} ${parseFloat(svg.getAttribute('height')) || 900}`);
   svg.setAttribute('width', 1200); // Safari needs a size to show it as an image
@@ -127,21 +142,46 @@ const opens = src =>
     img.src = src;
   });
 
+// The ones being drawn now, and how far each has got. Kept apart from the ideas, so it's never saved.
+const sketches = new Map();
 async function drawIdea(m, idea, signal, other) {
-  for (let go = 0; go < 2; go++) {
-    const { text } = await askVisualiser(drawPrompt(m, idea, other), signal);
-    if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
-    const svg = cleanPicture(text);
-    if (svg && (await opens(pictureSrc(svg)))) {
-      idea.svg = svg;
-      idea.swapped = !!other;
-      delete idea.why;
-      return;
+  let shown = 0;
+  const watch = text => {
+    // Not too often, and less so on a call, when the device is busy making the voices
+    if (Date.now() - shown < (call ? 1500 : 500)) return;
+    shown = Date.now();
+    const half = cleanPicture(text, true);
+    if (!half) return;
+    sketches.set(idea.id || idea, pictureSrc(half));
+    showSketch(idea);
+  };
+  sketches.set(idea.id || idea, '');
+  try {
+    for (let go = 0; go < 2; go++) {
+      const { text } = await askVisualiser(drawPrompt(m, idea, other), signal, {
+        think: 'low',
+        models: drawerModels(),
+        onText: watch
+      });
+      if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+      const svg = cleanPicture(text);
+      if (svg && (await opens(pictureSrc(svg)))) {
+        // Syncing can swap the saved ideas for new copies while it's being drawn
+        const kept = idea.id && [db.meeting, ...(db.meetings || [])].filter(Boolean).flatMap(ideasIn).find(i => i.id === idea.id);
+        for (const i of new Set([idea, kept || idea])) {
+          i.svg = svg;
+          i.swapped = !!other;
+          delete i.why;
+        }
+        return;
+      }
     }
+    throw new Error("The drawing didn't come out right.");
+  } finally {
+    sketches.delete(idea.id || idea);
   }
-  throw new Error("The drawing didn't come out right.");
 }
-// Two at a time. One that fails is left with a button to try again, and the rest carry on.
+// Four at a time. One that fails is left with a button to try again, and the rest carry on.
 async function drawThese(m, t, ideas, signal) {
   const left = [...ideas];
   let done = 0,
@@ -164,7 +204,7 @@ async function drawThese(m, t, ideas, signal) {
       note();
     }
   };
-  await Promise.all([worker(), worker()]);
+  await Promise.all([worker(), worker(), worker(), worker()]);
   if (empty) for (const idea of left) idea.why = empty.message;
   save();
 }
@@ -177,7 +217,7 @@ async function visualise(m, signal) {
     const { text, by } = await askVisualiser(gatherPrompt(m), signal, {
         json: true,
         // The Lite models allow hundreds of goes a day for free, so the others are saved for drawing
-        models: [...new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODELS])]
+        models: [...new Set([...LITE, ...MODELS])]
       }),
       ideas = readIdeas(text, m);
     if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
@@ -216,7 +256,7 @@ async function drawMore(m, t, ideas, other) {
 }
 // Old meetings keep the words but not the pictures. They can be drawn again.
 function dropOldPictures() {
-  db.meetings.slice(PICTURES_KEPT).forEach(m => ideasIn(m).forEach(i => delete i.svg));
+  (db.meetings || []).slice(PICTURES_KEPT).forEach(m => ideasIn(m).forEach(i => delete i.svg));
 }
 
 /* ----- On the page ----- */
@@ -226,7 +266,8 @@ function drawingNote(text) {
   if (el) el.textContent = text;
 }
 function ideaCard(m, t, idea) {
-  const waiting = !!t.drawing && idea.auto && !idea.why;
+  const sketch = sketches.get(idea.id || idea),
+    waiting = sketch !== undefined || (!!t.drawing && idea.auto && !idea.why);
   return h(
     'figure',
     { className: 'idea', 'data-idea': idea.n },
@@ -239,8 +280,11 @@ function ideaCard(m, t, idea) {
       : h(
           'div',
           { className: 'picture' },
+          sketch ? h('img', { src: sketch, alt: '' }) : null,
           idea.why ? soft(idea.why) : null,
-          meetingBusy || !canDraw()
+          sketch
+            ? null
+            : waiting || meetingBusy || !canDraw()
             ? soft(waiting ? 'Being drawn…' : 'Not drawn yet')
             : h('button', { className: 'quiet', onclick: () => drawMore(m, t, [idea]) }, idea.why ? 'Try again' : 'Draw it')
         ),
@@ -273,6 +317,16 @@ function showIdea(t, idea) {
   const old = document.querySelector(`.turn[data-turn="${m.turns.indexOf(t)}"] [data-idea="${idea.n}"]`);
   if (old) old.replaceWith(ideaCard(m, t, idea));
 }
+// The picture so far, while it's being drawn
+function showSketch(idea) {
+  const src = sketches.get(idea.id || idea);
+  if (call) return showCallPicture();
+  const t = db.meeting && db.meeting.turns.find(x => x.ideas && x.ideas.some(i => i === idea || (i.id && i.id === idea.id))),
+    box = t && document.querySelector(`.office .turn[data-turn="${db.meeting.turns.indexOf(t)}"] [data-idea="${idea.n}"] .picture`),
+    img = box && box.querySelector('img');
+  if (img) img.src = src;
+  else if (box) box.replaceChildren(h('img', { src, alt: '' }));
+}
 function openPicture(m, t, idea) {
   const box = h('dialog', { className: 'big-picture', 'aria-label': 'Bigger picture' }),
     show = to => {
@@ -289,7 +343,7 @@ function openPicture(m, t, idea) {
           all.length > 1 ? h('button', { className: 'quiet', onclick: () => step(-1) }, 'Previous') : null,
           h('button', { className: 'solid', onclick: () => box.close() }, 'Close'),
           all.length > 1 ? h('button', { className: 'quiet', onclick: () => step(1) }, 'Next') : null,
-          to.other && !meetingBusy && canDraw()
+          to.other && !meetingBusy && !call && canDraw()
             ? h(
                 'button',
                 {
@@ -310,4 +364,91 @@ function openPicture(m, t, idea) {
   show(idea);
   document.body.append(box);
   box.showModal();
+}
+
+/* ----- On a call: she draws while everyone talks ----- */
+// What she's told goes on the end of the call's own instructions, in call.js
+function callDrawingRules() {
+  const had = [...ideasIn(db.meeting || { turns: [] }), ...call.pictures.map(p => p.idea)];
+  return `- ${personOf(VISUALISER)} is on the call to draw. I can see her pictures while we talk. When somebody describes a design, a screen, a thing or a place that's worth seeing, or I ask to see something, put it in "draw", like this: "draw": [{"title": "a short name", "by": "whose idea", "what": "what it does, in one plain sentence", "other": "another way to do it, in one plain sentence", "show": "which project it's for, and what the picture should show, in two or three sentences"}]. One at most, or up to three if I ask for several. Leave "draw" empty when there's nothing new to look at, which is most of the time.
+- If I want a picture changed, put it in "draw" again under a new title, with the change in "show" along with everything that stays the same.
+- If I ask to see a picture she's already drawn, put its number in "look", like "look": 2.
+- ${personOf(VISUALISER)} only speaks when she's drawing or I talk to her, in one short sentence. She never says a picture is finished, because it takes her a few seconds. Nobody else says they'll draw.${had.length ? `\n- Already drawn: ${[...new Map(had.map(i => [i.id || i.n, `${i.n}. ${i.title}`])).values()].join('; ')}.` : ''}`;
+}
+// Starts drawing straight away and doesn't hold up the call. If you hang up first,
+// she finishes, and the picture is in the meeting.
+function drawOnCall(reply) {
+  const m = db.meeting,
+    look = call.pictures.find(p => p.idea.n === reply.look);
+  if (look) call.looking = look.idea;
+  const ideas = tidyIdeas(reply.draw, [...ideasIn(m), ...call.pictures.map(p => p.idea)]).slice(0, 3);
+  if (ideas.length) {
+    const t = { who: whoIs(VISUALISER), name: VISUALISER.name, text: ideasText(ideas), ai: 'Gemini', meant: 'Gemini', ideas };
+    writeDown(t);
+    call.pictures.push(...ideas.map(idea => ({ t, idea })));
+    call.looking = ideas[0];
+    ideas.forEach(async idea => {
+      try {
+        await drawIdea(m, idea, new AbortController().signal);
+        dropOldPictures();
+      } catch (e) {
+        idea.why = e instanceof TypeError ? "Couldn't reach the AI." : e.message;
+      }
+      save();
+      if (call) showCallPicture();
+      else showIdea(t, idea);
+    });
+  }
+  showCallPicture();
+}
+// The one you're looking at, with small ones to switch between
+function showCallPicture() {
+  const box = document.querySelector('.call-pictures');
+  if (!box || !call) return;
+  const now = call.pictures.find(p => p.idea === call.looking),
+    srcOf = i => (i.svg ? pictureSrc(i.svg) : sketches.get(i.id));
+  box.closest('.call').classList.toggle('drawing', !!now);
+  box.hidden = !now;
+  if (!now) return;
+  const { t, idea } = now,
+    src = srcOf(idea),
+    big = box.querySelector('.call-picture'),
+    old = big && big.dataset.id === idea.id && big.querySelector('img');
+  // While it's being drawn only the image changes, so it doesn't flicker
+  if (old && src && !idea.svg) return void (old.src = src);
+  box.replaceChildren(
+    ...[
+      h(
+        'button',
+        {
+          className: 'call-picture',
+          'data-id': idea.id,
+          'aria-label': `Make picture ${idea.n} bigger`,
+          onclick: () => idea.svg && openPicture(db.meeting, t, idea)
+        },
+        src ? h('img', { src, alt: idea.title }) : soft(idea.why || `${personOf(VISUALISER)} is drawing…`)
+      ),
+      h('p', null, h('i', null, idea.n), ` ${idea.title}`),
+      call.pictures.length > 1
+        ? h(
+            'div',
+            { className: 'call-thumbs' },
+            ...call.pictures.map(p =>
+              h(
+                'button',
+                {
+                  'aria-label': `See picture ${p.idea.n}, ${p.idea.title}`,
+                  'aria-pressed': String(p === now),
+                  onclick: () => {
+                    call.looking = p.idea;
+                    showCallPicture();
+                  }
+                },
+                srcOf(p.idea) ? h('img', { src: srcOf(p.idea), alt: '' }) : String(p.idea.n)
+              )
+            )
+          )
+        : null
+    ].filter(Boolean)
+  );
 }

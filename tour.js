@@ -1,19 +1,20 @@
 // The tour. Once the radio's globe has landed it dives down to the place, then flies round it in 3D while the
 // station plays, stopping at landmarks with a real photo of each.
-// All of it is free and needs no key: satellite pictures from EOX, hills from Mapzen's terrain tiles, buildings
-// from OpenFreeMap (OpenStreetMap), and landmarks and photos from Wikipedia. MapLibre draws it (lib/maplibre-gl.js).
+// All of it is free and needs no key: satellite pictures from Esri close up and EOX from high up, hills from
+// Mapzen's terrain tiles, buildings from OpenFreeMap (OpenStreetMap), and landmarks and photos from Wikipedia.
+// MapLibre draws it (lib/maplibre-gl.js). Esri's pictures are free for personal use only, not for a business.
 //
-// An old iPad may not keep up, so it times itself. If it's too slow it leaves out the hills, then the buildings,
-// then the flying, and remembers that for next time.
+// An old iPad may not keep up, so it times itself. If it's too slow it leaves out the hills, then draws less
+// finely, then leaves out the buildings, then the flying, and remembers that for next time.
 'use strict';
 
-const TOUR_KEY = 'homebase-tour';
+const TOUR_KEY = 'homebase-tour-level';
 const TOUR_DIVE = 8000,
   TOUR_LEG = 3500, // flying from one landmark to the next
   TOUR_STAY = 7500; // circling it
-const TOUR_START = 4; // the zoom where the satellite pictures begin to show through the globe
-// 3: everything. 2: no hills. 1: no buildings either. 0: photos only.
-let tourLevel = 3,
+const TOUR_START = 3; // the zoom where the satellite pictures begin to show through the globe
+// 4: everything. 3: no hills. 2: not as finely drawn either. 1: no buildings either. 0: photos only.
+let tourLevel = 4,
   tour = null; // the one that's running
 try {
   const saved = JSON.parse(localStorage.getItem(TOUR_KEY));
@@ -115,15 +116,24 @@ function loadMapCode() {
     document.head.append(s);
   }));
 }
+// Goes down to about half a metre in most towns. Where it has nothing that close it answers "not found", because
+// of blankTile, and the map keeps the next best picture.
+const SHARP = 'https://services.arcgisonline.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false';
+const SHARP_FROM = 10;
+const tourRatio = () => Math.min(window.devicePixelRatio || 1, tourLevel > 2 ? 2 : 1.25);
+// On a sharp screen, each picture is drawn at half the size, so there are four times as many dots in it
+const tourTile = () => (tourRatio() > 1.4 ? 128 : 256);
 const tourStyle = level => ({
   version: 8,
   sources: {
     photo: {
       type: 'raster',
       tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2025_3857/default/g/{z}/{y}/{x}.jpg'],
-      tileSize: 256,
+      tileSize: tourTile(),
       maxzoom: 14
     },
+    sharp: { type: 'raster', tiles: [SHARP], tileSize: tourTile(), minzoom: SHARP_FROM, maxzoom: 18 },
+    homes: { type: 'geojson', data: { type: 'FeatureCollection', features: [] }, maxzoom: 15, tolerance: 0.1, buffer: 32 },
     // Tilting uses the same pictures for the hills and the shading, so they're only fetched once
     hills: {
       type: 'raster-dem',
@@ -138,13 +148,21 @@ const tourStyle = level => ({
   layers: [
     { id: 'ground', type: 'background', paint: { 'background-color': '#20382f' } },
     { id: 'photo', type: 'raster', source: 'photo', paint: { 'raster-fade-duration': 200, 'raster-contrast': 0.08, 'raster-saturation': 0.12 } },
-    // Close up the satellite picture goes soft, so the water and the streets are drawn over it
+    {
+      id: 'sharp',
+      type: 'raster',
+      source: 'sharp',
+      minzoom: SHARP_FROM,
+      paint: { 'raster-fade-duration': 200, 'raster-opacity': ['interpolate', ['linear'], ['zoom'], SHARP_FROM, 0, SHARP_FROM + 1.5, 1] }
+    },
+    // Only shown if the sharp pictures don't come, because the others go soft close up
     {
       id: 'water',
       type: 'fill',
       source: 'osm',
       'source-layer': 'water',
       minzoom: 12,
+      layout: { visibility: 'none' },
       paint: { 'fill-color': '#1d4a66', 'fill-opacity': ['interpolate', ['linear'], ['zoom'], 12.5, 0, 14.5, 0.75] }
     },
     {
@@ -153,6 +171,7 @@ const tourStyle = level => ({
       source: 'osm',
       'source-layer': 'transportation',
       minzoom: 13,
+      layout: { visibility: 'none' },
       filter: ['match', ['get', 'class'], ['motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'minor'], true, false],
       paint: {
         'line-color': '#f3e3c3',
@@ -162,18 +181,17 @@ const tourStyle = level => ({
     },
     ...(level > 1
       ? [
+          // Never seen. It's here so the outlines get loaded, and paintHomes colours them in.
+          { id: 'outlines', type: 'fill', source: 'osm', 'source-layer': 'building', minzoom: 14, paint: { 'fill-opacity': 0 } },
           {
-            id: 'buildings',
+            id: 'homes',
             type: 'fill-extrusion',
-            source: 'osm',
-            'source-layer': 'building',
-            minzoom: 14,
-            filter: ['!', ['has', 'hide_3d']],
+            source: 'homes',
+            minzoom: 13.5,
             paint: {
-              'fill-extrusion-color': ['interpolate', ['linear'], ['coalesce', ['get', 'render_height'], 5], 0, '#c9bda8', 40, '#d9d6cf', 150, '#b9cfe2'],
-              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 5],
-              'fill-extrusion-opacity': 0.92,
+              'fill-extrusion-color': ['get', 'colour'],
+              'fill-extrusion-base': ['get', 'base'],
+              'fill-extrusion-height': ['get', 'top'],
               'fill-extrusion-vertical-gradient': true
             }
           }
@@ -181,6 +199,109 @@ const tourStyle = level => ({
       : [])
   ]
 });
+
+/* ----- Buildings, each in the colour of its own roof in the satellite picture ----- */
+const HOMES_ZOOM = 16, // the pictures the colours are read from, about 2 metres a dot
+  HOMES_MOST = 3500;
+const tileAt = (lon, lat, z) => [
+  ((lon + 180) / 360) * 2 ** z,
+  ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * 2 ** z
+];
+const sharpUrl = (z, x, y) => SHARP.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+function loadPicture(url) {
+  return new Promise(done => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    setTimeout(() => done(null), 6000);
+    img.src = url;
+  });
+}
+// The dots of one picture, or null if there isn't one
+function roofPicture(t, x, y) {
+  const key = x + '/' + y;
+  if (!t.roofs.has(key))
+    t.roofs.set(
+      key,
+      loadPicture(sharpUrl(HOMES_ZOOM, x, y)).then(img => {
+        if (!img) return null;
+        const c = h('canvas', { width: 256, height: 256 }),
+          pen = c.getContext('2d', { willReadFrequently: true });
+        pen.drawImage(img, 0, 0, 256, 256);
+        const { data } = pen.getImageData(0, 0, 256, 256);
+        c.width = 0; // the iPad only allows so much canvas at once
+        return data;
+      })
+    );
+  return t.roofs.get(key);
+}
+// The middle of the roof and part of the way to each corner, so one chimney or shadow doesn't decide it
+async function roofColour(t, ring, mid) {
+  const sum = [0, 0, 0],
+    every = Math.max(1, Math.floor(ring.length / 6));
+  let n = 0;
+  const spots = [mid];
+  for (let i = 0; i < ring.length; i += every) spots.push([mix(mid[0], ring[i][0], 0.5), mix(mid[1], ring[i][1], 0.5)]);
+  for (const [lon, lat] of spots) {
+    const [x, y] = tileAt(lon, lat, HOMES_ZOOM),
+      data = await roofPicture(t, Math.floor(x), Math.floor(y));
+    if (!data) continue;
+    const at = (Math.floor((y % 1) * 256) * 256 + Math.floor((x % 1) * 256)) * 4;
+    for (let c = 0; c < 3; c++) sum[c] += data[at + c];
+    n++;
+  }
+  // A bit lighter, since the light on the 3D shape darkens it again
+  return n ? `rgb(${sum.map(c => Math.min(255, Math.round((c / n) * 1.12 + 12))).join(',')})` : '#c4bbab';
+}
+// Runs now and then while it flies, for the buildings that have come into view since last time
+async function paintHomes(t) {
+  if (t.painting || !t.map.getLayer('homes') || t.cam.zoom < 13.8) return;
+  t.painting = true;
+  if (t.roofs.size > 80) t.roofs.clear();
+  try {
+    const here = [t.cam.lon, t.cam.lat],
+      far = b => Math.hypot((b.mid[0] - here[0]) * Math.cos(here[1] * RAD), b.mid[1] - here[1]),
+      fresh = [];
+    for (const f of t.map.querySourceFeatures('osm', { sourceLayer: 'building', filter: ['!', ['has', 'hide_3d']] })) {
+      const shapes = f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : [],
+        top = f.properties.render_height || 5,
+        base = f.properties.render_min_height || 0;
+      for (const rings of shapes) {
+        const ring = rings[0],
+          key = [ring.length, top, base, ring[0][0].toFixed(5), ring[0][1].toFixed(5)].join();
+        if (t.homes.has(key)) continue;
+        const mid = [0, 1].map(i => ring.reduce((sum, p) => sum + p[i], 0) / ring.length),
+          one = { key, rings, top, base, mid };
+        if (far(one) < 0.025) fresh.push(one); // about 3 km
+      }
+    }
+    if (!fresh.length) return;
+    fresh.sort((a, b) => far(a) - far(b)).splice(HOMES_MOST);
+    const colours = await Promise.all(fresh.map(b => roofColour(t, b.rings[0], b.mid)));
+    if (tour !== t || !t.map || !t.map.getSource('homes')) return;
+    fresh.forEach((b, i) =>
+      t.homes.set(b.key, {
+        mid: b.mid,
+        shape: {
+          type: 'Feature',
+          properties: { colour: colours[i], top: b.top, base: b.base },
+          geometry: { type: 'Polygon', coordinates: b.rings }
+        }
+      })
+    );
+    if (t.homes.size > HOMES_MOST) {
+      const near = [...t.homes].sort((a, b) => far(a[1]) - far(b[1]));
+      t.homes = new Map(near.slice(0, HOMES_MOST));
+    }
+    t.map.getSource('homes').setData({ type: 'FeatureCollection', features: [...t.homes.values()].map(b => b.shape) });
+  } catch (e) {
+    /* the map was taken down in the middle of it */
+  } finally {
+    t.painting = false;
+  }
+}
+
 // Where on the page the place should sit: the globe's half, not under the writing
 function tourPadding(t) {
   const a = globeArea();
@@ -198,7 +319,7 @@ async function openTourMap(t) {
     interactive: false,
     attributionControl: false,
     antialias: false,
-    pixelRatio: Math.min(window.devicePixelRatio || 1, 1.25), // sharp enough, and far less work for the iPad
+    pixelRatio: tourRatio(),
     fadeDuration: 0,
     maxTileCacheSize: 60,
     renderWorldCopies: true
@@ -206,11 +327,12 @@ async function openTourMap(t) {
   t.map = map;
   t.box.querySelector('canvas').setAttribute('aria-hidden', 'true');
   map.on('error', () => {}); // a missing tile leaves a gap, and that's fine
+  map.on('data', e => e.sourceId === 'sharp' && e.tile && e.tile.state === 'loaded' && (t.sharp = true));
   map.on('webglcontextlost', () => tour === t && tourPhotosOnly(t));
   tourPadding(t);
   map.once('style.load', () => {
     if (tour !== t) return;
-    if (tourLevel > 2) map.setTerrain({ source: 'hills', exaggeration: 1.25 });
+    if (tourLevel > 3) map.setTerrain({ source: 'hills', exaggeration: 1.25 });
     t.styled = true;
   });
 }
@@ -222,6 +344,13 @@ const mix = (a, b, k) => a + (b - a) * k;
 const globeSize = (zoom, lat) => (512 * 2 ** zoom) / (2 * Math.PI) / Math.cos(lat * RAD);
 const globeZoom = (r, lat) => Math.log2((r * 2 * Math.PI * Math.cos(lat * RAD)) / 512);
 
+// Gets the pictures of where it's going before it's there, so it lands on something sharp
+function fetchAhead(at, from, to) {
+  for (let z = from; z <= to; z++) {
+    const [x, y] = tileAt(at.lon, at.lat, z).map(n => Math.round(n)); // the four that meet nearest to it
+    for (const [i, j] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) loadPicture(sharpUrl(z, x + i, y + j));
+  }
+}
 function startTour(s) {
   stopTour();
   if (!globe || !globe.canvas.isConnected) return;
@@ -231,10 +360,14 @@ function startTour(s) {
   globe.pin.before(box);
   globe.pin.after(card, credit);
   const place = { lat: Math.max(-80, Math.min(80, s.lat)), lon: s.lon, name: s.place };
-  const t = (tour = { place, box, card, credit, sights: null, map: null, styled: false, at: 0, step: 'wait', stop: -1, slow: [], frame: 0, last: 0 });
+  const t = (tour = { place, box, card, credit, sights: null, map: null, styled: false, at: 0, step: 'wait', stop: -1, slow: [], frame: 0, last: 0, sharp: false, homes: new Map(), roofs: new Map(), painted: 0 });
   findSights(s)
     .catch(() => [])
-    .then(list => (t.sights = list));
+    .then(list => {
+      t.sights = list;
+      if (tour === t && !t.flat && list.length) fetchAhead(list[0], 16, 18);
+    });
+  if (tourLevel > 0) fetchAhead(place, SHARP_FROM, 17);
   if (tourLevel > 0) openTourMap(t).catch(() => tour === t && tourPhotosOnly(t));
   else t.flat = true;
   t.frame = requestAnimationFrame(flyTour);
@@ -281,8 +414,12 @@ function tourPace(t, gap) {
   t.slow = [];
   if (usual < 55) return;
   setTourLevel(tourLevel - 1);
-  if (tourLevel === 2) t.map.setTerrain(null);
-  else if (tourLevel === 1 && t.map.getLayer('buildings')) t.map.removeLayer('buildings');
+  if (tourLevel === 3) t.map.setTerrain(null);
+  else if (tourLevel === 2) t.map.setPixelRatio(tourRatio());
+  else if (tourLevel === 1 && t.map.getLayer('homes')) {
+    t.map.removeLayer('homes');
+    t.map.removeLayer('outlines');
+  }
   else if (tourLevel === 0) tourPhotosOnly(t);
 }
 
@@ -300,6 +437,10 @@ function flyTour(now) {
   if (tour !== t || t.flat) return;
   if (t.step === 'dive') tourDive(t);
   else tourRound(t, Math.min(gap, 100));
+  if (now - t.painted > 1200) {
+    t.painted = now;
+    paintHomes(t);
+  }
 }
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // A moment on the globe first, so you see where in the world it is
@@ -320,6 +461,9 @@ function tourWait(t) {
   globe.canvas.closest('.radio').classList.add('touring');
   t.credit.hidden = false;
   t.credit.replaceChildren(
+    'Powered by ',
+    h('a', { href: 'https://www.esri.com', target: '_blank', rel: 'noopener' }, 'Esri'),
+    ' (Esri, Vantor, Earthstar Geographics and the GIS User Community), ',
     h('a', { href: 'https://cloudless.eox.at', target: '_blank', rel: 'noopener' }, 'EOxCloudless by EOX'),
     ' (contains modified Copernicus Sentinel data 2025), ',
     h('a', { href: 'https://openfreemap.org', target: '_blank', rel: 'noopener' }, 'OpenFreeMap'),
@@ -331,7 +475,7 @@ function tourWait(t) {
 function tourDive(t) {
   const k = Math.min(1, t.at / TOUR_DIVE),
     e = easeBoth(k),
-    end = t.sights && !t.sights.length ? 12.6 : 15; // nothing listed there, so show the countryside instead
+    end = t.sights && !t.sights.length ? 12.6 : 15.4; // nothing listed there, so show the countryside instead
   if (!t.end || k < 0.4) t.end = end;
   const zoom = mix(t.from.zoom, t.end, e),
     seen = Math.max(0, Math.min(1, zoom - TOUR_START));
@@ -344,6 +488,7 @@ function tourDive(t) {
   t.box.style.opacity = seen;
   t.cam = { lon: t.place.lon, lat: t.place.lat, zoom, pitch: 62 * easeBoth(Math.max(0, (k - 0.45) / 0.55)), bearing: 25 * Math.max(0, k - 0.5) };
   if (zoom > TOUR_START - 0.6) moveTour(t);
+  if (k > 0.9 && !t.sharp) for (const id of ['water', 'streets']) t.map.setLayoutProperty(id, 'visibility', 'visible');
   if (k === 1) {
     t.step = 'round';
     t.at = TOUR_LEG + TOUR_STAY - 2500; // a short look before moving on
@@ -362,6 +507,7 @@ function tourRound(t, gap) {
     t.leg = { ...t.cam };
     t.shown = false;
     t.card.classList.remove('up');
+    if (t.sights.length > 1) fetchAhead(t.sights[(t.stop + 1) % t.sights.length], 16, 18);
   }
   if (calm() && t.shown) return;
   if (t.leg) {
@@ -372,7 +518,7 @@ function tourRound(t, gap) {
       up = Math.min(2.5, Math.max(0, Math.log2(metresBetween(t.leg, to) / 700)));
     t.cam.lon = mix(t.leg.lon, to.lon, e);
     t.cam.lat = mix(t.leg.lat, to.lat, e);
-    t.cam.zoom = mix(t.leg.zoom, 15.6, e) - up * Math.sin(Math.PI * e);
+    t.cam.zoom = mix(t.leg.zoom, t.sharp ? 16.3 : 15.6, e) - up * Math.sin(Math.PI * e);
     if (k > 0.75 && !t.shown) {
       t.shown = true;
       tourCard(t, to);

@@ -21,7 +21,7 @@ function greeting() {
 function briefing() {
   const w = db.weather,
     s = studyTasks()[0],
-    t = openTasks(),
+    t = openTasks().filter(x => !db.notes[x.title].calls),
     doing = inFolder('Projects').filter(x => db.notes[x].stage === 'Doing'),
     out = [greeting()];
   if (isSick()) return `${greeting()}. It's a sick day, so rest. Nothing else matters today.`;
@@ -141,6 +141,8 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const lifted = setsCommand(c, l);
+  if (lifted !== null) return lifted;
   const rare = rareCommand(l);
   if (rare !== null) return rare;
   const boo = ghostCommand(l);
