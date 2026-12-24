@@ -104,6 +104,7 @@ function undo() {
   db = { ...JSON.parse(before), visits: db.visits }; // the rare ghost can't be undone
   before = null;
   save();
+  if (route().page === 'office' && !meetingBusy) draw(); // like a meeting split by topic
   return 'Undone.';
 }
 
