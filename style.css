@@ -4619,6 +4619,110 @@ body.night .ice canvas {
   }
 }
 
+/* Gemma's notes, on a call, after it and in the office */
+.gemma-notes h3 {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--first);
+  margin-top: 14px;
+}
+.gemma-notes dt {
+  color: var(--blue);
+  font-weight: 500;
+  margin-top: 12px;
+}
+.gemma-notes dd {
+  margin: 2px 0 0;
+}
+.gemma-notes ul {
+  padding-left: 20px;
+}
+.gemma-notes li {
+  margin: 4px 0;
+}
+.gemma-notes .working {
+  margin-top: 12px;
+}
+.office-notes {
+  margin: 4px 0 22px;
+  padding: 14px 18px 18px;
+  border: 1px solid var(--first);
+  border-radius: 6px;
+}
+.call-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.call-topic {
+  color: var(--soft);
+}
+.call-notes {
+  position: absolute;
+  z-index: 1;
+  top: calc(80px + env(safe-area-inset-top));
+  right: 28px;
+  width: min(380px, calc(100% - 56px));
+  max-height: calc(100% - 190px);
+  overflow-y: auto;
+  padding: 16px 20px 20px;
+  background: var(--space);
+  border: 1px solid var(--first);
+  border-radius: 8px;
+}
+.call-notes h2:not(:first-child),
+.after-inner h2 {
+  margin-top: 26px;
+}
+.after-call {
+  position: fixed;
+  inset: 0;
+  z-index: 40; /* under the black night screen */
+  display: flex;
+  flex-direction: column;
+  padding: calc(36px + env(safe-area-inset-top)) 28px calc(24px + env(safe-area-inset-bottom));
+  background: var(--space);
+  color: var(--ink);
+}
+.after-inner {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.after-inner,
+.after-call > .row {
+  width: 100%;
+  max-width: 42em;
+  margin-left: auto;
+  margin-right: auto;
+}
+@media (max-width: 899px) {
+  .call-notes {
+    max-height: 45%;
+  }
+}
+/* Beside everyone when there's room, instead of on top of them */
+@media (min-width: 900px) {
+  .call:has(.call-notes:not([hidden])) {
+    padding-right: 436px;
+  }
+  .call:has(.call-notes:not([hidden])) .call-top {
+    margin-right: -408px;
+  }
+  .call:not(.drawing):has(.call-notes:not([hidden])) .caller {
+    width: 102px;
+  }
+  .call:not(.drawing):has(.call-notes:not([hidden])) .caller .face {
+    width: 50px;
+    height: 50px;
+    font-size: 17px;
+  }
+  .call:has(.call-notes:not([hidden])) .caller .soft {
+    display: none;
+  }
+}
+
 /* Iris's pictures on a call. Everyone else gets smaller, so there's room to look */
 .call-pictures {
   display: flex;
@@ -4639,7 +4743,7 @@ body.night .ice canvas {
 .call-picture {
   display: grid;
   place-items: center;
-  width: min(100%, 60vh);
+  width: min(100%, 46vh); /* leaves room for the words and the buttons */
   aspect-ratio: 4 / 3;
   padding: 0;
   overflow: hidden;
@@ -4676,6 +4780,15 @@ body.night .ice canvas {
   gap: 12px;
   padding-top: calc(16px + env(safe-area-inset-top));
 }
+/* Hanging up is always in reach, however much is on the screen */
+.call.drawing .call-buttons {
+  position: sticky;
+  bottom: 0;
+  background: var(--space);
+}
+.call:has(.call-notes:not([hidden])) .call-picture {
+  width: min(100%, 40vh);
+}
 .call.drawing .callers {
   gap: 4px 2px;
   max-width: none;
@@ -4702,6 +4815,8 @@ body.night .ice canvas {
 .call.drawing .call-line {
   font-size: 20px;
   line-height: 1.3;
+}
+
 /* The AI team's own app (team.html) */
 html[data-app='team'] {
   --space: #0b0a10;
