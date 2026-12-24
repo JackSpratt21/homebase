@@ -493,7 +493,10 @@ function callFace(a) {
     h('span', { className: 'soft' }, ai === 'Gemini' ? 'Gemini' : orCan(ai) ? ai : `Gemini, for ${ai}`)
   );
 }
-const drawFaces = () => document.querySelector('.callers').replaceChildren(...callRoom().map(callFace));
+function drawFaces() {
+  document.querySelector('.call').classList.toggle('guest', !!call.guest);
+  document.querySelector('.callers').replaceChildren(...callRoom().map(callFace));
+}
 function drawCall() {
   const el = h(
       'section',

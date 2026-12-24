@@ -3176,7 +3176,7 @@ body.night .tour-card {
 .tour-card {
   position: absolute;
   left: 28px;
-  bottom: 40px;
+  bottom: 62px;
   width: 290px;
   padding: 10px;
   border-radius: 8px;
@@ -3820,6 +3820,31 @@ body.night .match-card {
   width: 100%;
   height: 100%;
   border-radius: 50%;
+}
+/* The team gets smaller to make room, and the stranger has a row of their own */
+@media (min-width: 701px) {
+  .call.guest:not(.drawing) {
+    gap: 14px;
+  }
+  .call.guest:not(.drawing) .callers {
+    gap: 8px 4px;
+  }
+  .call.guest:not(.drawing) .caller:not(.stranger) {
+    width: 116px;
+  }
+  .call.guest:not(.drawing) .caller:not(.stranger) .face {
+    width: 46px;
+    height: 46px;
+    margin-bottom: 2px;
+    font-size: 16px;
+  }
+  .call.guest:not(.drawing) .caller:not(.stranger) .soft + .soft {
+    display: none;
+  }
+  .call.guest:not(.drawing) .stranger {
+    width: 100%;
+    margin-top: 8px;
+  }
 }
 .call-buttons .invite {
   border: 1px solid var(--green);
