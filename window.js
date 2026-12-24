@@ -172,7 +172,7 @@ function drawWindow(view) {
     h(
       'div',
       { className: 'win' },
-      h('button', { className: 'quiet win-home', onclick: () => go('home') }, '‹ Home'),
+      h('button', { className: 'quiet win-home', onclick: () => go('games') }, '‹ Games'),
       h(
         'div',
         { className: 'win-wall' },

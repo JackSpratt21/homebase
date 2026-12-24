@@ -343,7 +343,7 @@ function drawDig(view, asked) {
     h(
       'div',
       { className: 'dig-top' },
-      h('button', { onclick: () => go('home') }, '‹ Home'),
+      h('button', { onclick: () => go('games') }, '‹ Games'),
       h('h1', null, dig.done ? firstUpper(dig.animal.name) : `Day ${dig.day} of the dig`),
       h('p', null, dig.done ? `${dig.animal.when}. ${dig.animal.fact}` : left === 1 ? 'The last of the soil goes tomorrow' : `A little soil goes each day, with ${left} days to go`)
     )
@@ -376,18 +376,4 @@ function drawDig(view, asked) {
     low.append(h('nav', null, ...others.map(d => h('button', { onclick: () => go('dig', d === now ? '' : d.key) }, d === now ? 'Today’s dig' : firstUpper(d.animal.name)))));
   box.append(low);
   view.append(box);
-}
-
-// The small one on the home screen
-function digCorner() {
-  const dig = digNow(),
-    list = digGuesses(dig);
-  const b = h(
-    'button',
-    { className: 'corner digging', onclick: () => go('dig') },
-    digCanvas(dig, {}),
-    h('b', null, dig.done ? 'The dig is finished' : `Day ${dig.day} of the dig`),
-    h('span', null, dig.done ? 'See what it was' : list.length ? `You think: ${short(list[list.length - 1].said, 16)}` : 'What is it?')
-  );
-  return b;
 }

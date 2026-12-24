@@ -161,6 +161,8 @@ function runCommand(raw) {
   if (rare !== null) return rare;
   const boo = ghostCommand(l);
   if (boo !== null) return boo;
+  const games = typeof gamesCommand === 'function' ? gamesCommand(l) : null; // not in the team's own app
+  if (games !== null) return games;
   const dug = digCommand(c);
   if (dug !== null) return dug;
   const ill = sickCommand(c);

@@ -536,6 +536,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   feeling better (ends the sick day)
   new design (changes how the home screen looks), keep this design, or normal home
   radio (a minute of a random real station from somewhere in the world), radio globe or radio strip (the same, on a globe or along the bottom)
+  games (opens the page with all the games on it: the dig, the city, the jar, the window, the radio and the bets)
   the jar (opens the tiny forest in a glass jar that lives by the real weather, and says how it's doing)
   the window (looks out at a real place somewhere in the world, live where there's a camera), another window (a different place), or stay at this window
   ghost on, ghost off (the ghost that says hello when someone comes in, and its camera), or show the ghost

@@ -311,6 +311,7 @@ const PAGES = {
   app: drawApp,
   solo: drawApp,
   radio: drawRadio,
+  games: drawGames,
   dig: drawDig,
   jar: drawJar,
   window: drawWindow,
@@ -357,7 +358,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'games', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
   }
   return answer;
 }
@@ -377,6 +378,7 @@ $('ask').onsubmit = e => {
 $('timer').onclick = () => (timerEnd ? stopTimer() : startTimer(25));
 $('day').onclick = morning;
 $('toTeam').onclick = () => go('office');
+$('toGames').onclick = () => go('games');
 $('toFind').onclick = () => go('find');
 $('hoover').onclick = () => say(runHoover());
 $('toSettings').onclick = () => go('settings');

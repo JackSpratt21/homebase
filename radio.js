@@ -519,7 +519,7 @@ function drawRadio(view) {
     h(
       'div',
       { className: 'radio' },
-      h('button', { className: 'quiet radio-home', onclick: () => go('home') }, '‹ Home'),
+      h('button', { className: 'quiet radio-home', onclick: () => go('games') }, '‹ Games'),
       h('div', { className: 'radio-globe' }, canvas, pin),
       panel
     )
@@ -553,10 +553,10 @@ function openRadio(way) {
     if (route().page !== 'radio') go('radio');
   } else if (route().page === 'radio') go('home');
 }
-$('toRadio').onclick = () => {
+function tapRadio() {
   if (radio) setRadioWay('globe'); // it's on already, so show where it is
   openRadio();
-};
+}
 function radioCommand(l) {
   if (radio && /^(?:stop|turn off|switch off)(?: (?:the |this )?(?:radio|music|station))?$|^radio off$/.test(l)) {
     stopRadio();
