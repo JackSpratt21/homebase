@@ -58,7 +58,7 @@ function busy() {
     timerEnd ||
     radioBusy() ||
     document.body.classList.contains('in-app') ||
-    (db.workoutDraft && page !== 'home') ||
+    (page !== 'home' && db.workoutDraft?.sets.length && Date.now() - (db.workoutDraft.at || 0) < 3 * 3600000) ||
     (window.speechSynthesis && speechSynthesis.speaking)
   );
 }

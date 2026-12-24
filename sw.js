@@ -13,6 +13,7 @@ const FILES = [
   'brains.js',
   'gym.js',
   'workout.js',
+  'sets.js',
   'horse.js',
   'apps.js',
   'demo.js',
