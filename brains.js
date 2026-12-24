@@ -9,15 +9,16 @@ const MODELS = [
   'gemini-3.5-flash',
   'gemini-3.1-flash-lite'
 ];
+const KEYS_AT = OWN_APP ? 'homebase-team-keys' : 'homebase-keys';
 let keys = { use: '', gemini: '', pc: '', all: false, openrouter: '' };
 try {
-  keys = { ...keys, ...JSON.parse(localStorage.getItem('homebase-keys')) };
+  keys = { ...keys, ...JSON.parse(localStorage.getItem(KEYS_AT)) };
 } catch (e) {
   /* none saved yet */
 }
 function saveKeys() {
   try {
-    localStorage.setItem('homebase-keys', JSON.stringify(keys));
+    localStorage.setItem(KEYS_AT, JSON.stringify(keys));
   } catch (e) {
     say('This browser would not save the key.');
   }
@@ -369,7 +370,7 @@ function brainSettings() {
     'div',
     null,
     h('label', null, 'Ollama model', model),
-    h('p', { className: 'soft' }, 'Only works when Homebase is open on the PC that runs Ollama.')
+    h('p', { className: 'soft' }, 'Only works when this is open on the PC that runs Ollama.')
   );
   const show = () => {
     gem.hidden = use.value !== 'Gemini';

@@ -417,36 +417,38 @@ function showCallPicture() {
   // While it's being drawn only the image changes, so it doesn't flicker
   if (old && src && !idea.svg) return void (old.src = src);
   box.replaceChildren(
-    h(
-      'button',
-      {
-        className: 'call-picture',
-        'data-id': idea.id,
-        'aria-label': `Make picture ${idea.n} bigger`,
-        onclick: () => idea.svg && openPicture(db.meeting, t, idea)
-      },
-      src ? h('img', { src, alt: idea.title }) : soft(idea.why || `${personOf(VISUALISER)} is drawing…`)
-    ),
-    h('p', null, h('i', null, idea.n), ` ${idea.title}`),
-    call.pictures.length > 1
-      ? h(
-          'div',
-          { className: 'call-thumbs' },
-          ...call.pictures.map(p =>
-            h(
-              'button',
-              {
-                'aria-label': `See picture ${p.idea.n}, ${p.idea.title}`,
-                'aria-pressed': String(p === now),
-                onclick: () => {
-                  call.looking = p.idea;
-                  showCallPicture();
-                }
-              },
-              srcOf(p.idea) ? h('img', { src: srcOf(p.idea), alt: '' }) : String(p.idea.n)
+    ...[
+      h(
+        'button',
+        {
+          className: 'call-picture',
+          'data-id': idea.id,
+          'aria-label': `Make picture ${idea.n} bigger`,
+          onclick: () => idea.svg && openPicture(db.meeting, t, idea)
+        },
+        src ? h('img', { src, alt: idea.title }) : soft(idea.why || `${personOf(VISUALISER)} is drawing…`)
+      ),
+      h('p', null, h('i', null, idea.n), ` ${idea.title}`),
+      call.pictures.length > 1
+        ? h(
+            'div',
+            { className: 'call-thumbs' },
+            ...call.pictures.map(p =>
+              h(
+                'button',
+                {
+                  'aria-label': `See picture ${p.idea.n}, ${p.idea.title}`,
+                  'aria-pressed': String(p === now),
+                  onclick: () => {
+                    call.looking = p.idea;
+                    showCallPicture();
+                  }
+                },
+                srcOf(p.idea) ? h('img', { src: srcOf(p.idea), alt: '' }) : String(p.idea.n)
+              )
             )
           )
-        )
-      : null
+        : null
+    ].filter(Boolean)
   );
 }
