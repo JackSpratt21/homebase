@@ -16,7 +16,7 @@ Each college topic starts with a short summary (general ones, written with AI) a
 
 When the job is a website, app or tool, the boss hands over one HTML page. Homebase opens it in a sandboxed frame, checks it for errors, and saves it as a project with its own data. If it needs an API key there's a box to paste it in, and the key stays on the device.
 
-The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app.
+The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app. Workouts are logged there set by set, or by voice (`sets.js`): `bench press 80 for 8`, `3 sets of 8 squats at 100`, `same again`, `change last set to 80 for 7`, `last time bench`, and `gym done` saves the workout.
 
 On the iPad it goes black at night when nobody is using it, and the first time I open it in the morning it offers to read my day out. The times are in Settings, and each device has its own.
 
@@ -38,7 +38,7 @@ There's a fossil dig. A little soil goes every day for four weeks until there's 
 
 The house radio plays a minute of a real station from a random place in the world. Tap Radio, or say `radio`. It runs on a globe that spins and lands there (`radio globe`), or in a strip along the bottom of any page (`radio strip`), and it opens the way it was used last. The stations come from [Radio Browser](https://www.radio-browser.info), a free public list. "Hey Homebase" is paused while it plays, so a song can't set it off.
 
-On the globe it then dives down to the place and flies round it in 3D, stopping at landmarks with a photo of each (`tour.js`). It's drawn by [MapLibre](https://maplibre.org) with satellite pictures from [EOX](https://cloudless.eox.at) (contains modified Copernicus Sentinel data 2025, for non-commercial use), hills from [Mapzen's terrain tiles](https://registry.opendata.aws/terrain-tiles/), buildings from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap, and landmarks and photos from Wikipedia. None of it needs a key. If the device can't keep up, it leaves out the hills, then the buildings, then shows only the photos.
+On the globe it then dives down to the place and flies round it in 3D, stopping at landmarks with a photo of each (`tour.js`). It's drawn by [MapLibre](https://maplibre.org) with satellite pictures from [Esri World Imagery](https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9) close up and [EOX](https://cloudless.eox.at) from high up (contains modified Copernicus Sentinel data 2025), both for non-commercial use, hills from [Mapzen's terrain tiles](https://registry.opendata.aws/terrain-tiles/), buildings from [OpenFreeMap](https://openfreemap.org) and OpenStreetMap (coloured from their own roofs in the satellite picture), and landmarks and photos from Wikipedia. None of it needs a key. If the device can't keep up, it leaves out the hills, then draws less finely, then leaves out the buildings, then shows only the photos.
 
 The jar is a tiny forest under glass, in the corner of the home screen (`jar.js`). It lives by the real weather in my town: it rains in there when it's raining here, and frosts, freezes, snows and blows with it, with the real sun and moon. The trees grow with the warmth and rain of each real day and follow the seasons, and there's a fox. It needs nothing from me. Tap it, or say `the jar`.
 
