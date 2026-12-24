@@ -47,6 +47,7 @@ const FILES = [
   'jar.js',
   'views.js',
   'window.js',
+  'games.js',
   'app.js',
   'night.js',
   'ghost.js',

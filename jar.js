@@ -1248,7 +1248,7 @@ const jarSays = () => {
   return `${jarHeadline(s)}. ${[fox, ...news.slice(0, 1)].join('. ')}.`;
 };
 
-/* ----- The page, and the little one on the home screen ----- */
+/* ----- The page ----- */
 function drawJar(view) {
   const words = {
       head: h('h1'),
@@ -1263,7 +1263,7 @@ function drawJar(view) {
     h(
       'div',
       { className: 'jar' },
-      h('div', { className: 'jar-top' }, h('button', { className: 'quiet', onclick: () => go('home') }, '‹ Home'), words.head, words.under),
+      h('div', { className: 'jar-top' }, h('button', { className: 'quiet', onclick: () => go('games') }, '‹ Games'), words.head, words.under),
       h('div', { className: 'jar-glass' }, canvas),
       h(
         'div',
@@ -1278,13 +1278,6 @@ function drawJar(view) {
   startJar(canvas, false);
   jar.words = words;
   jarWords(jar);
-}
-function smallJar() {
-  const canvas = h('canvas'),
-    b = h('button', { className: 'corner jar-small', onclick: () => go('jar') }, canvas);
-  b.setAttribute('aria-label', 'Open the jar');
-  setTimeout(() => canvas.isConnected && startJar(canvas, true));
-  return b;
 }
 function jarCommand(l) {
   const name = '(?:the |my )?(?:jar|terrarium|(?:weather |tiny |little )?forest(?: in (?:the|a) jar| jar)?|weather jar)';

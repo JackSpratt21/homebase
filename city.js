@@ -873,7 +873,7 @@ function drawCity(view) {
       'div',
       { className: 'city' },
       box,
-      h('button', { className: 'quiet city-home', onclick: () => go('home') }, '‹ Home'),
+      h('button', { className: 'quiet city-home', onclick: () => go('games') }, '‹ Games'),
       list,
       h('div', { className: 'city-name' }, h('h1', null, 'The impossible city'), title, years),
       card,
@@ -1062,5 +1062,4 @@ function citySettings() {
     h('label', { className: 'tick' }, on, 'Show the city when nobody is using Homebase')
   );
 }
-$('toCity').onclick = () => go('city');
-if (route().page === 'city') draw(); // opened straight onto it
+if (['city', 'games'].includes(route().page)) draw(); // opened straight onto it

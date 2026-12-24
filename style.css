@@ -4031,9 +4031,6 @@ body.night .match-card {
   aspect-ratio: 600 / 660;
 }
 .night .jar canvas,
-.night .jar-small canvas {
-  opacity: 0.8;
-}
 .jar-foot {
   position: absolute;
   left: 28px;
@@ -4049,15 +4046,6 @@ body.night .match-card {
 .jar-foot b {
   font-size: 21px;
   font-weight: 500;
-}
-.jar-small {
-  right: 26px;
-  bottom: 6px;
-}
-.jar-small canvas {
-  display: block;
-  width: 124px;
-  aspect-ratio: 600 / 660;
 }
 @media (max-width: 900px), (orientation: portrait) {
   .jar {
@@ -4084,14 +4072,6 @@ body.night .match-card {
   .jar {
     padding: 8px 16px;
   }
-  .jar-small {
-    right: 14px;
-    bottom: auto;
-    top: 56px;
-  }
-  .jar-small canvas {
-    width: 52px;
-  }
 }
 
 /* The dig */
@@ -4109,8 +4089,7 @@ body.night .match-card {
   width: 100%;
   height: 100%;
 }
-.night .dig canvas,
-.night .digging canvas {
+.night .dig canvas {
   filter: brightness(0.6);
 }
 .dig-old {
@@ -4177,33 +4156,7 @@ body.night .match-card {
   gap: 0 22px;
   margin-left: auto;
 }
-.digging {
-  left: 28px;
-  top: 50%;
-  width: 150px;
-  transform: translateY(-50%);
-  font-size: 15px;
-}
-.digging canvas {
-  display: block;
-  width: 150px;
-  height: 90px;
-  border-radius: 3px;
-  margin-bottom: 6px;
-}
-.digging b {
-  font-size: 17px;
-}
-@media (max-width: 900px) {
-  .digging {
-    top: 84px;
-    transform: none;
-  }
-}
 @media (max-width: 700px) {
-  .digging {
-    display: none;
-  }
   .dig-top,
   .dig-low {
     left: 16px;
@@ -5355,5 +5308,82 @@ body.night .daylight-sky {
     width: 56px;
     height: 56px;
     margin: -28px 0 0 -28px;
+  }
+}
+
+/* The games */
+.page.games {
+  max-width: 960px;
+}
+.game-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 22px;
+  margin-top: 16px;
+}
+.game {
+  text-align: left;
+  line-height: 1.3;
+  color: var(--soft);
+  min-width: 0;
+}
+.game b {
+  display: block;
+  font-size: 21px;
+  font-weight: 500;
+  color: var(--ink);
+}
+.game-pic {
+  position: relative;
+  height: 172px;
+  margin-bottom: 8px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+.game-pic > canvas,
+.game-pic img,
+.game-pic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.game-pic img {
+  position: absolute;
+  inset: 0;
+}
+.game-pic > div {
+  height: 100%;
+}
+.game-pic .game-jar {
+  width: auto;
+  margin: 0 auto;
+  aspect-ratio: 600 / 660;
+}
+.game-pic svg {
+  padding: 14px;
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 1.5;
+}
+.game-pic .spot {
+  fill: var(--first);
+  stroke: none;
+}
+.night .game-pic {
+  filter: brightness(0.6);
+}
+@media (max-width: 900px) {
+  .game-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+@media (max-width: 700px) {
+  .game-grid {
+    gap: 14px;
+  }
+  .game-pic {
+    height: 110px;
   }
 }
