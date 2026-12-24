@@ -207,7 +207,7 @@ const STARTER = {
   ],
   Gym: [
     'Life',
-    `Arnold split: chest and back, shoulders and arms, legs.\n\nLog a session with **gym done**, and a weigh-in with **weight** and the number.`
+    `Arnold split: chest and back, shoulders and arms, legs.\n\nLog a set with **bench press 80 for 8**, a session with **gym done**, and a weigh-in with **weight** and the number.`
   ]
 };
 
@@ -318,6 +318,7 @@ function freshData() {
     gym: { next: 0, last: '' },
     weights: [],
     workouts: [],
+    remembered: [],
     workoutDraft: null,
     visits: [], // when the rare ghost came
     weather: null,

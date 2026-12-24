@@ -107,7 +107,7 @@ async function winOpen(view) {
   w.under.classList.add('looking');
   const missed = [];
   let v = view || winPick();
-  while (v && missed.length < 4) {
+  while (v && missed.length < 6) {
     try {
       const img = await winLoad(winSrc(v));
       if (w !== winNow) return;
@@ -131,6 +131,7 @@ async function winOpen(view) {
   }
   w.busy = false;
   w.under.classList.remove('looking');
+  if (missed.length && !view && w.view && !missed.includes(w.view.id) && w.view !== v) say('Nowhere else would open just now. Try again in a minute.');
   if (!w.view) {
     w.where.textContent = 'It can’t see out just now';
     w.kind.textContent = 'Check the Wi-Fi, then try somewhere else.';
@@ -221,4 +222,3 @@ function winCommand(l) {
 }
 setInterval(winTick, 10000);
 document.addEventListener('visibilitychange', winTick);
-$('toWindow').onclick = () => go('window');

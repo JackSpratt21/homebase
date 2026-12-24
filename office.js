@@ -52,7 +52,7 @@ function meetingPrompt(agent, m) {
       : boss
     ? `Sum up the meeting for me: where the team agrees, where it disagrees, and what you recommend I do, in under 150 words. Name who said what when it matters. Be honest if the idea is weak.${ideasIn(m).length ? ` ${personOf(VISUALISER)} has drawn the numbered ideas and I'm looking at the pictures, so call each idea by its number and name, and say which one or two you'd do first.` : ''}`
     : `Give me your own honest opinion from your role, in under 120 words. Speak as yourself, in the first person. If you disagree with someone, say who and why. Don't repeat what others already said. If the idea is a bad one, say so plainly.`;
-  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
+  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}${rememberedIn(m)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
 // Answers by itself if its own AI is connected, or if you let Gemini stand in for the rest
@@ -408,12 +408,14 @@ function endMeeting() {
   if (meetingBusy) meetingBusy.abort();
   const m = db.meeting;
   if (m && m.turns.some(t => !t.me)) {
-    db.meetings = [m, ...(db.meetings || [])].slice(0, 20);
+    db.meetings = keepMeetings([m, ...(db.meetings || [])]);
     dropOldPictures();
   }
   db.meeting = null;
   save();
   draw();
+  // So the team remembers what was agreed, and not only what was suggested
+  if (m && keys.gemini && m.kind !== 'debrief' && notesDue(m)) writeNotes(idOf(m));
 }
 
 function desk(agent, m, pick) {
@@ -469,7 +471,7 @@ function drawOffice(view) {
       m
         ? m.kind === 'debrief'
           ? 'Weekly debrief'
-          : `${m.call ? 'Call' : 'Meeting'}: ${short(m.topic, 120)}`
+          : `${m.call ? 'Call' : 'Meeting'}: ${titleOf(m, 120)}`
         : 'Ask the whole team what they think. Everyone gives their own view, Iris draws the ideas, then the boss sums it up. Tap someone to leave them out.'
     ),
     h(
@@ -478,7 +480,8 @@ function drawOffice(view) {
       desk(db.boss, m, pick),
       h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText()),
       meetingBusy ? null : callButton(m ? 'Call them about this ›' : 'Call the team ›'),
-      voteButton()
+      voteButton(),
+      betsButton()
     ),
     h('div', { className: 'desks' }, ...[...db.agents, VISUALISER].map(a => desk(a, m, pick)))
   );
@@ -547,14 +550,17 @@ function drawOffice(view) {
                 runMeeting(); // anyone who hadn't spoken yet carries on
               }
             },
-            `Continue: ${old.kind === 'debrief' ? 'Weekly debrief' : short(old.topic, 70)} (${shortDate(old.day)}, ${plural(old.turns.filter(t => !t.me).length, 'answer')})`
+            `Continue: ${titleOf(old)} (${shortDate(old.day)}, ${plural(old.turns.filter(t => !t.me).length, 'answer')})`
           )
         )
       );
+    page.append(memoryList());
     return;
   }
 
   page.append(
+    inMind(m) || '',
+    notesInOffice(m),
     ...m.turns.map(t => {
       const body = h('div', { className: 'md' });
       if (t.me && m.kind === 'debrief' && t === m.turns[0])
@@ -699,12 +705,13 @@ function drawOffice(view) {
           {
             className: 'quiet',
             onclick: () => {
-              const text = m.turns.map(t => `**${t.me ? 'Me' : t.who}:** ${t.text}`).join('\n\n');
-              say(makeNote('Meeting: ' + short(m.topic, 50), 'Projects', null, text));
+              const text = (notesText(m) ? notesText(m) + '\n\n## What was said\n\n' : '') + m.turns.map(t => `**${t.me ? 'Me' : t.who}:** ${t.text}`).join('\n\n');
+              say(makeNote('Meeting: ' + titleOf(m, 50), 'Projects', null, text));
             }
           },
           'Save as a note'
-        )
+        ),
+        canSort(m) ? h('button', { className: 'quiet', onclick: e => sortByTopic(idOf(m), e.target) }, 'Split it by topic') : null
       ),
       reply,
       h(

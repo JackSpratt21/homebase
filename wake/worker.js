@@ -13,7 +13,21 @@ const PHRASES = [
   '▁THEY ▁HOME ▁BA SE',
   '▁THEY ▁HOME B AS E',
   '▁A ▁HU M ▁BA SE',
-  '▁HE Y ▁HU M ▁BA SE'
+  '▁HE Y ▁HU M ▁BA SE',
+  '▁THEY ▁HU M B AS E',
+  '▁HER ▁HOME B US',
+  '▁A ▁HOME B US',
+  '▁HE Y ▁HOME B US',
+  '▁THEY ▁HOME B US',
+  '▁I ▁HO M B AS E',
+  '▁THEY ▁HO M B AS E',
+  '▁A ▁HO LE ▁BA SE',
+  '▁HE ▁HOME ▁BA SE',
+  '▁DAY ▁HOME ▁BA SE',
+  '▁K ▁HOME ▁BA SE',
+  '▁E H ▁HOME ▁BA SE',
+  '▁HA Y ▁HOME ▁BA SE',
+  '▁A ▁HU M B AS E'
 ].join('\n');
 
 let spotter = null,
@@ -37,8 +51,8 @@ var Module = {
         },
         maxActivePaths: 4,
         numTrailingBlanks: 1,
-        keywordsScore: 2, // higher hears it more often
-        keywordsThreshold: 0.1, // lower hears it more often, but by mistake more often too
+        keywordsScore: 3, // higher hears it more often
+        keywordsThreshold: 0.05, // lower hears it more often, but by mistake more often too
         keywords: PHRASES
       });
       stream = spotter.createStream();

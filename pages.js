@@ -39,6 +39,7 @@ function homeItems() {
         n.folder !== 'Daily' &&
         !n.parent &&
         !HIDDEN.includes(t) &&
+        !n.calls && // what was agreed on calls stays in Projects
         t !== 'Gym' &&
         n.stage !== 'Done' &&
         // College modules stay in the College tab
@@ -139,7 +140,8 @@ function areaNav(now) {
         },
         a
       )
-    )
+    ),
+    now === 'Everything' ? h('button', { onclick: () => go('window') }, 'Window') : null
   );
 }
 const isWide = () => innerWidth > 700;

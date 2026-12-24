@@ -68,6 +68,7 @@ function drawSettings(view) {
       brainSettings(),
       opinionSettings(),
       syncSettings(),
+      assistantSettings(),
       teamAppSettings(),
       nightSettings(),
       ghostSettings(),
@@ -298,6 +299,7 @@ const PAGES = {
   team: drawTeam,
   office: drawOffice,
   vote: drawVote,
+  bets: drawBets,
   find: drawFind,
   settings: drawSettings,
   helper: drawHelper,
@@ -352,7 +354,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'vote', 'settings', 'find', 'helper', 'demo', 'radio', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
   }
   return answer;
 }

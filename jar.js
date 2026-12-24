@@ -1109,7 +1109,7 @@ function runJar(now) {
   if (!still) j.frame = requestAnimationFrame(runJar);
   if (!still && now - (j.last || -1e9) < (j.small ? 120 : 38)) return;
   // Nothing moves behind the black night screen
-  if (cover && j.last) return;
+  if (typeof cover !== 'undefined' && cover && j.last) return;
   j.last = now;
   if (!sizeJar(j)) return;
   if (j.year) stepJarYear(j, now);
