@@ -285,7 +285,7 @@ async function askHarte(sound) {
   const raw = await askGemini([{ text: hartePrompt() }, { inline_data: { mime_type: 'audio/wav', data: toWav(sound) } }], me.signal, {
     json: true,
     perModel: 25000,
-    models: CALL_MODELS
+    models: callModels()
   });
   if (me.signal.aborted) throw new DOMException('Stopped', 'AbortError');
   asking = null;
