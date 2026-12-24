@@ -44,6 +44,8 @@ The jar is a tiny forest under glass, in the corner of the home screen (`jar.js`
 
 The window looks out at a real place somewhere on Earth, with the time and weather there (`window.js`). Tap Window, or say `the window`. Nothing outside it is drawn: it's a live camera where one is free to use, and a real photo where there isn't, and it says which. It prefers places where it's daytime and moves on every hour, unless I tap Stay here. The live ones are run by [foto-webcam.eu](https://www.foto-webcam.eu) and the [US Geological Survey](https://www.usgs.gov/programs/VHP), and the photos are from [Wikimedia Commons](https://commons.wikimedia.org), with who took each one under it. The list is in `views.js`.
 
+Ms Harte is an interviewer who rings about my projects (`interview.js`): when I start one, when half its tasks are ticked and when I finish it. She asks five questions out loud, remembers what I told her the last time, and says what to fix. It's all written down in a note inside the project. She rings once for each, never at random, and I can turn it off in Settings. The Interview button on a project, or `interview me about yardstick`, rings her any time.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`

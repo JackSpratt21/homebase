@@ -172,11 +172,40 @@ function toSay(text) {
 
 /* ----- The call ----- */
 let call = null; // { people, speaker, line, sound, cut, plain, note, topics } while you're on one
-let callNext = false; // asked for out loud, so it starts when Homebase stops talking
+let callNext = false; // asked for out loud, so it starts when Homebase stops talking. A function for an interview
 const inCall = name => memberOf(name);
 // Everyone on the line, with the stranger last if you've invited one (stranger.js)
 const callRoom = () => [db.boss, ...call.people.map(inCall), call.guest].filter(Boolean);
 
+// Opens the microphone and gets the voices ready. False if that failed or you hung up first.
+async function connectCall(id) {
+  if (!(await openEar())) {
+    const why = $('reply').textContent; // it has just said what's wrong with the microphone
+    if (id === talkId) {
+      call.why = why;
+      hangUp();
+    }
+    return false;
+  }
+  if (id !== talkId) return false;
+  // Two models at once is a lot for an old iPad, and nobody needs "Hey Homebase" during a call
+  if (spotter) spotter.terminate();
+  spotter = null;
+  spotterReady = false;
+  setMode('talk');
+  if (typeof wakeScreen === 'function') wakeScreen();
+  try {
+    await within(loadVoices(), 90000);
+  } catch (e) {
+    if (id !== talkId) return false;
+    unloadVoices();
+    call.plain = true;
+    call.note = "This device couldn't make the voices, so its built-in ones are standing in.";
+  }
+  if (id !== talkId) return false;
+  call.ringing = false;
+  return true;
+}
 async function startCall() {
   if (call) return;
   if (!canRecord()) return noMic();
@@ -193,31 +222,7 @@ async function startCall() {
   callNext = false;
   call = { people, speaker: '', line: '', sound: null, cut: false, plain: false, note: '', ringing: true, topics: [], started: '', pictures: [], looking: null };
   drawCall();
-  if (!(await openEar())) {
-    const why = $('reply').textContent; // it has just said what's wrong with the microphone
-    if (id === talkId) {
-      call.why = why;
-      hangUp();
-    }
-    return;
-  }
-  if (id !== talkId) return;
-  // Two models at once is a lot for an old iPad, and nobody needs "Hey Homebase" during a call
-  if (spotter) spotter.terminate();
-  spotter = null;
-  spotterReady = false;
-  setMode('talk');
-  if (typeof wakeScreen === 'function') wakeScreen();
-  try {
-    await within(loadVoices(), 90000);
-  } catch (e) {
-    if (id !== talkId) return;
-    unloadVoices();
-    call.plain = true;
-    call.note = "This device couldn't make the team's own voices, so its built-in ones are standing in.";
-  }
-  if (id !== talkId) return;
-  call.ringing = false;
+  if (!(await connectCall(id))) return;
   const name = db.settings.name ? ` ${db.settings.name}` : '';
   await sayLines(
     [
@@ -278,6 +283,7 @@ async function startCall() {
 }
 // Called by hangUp in voice.js, which stops the microphone and the question
 function endCall() {
+  if (call.over) return call.over(); // an interview (interview.js) ends its own way
   const { spoke, why, topics } = call;
   if (call.others) call.others.abort();
   if (call.finding) call.finding.abort();
@@ -522,6 +528,7 @@ function drawCall() {
 }
 // Called whenever it's someone else's turn
 function showCall() {
+  if (call && call.show) return call.show();
   const el = document.querySelector('.call');
   if (!el || !call) return;
   const who = mode === 'talk' && call.speaker && callRoom().find(a => a.name === call.speaker),

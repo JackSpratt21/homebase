@@ -76,9 +76,11 @@ function toggleTask(title, line) {
   const lines = db.notes[title].text.split('\n'),
     m = (lines[line] || '').match(TASK);
   if (!m) return;
+  const was = typeof halfway === 'function' && halfway(title);
   lines[line] = `${m[1]}[${m[2] === ' ' ? 'x' : ' '}] ${m[3]}`;
   db.notes[title].text = lines.join('\n');
   save();
+  if (m[2] === ' ' && typeof tickMoved === 'function') tickMoved(title, was); // Ms Harte might ring
 }
 /* New tasks go under the last task in the note, so they don't end up below the quiz questions */
 function addTask(title, line) {
