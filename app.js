@@ -76,6 +76,7 @@ function drawSettings(view) {
       rareSettings(),
       citySettings(),
       lookSettings(),
+      daylightSettings(),
       h('h2', null, 'Backup'),
       soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
       h(
@@ -325,6 +326,7 @@ function draw(keep) {
   sky = null;
   view.textContent = '';
   document.body.className = document.body.className.replace(/\blook\S*/g, '').trim();
+  document.body.classList.remove('daylight');
   document.body.classList.toggle(
     'in-app',
     r.page === 'app' || r.page === 'solo' || (r.page === 'demo' && !!db.notes[r.title])

@@ -26,14 +26,14 @@ const savedTime = at => {
 const weekOf = k => {
   const d = fromKey(k);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
-  return d.toISOString().slice(0, 10);
+  return dayKey(d);
 };
 function weekStreak(list) {
   const weeks = new Set(list.map(w => weekOf(w.day)));
   const d = fromKey(weekOf(dayKey()));
-  if (!weeks.has(d.toISOString().slice(0, 10))) d.setDate(d.getDate() - 7); // this week isn't over yet
+  if (!weeks.has(dayKey(d))) d.setDate(d.getDate() - 7); // this week isn't over yet
   let n = 0;
-  while (weeks.has(d.toISOString().slice(0, 10))) {
+  while (weeks.has(dayKey(d))) {
     n++;
     d.setDate(d.getDate() - 7);
   }

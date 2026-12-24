@@ -231,6 +231,7 @@ function drawHome(view) {
     smallJar()
   );
   sky = new Orbit(box, scene);
+  drawDaylight(view);
   drawClock();
   drawWeather();
 }
