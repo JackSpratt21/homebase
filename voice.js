@@ -547,6 +547,7 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   the dig (shows it), or how's the dig (says what day it is and what I guessed)
   call the team (rings my AI team, so they can all talk to me out loud)
   team vote QUESTION (everyone on my AI team answers it on the screen, then they vote for the best answer. Only if I ask for a vote)
+  the bets (shows the bets my AI team have on with each other, and says who's winning)
   open NAME (a note, a module, home, find, office, team, settings, gym or today)
   my day (reads my day out)
   start hoover
