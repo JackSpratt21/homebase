@@ -18,8 +18,9 @@ function memoryText(m) {
   if (n) {
     // What I decided goes first, so it's never the part that gets cut off
     if (n.agreed.length) out.push(`Agreed: ${n.agreed.join(' ')}`);
-    if (n.next.length) out.push(`I said I'd: ${n.next.join(' ')}`);
-    out.push(...n.answers.map(a => `${a.asked}: ${a.answer}`), ...n.points);
+    const jobs = todosOf(m);
+    if (jobs.length) out.push(`I said I'd: ${jobs.join('. ')}`);
+    out.push(...n.answers.map(a => `${a.asked}${/[?.!]$/.test(a.asked) ? '' : ':'} ${a.answer}`), ...n.points);
   }
   if (sum) out.push(`${callName(db.boss)} summed up: ${cutTo(plain(sum.text).replace(/\s+/g, ' ').trim(), 900)}`);
   else if (!n)
