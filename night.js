@@ -1,10 +1,10 @@
 // Night and morning, for the iPad that stays on its stand.
-// At night the page goes black, and the first time it's opened in the morning it offers to read the day out.
+// At night the page goes dark, with a dim clock over the sleeping city, and the first time it's opened in the morning it offers to read the day out.
 // These settings belong to one device, so they are kept apart from the notes and never synced.
 'use strict';
 
 const NIGHT_KEY = 'homebase-night';
-const NIGHT_IDLE = 2 * 60000; // leave it alone this long at night and it goes black
+const NIGHT_IDLE = 2 * 60000; // leave it alone this long at night and it goes dark
 let night = {
   // On from the start only for the iPad's home-screen app
   dark: navigator.standalone === true,
@@ -38,11 +38,13 @@ function isNight() {
 }
 const canBrief = () => night.brief && !briefedToday() && clockNow() >= '05:00' && clockNow() < '12:00';
 
-let cover = null, // the black screen or the morning screen, whichever is up
+let cover = null, // the night screen or the morning screen, whichever is up
+  nightView = null, // the parts of the night screen that change
   lastTouch = Date.now();
 function uncover() {
+  if (nightView) nightView.city.stop();
   if (cover) cover.remove();
-  cover = null;
+  cover = nightView = null;
 }
 // For anything that isn't a tap, like a spoken command: lights the page up and restarts the wait
 function wakeScreen() {
@@ -66,9 +68,36 @@ function busy() {
 function goDark() {
   uncover();
   if (document.activeElement) document.activeElement.blur();
-  cover = h('button', { className: 'cover dark', onclick: uncover });
+  const sky = h('div', { className: 'city-sky' }),
+    clock = h('span', { className: 'night-clock' }),
+    date = h('span'),
+    next = h('span');
+  cover = h('div', { className: 'cover dark', onclick: uncover }, sky, h('div', { className: 'night-words' }, clock, date, next));
+  cover.setAttribute('role', 'button');
   cover.setAttribute('aria-label', 'Homebase is asleep. Tap to wake it');
   document.body.append(cover);
+  const city = new CityView(sky, [0, 0]);
+  city.dark = true; // a night sky until morning, even in June
+  city.still = true; // nothing moves, so there's nothing to catch your eye
+  nightView = { city, clock, date, next, drawn: '' };
+  nightFace();
+}
+// The time, the day, the weather and the next thing to do, with the city asleep underneath
+function nightFace() {
+  const d = new Date(),
+    w = db.weather,
+    job = todayRows(homeScene().first)[0],
+    { year, day } = cityToday(),
+    key = [year, day, innerWidth, innerHeight].join();
+  nightView.clock.textContent = clockNow();
+  nightView.date.textContent =
+    `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}` + (w && w.day === dayKey() ? `, ${w.temp}° and ${w.sky}` : '');
+  nightView.next.textContent = job ? `Next: ${job.top}${job.under ? ', ' + job.under : ''}` : '';
+  if (key === nightView.drawn) return;
+  nightView.drawn = key;
+  nightView.city.edges = [innerHeight * 0.44, 30]; // leaves the top for the clock
+  nightView.city.tick = 0;
+  nightView.city.go(year, day);
 }
 
 function goMorning() {
@@ -106,7 +135,7 @@ function heardMorning() {
 
 function nightTick() {
   if (cover && cover.classList.contains('dark')) {
-    if (isNight()) return;
+    if (isNight()) return nightFace();
     uncover();
   }
   if (cover) {
@@ -134,8 +163,8 @@ function nightSettings() {
     'form',
     { onsubmit: saveNightSettings },
     h('h2', null, 'Night and morning'),
-    soft('For this device only. The black screen rests your eyes, but only locking the iPad really saves its battery.'),
-    tick('nDark', night.dark, 'Go black at night when nobody is using it'),
+    soft('For this device only. At night the screen goes very dark, with the time and your next job. Only locking the iPad really saves its battery.'),
+    tick('nDark', night.dark, 'Go dark at night when nobody is using it, with a dim clock'),
     tick('nBrief', night.brief, 'Offer to read my day the first time I open it each morning'),
     h(
       'div',

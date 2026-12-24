@@ -18,7 +18,7 @@ When the job is a website, app or tool, the boss hands over one HTML page. Homeb
 
 The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app. Workouts are logged there set by set, or by voice (`sets.js`): `bench press 80 for 8`, `3 sets of 8 squats at 100`, `same again`, `change last set to 80 for 7`, `last time bench`, and `gym done` saves the workout.
 
-On the iPad it goes black at night when nobody is using it, and the first time I open it in the morning it offers to read my day out. The times are in Settings, and each device has its own.
+On the iPad it goes dark at night when nobody is using it, with a dim clock over the sleeping city, and the first time I open it in the morning it offers to read my day out. The times are in Settings, and each device has its own.
 
 Every project has a 60-second demo for visitors (Projects, then Show a visitor). It's a few short scenes with something to play with, and a "Lost me" button that stops the clock and says it in plainer words. The ones I wrote are in `demo.js`, and any other project gets one made from its note.
 
