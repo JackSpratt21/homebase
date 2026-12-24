@@ -140,6 +140,8 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const lifted = setsCommand(c, l);
+  if (lifted !== null) return lifted;
   const rare = rareCommand(l);
   if (rare !== null) return rare;
   const boo = ghostCommand(l);
