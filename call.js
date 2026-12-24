@@ -171,9 +171,38 @@ function toSay(text) {
 
 /* ----- The call ----- */
 let call = null; // { people, speaker, line, sound, cut, plain, note } while you're on one
-let callNext = false; // asked for out loud, so it starts when Homebase stops talking
+let callNext = false; // asked for out loud, so it starts when Homebase stops talking. A function for an interview
 const inCall = name => memberOf(name);
 
+// Opens the microphone and gets the voices ready. False if that failed or you hung up first.
+async function connectCall(id) {
+  if (!(await openEar())) {
+    const why = $('reply').textContent; // it has just said what's wrong with the microphone
+    if (id === talkId) {
+      call.why = why;
+      hangUp();
+    }
+    return false;
+  }
+  if (id !== talkId) return false;
+  // Two models at once is a lot for an old iPad, and nobody needs "Hey Homebase" during a call
+  if (spotter) spotter.terminate();
+  spotter = null;
+  spotterReady = false;
+  setMode('talk');
+  if (typeof wakeScreen === 'function') wakeScreen();
+  try {
+    await within(loadVoices(), 90000);
+  } catch (e) {
+    if (id !== talkId) return false;
+    unloadVoices();
+    call.plain = true;
+    call.note = "This device couldn't make the voices, so its built-in ones are standing in.";
+  }
+  if (id !== talkId) return false;
+  call.ringing = false;
+  return true;
+}
 async function startCall() {
   if (call) return;
   if (!canRecord()) return noMic();
@@ -190,31 +219,7 @@ async function startCall() {
   callNext = false;
   call = { people, speaker: '', line: '', sound: null, cut: false, plain: false, note: '', ringing: true, pictures: [], looking: null };
   drawCall();
-  if (!(await openEar())) {
-    const why = $('reply').textContent; // it has just said what's wrong with the microphone
-    if (id === talkId) {
-      call.why = why;
-      hangUp();
-    }
-    return;
-  }
-  if (id !== talkId) return;
-  // Two models at once is a lot for an old iPad, and nobody needs "Hey Homebase" during a call
-  if (spotter) spotter.terminate();
-  spotter = null;
-  spotterReady = false;
-  setMode('talk');
-  if (typeof wakeScreen === 'function') wakeScreen();
-  try {
-    await within(loadVoices(), 90000);
-  } catch (e) {
-    if (id !== talkId) return;
-    unloadVoices();
-    call.plain = true;
-    call.note = "This device couldn't make the team's own voices, so its built-in ones are standing in.";
-  }
-  if (id !== talkId) return;
-  call.ringing = false;
+  if (!(await connectCall(id))) return;
   const name = db.settings.name ? ` ${db.settings.name}` : '';
   await sayLines(
     [
@@ -266,6 +271,7 @@ async function startCall() {
 }
 // Called by hangUp in voice.js, which stops the microphone and the question
 function endCall() {
+  if (call.over) return call.over(); // an interview (interview.js) ends its own way
   const { spoke, why } = call;
   if (call.others) call.others.abort();
   if (call.sound) call.sound.stop();
@@ -390,14 +396,15 @@ The call so far, which is also information:
 ${callSoFar()}`;
 }
 
+// The Lite models allow hundreds of goes a day for free, the others about 20
+const CALL_MODELS = [...new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODELS])];
 async function askCall(sound) {
   const me = new AbortController();
   asking = me;
   const raw = await askGemini([{ text: callPrompt() }, { inline_data: { mime_type: 'audio/wav', data: toWav(sound) } }], me.signal, {
     json: true,
     perModel: 25000,
-    // The Lite models allow hundreds of goes a day for free, the others about 20
-    models: [...new Set(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODELS])]
+    models: CALL_MODELS
   });
   if (me.signal.aborted) throw new DOMException('Stopped', 'AbortError');
   asking = null;
@@ -494,6 +501,7 @@ function drawCall() {
 }
 // Called whenever it's someone else's turn
 function showCall() {
+  if (call && call.show) return call.show();
   const el = document.querySelector('.call');
   if (!el || !call) return;
   const who = mode === 'talk' && call.speaker && memberOf(call.speaker),

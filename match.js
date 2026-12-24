@@ -140,7 +140,7 @@ function proofSources() {
   for (const t of inFolder('Projects')) {
     const n = db.notes[t];
     if (n.parent || NO_DEMO.includes(t) || MATCH_WORK.test(t) || (n.stage || 'Idea') === 'Idea') continue;
-    const own = [t, ...childrenOf(t)].map(k => doneOnly(db.notes[k].text));
+    const own = [t, ...childrenOf(t).filter(k => !db.notes[k].interviews)].map(k => doneOnly(db.notes[k].text));
     add(t, 'project', demoFor(t).name, [MATCH_FACTS[t], ...own].filter(Boolean).join('\n'));
   }
   for (const t of Object.keys(db.notes)) if (MATCH_WORK.test(t)) add(t, 'project', t, doneOnly(db.notes[t].text));

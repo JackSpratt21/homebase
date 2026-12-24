@@ -42,6 +42,8 @@ On the globe it then dives down to the place and flies round it in 3D, stopping 
 
 The jar is a tiny forest under glass, in the corner of the home screen (`jar.js`). It lives by the real weather in my town: it rains in there when it's raining here, and frosts, freezes, snows and blows with it, with the real sun and moon. The trees grow with the warmth and rain of each real day and follow the seasons, and there's a fox. It needs nothing from me. Tap it, or say `the jar`.
 
+Ms Harte is an interviewer who rings about my projects (`interview.js`): when I start one, when half its tasks are ticked and when I finish it. She asks five questions out loud, remembers what I told her the last time, and says what to fix. It's all written down in a note inside the project. She rings once for each, never at random, and I can turn it off in Settings. The Interview button on a project, or `interview me about yardstick`, rings her any time.
+
 You can type or say things like:
 
 - `add lab report to C Programming due Friday`

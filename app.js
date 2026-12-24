@@ -69,6 +69,7 @@ function drawSettings(view) {
       opinionSettings(),
       syncSettings(),
       teamAppSettings(),
+      interviewSettings(),
       nightSettings(),
       ghostSettings(),
       rareSettings(),

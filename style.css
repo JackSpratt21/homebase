@@ -4683,3 +4683,98 @@ html[data-app='team'] {
   padding: 11px 14px;
   margin: 12px 0;
 }
+
+/* Ms Harte, who rings about projects */
+.harte {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.harte svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.harte-rings {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 10px;
+}
+.harte-rings h1 {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.harte-rings p {
+  font-size: 20px;
+}
+.harte-rings .call-buttons {
+  margin-top: 26px;
+}
+.harte-rings .solid {
+  background: #2f9e6b;
+  color: #fff;
+}
+.harte-ring {
+  position: relative;
+  flex: none;
+  width: 190px;
+  height: 190px;
+  margin: 50px 0 60px;
+}
+.harte-ring::before,
+.harte-ring::after,
+.interview.talking .harte::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid var(--blue);
+  animation: harte 2s ease-out infinite;
+}
+.harte-ring::after {
+  animation-delay: 1s;
+}
+.interview.talking .harte::after {
+  border-color: var(--green);
+  animation: talking 1.4s ease-out infinite;
+}
+.harte-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.harte-top .harte {
+  width: 130px;
+  height: 130px;
+  margin: 24px 0 14px;
+}
+.harte-top b {
+  font-size: 22px;
+  font-weight: 600;
+}
+@keyframes harte {
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+@media (max-width: 700px) {
+  .harte-rings h1 {
+    font-size: 30px;
+  }
+  .harte-rings .call-buttons {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .harte-ring::before,
+  .harte-ring::after,
+  .interview.talking .harte::after {
+    animation: none;
+  }
+}
