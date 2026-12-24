@@ -152,6 +152,8 @@ function runCommand(raw) {
   if (known !== null) return known;
   const ping = pingCommand(c);
   if (ping !== null) return ping;
+  const lifted = setsCommand(c, l);
+  if (lifted !== null) return lifted;
   const rare = rareCommand(l);
   if (rare !== null) return rare;
   const boo = ghostCommand(l);

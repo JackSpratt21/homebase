@@ -75,9 +75,24 @@ function liftGraph(points) {
   return box;
 }
 
+// The day the sets are for: the one picked, or the day the first set was added
+const draftDay = d => d.day || (d.sets.length && d.began) || dayKey();
+// Called just before a set goes in
+function touchDraft(d) {
+  if (!d.sets.length) d.began = dayKey();
+  d.at = Date.now();
+}
+
 function saveWorkout(day, split) {
   const d = db.workoutDraft;
   if (!d || !d.sets.length) return say('Add a set first.');
+  const answer = keepWorkout(day, split);
+  draw(true);
+  say(answer);
+}
+// Files the sets being logged as a workout, and gives back what to say
+function keepWorkout(day, split) {
+  const d = db.workoutDraft;
   db.workouts = db.workouts || [];
   const old = d.editId && db.workouts.find(w => w.id === d.editId);
   db.workoutDraft = null;
@@ -85,15 +100,13 @@ function saveWorkout(day, split) {
     // Changing a saved workout updates it in place, so there's never a copy
     Object.assign(old, { day, split, sets: d.sets, at: Date.now() });
     save();
-    draw(true);
-    return say(`Updated the ${split.toLowerCase()} workout from ${longDate(day)}.`);
+    return `Updated the ${split.toLowerCase()} workout from ${longDate(day)}.`;
   }
   db.workouts.push({ id: newWorkoutId(), day, at: Date.now(), split, sets: d.sets });
   // Counts as the gym session, so the split moves on
   if (day >= (db.gym.last || '')) db.gym = { next: (SPLIT.indexOf(split) + 1) % SPLIT.length, last: day };
   save();
-  draw(true);
-  say(`Saved: ${plural(d.sets.length, 'set')} of ${split.toLowerCase()}. Next is ${SPLIT[db.gym.next].toLowerCase()}.`);
+  return `Saved: ${plural(d.sets.length, 'set')} of ${split.toLowerCase()}. Next is ${SPLIT[db.gym.next].toLowerCase()}.`;
 }
 
 function workoutPanel() {
@@ -111,7 +124,7 @@ function workoutPanel() {
       },
       ...SPLIT.map(x => h('option', { value: x, selected: x === draft.split }, x))
     ),
-    day = h('input', { type: 'date', value: draft.day || dayKey(), max: dayKey(), onchange: () => ((draft.day = day.value), save()) }),
+    day = h('input', { type: 'date', value: draftDay(draft), max: dayKey(), onchange: () => ((draft.day = day.value), save()) }),
     last = draft.editing || draft.sets[draft.sets.length - 1],
     ex = h('input', { value: last ? last.ex : '', placeholder: 'Such as Bench press', autocomplete: 'off' }),
     kg = h('input', { inputMode: 'decimal', value: last ? last.kg : '', placeholder: '0 for body weight', autocomplete: 'off' }),
@@ -142,6 +155,7 @@ function workoutPanel() {
     if (!name) return say('Type the exercise first.');
     if (!(w >= 0 && w <= 500)) return say('Weight should be between 0 and 500 kg.');
     if (!(Number.isInteger(r) && r >= 1 && r <= 100)) return say('Reps should be a whole number from 1 to 100.');
+    touchDraft(draft);
     draft.sets.push({ ex: name, kg: oneDp(w), reps: r });
     delete draft.editing;
     save();
@@ -215,7 +229,7 @@ function workoutPanel() {
           ),
           soft('Tap a set to change it, or × to delete it.')
         )
-      : soft('Add each set as you go. It keeps your place if you close the app.'),
+      : soft('Add each set as you go, or tap the wave and say “bench press, 80 kilos for 8”. It keeps your place if you close the app.'),
     h(
       'div',
       { className: 'row' },
@@ -230,6 +244,8 @@ function workoutPanel() {
               onclick: () => {
                 draft.split = lastSame.split;
                 draft.sets = lastSame.sets.map(s => ({ ...s }));
+                draft.began = dayKey();
+                draft.at = Date.now();
                 save();
                 draw(true);
                 say(`Loaded your last ${lastSame.split.toLowerCase()} workout from ${longDate(lastSame.day)}. Change anything, then save.`);

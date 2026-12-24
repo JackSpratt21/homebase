@@ -489,6 +489,7 @@ function aboutToday() {
       .map(t => `${t} (${db.notes[t].stage})`)
       .join(', ')}`,
     `Gym: next session is ${SPLIT[db.gym.next]}, last one was ${db.gym.last || 'not logged'}.`,
+    setsFacts(),
     digFacts(),
     last.length &&
       `Last workouts:\n${last.map(x => `- ${x.day}: ${x.sets.map(s => `${s.ex} ${setText(s)}`).join(', ')}`).join('\n')}`,
@@ -519,7 +520,11 @@ const HOW_TO_ANSWER = `You are Homebase, the voice assistant on my dashboard. Li
   forget FACT
   add TASK to NOTE due DATE (the "to" and "due" parts can be left out. DATE is like 11 Jan, Friday or tomorrow)
   finished TASK
-  gym done
+  set EXERCISE WEIGHT x REPS (logs gym sets I did, like set Bench press 80 x 8. More sets go after commas, and another exercise after a semicolon, like set Squat 100 x 5, 100 x 5; Leg press 150 x 10. Write every set out, so three sets of 8 at 80 is 80 x 8, 80 x 8, 80 x 8. WEIGHT is in kilos, so change pounds to kilos, and it's body weight if I used none. Use a name from Exercise names if one fits. If I don't say the exercise, it's the last one being logged. If I don't say the weight, leave it out, like set Bench press x 8. If I don't say the reps, ask me, and once I answer write the whole set. Only for sets I've done, not ones I ask about)
+  same again (one more set like the last one)
+  change last set WEIGHT x REPS (when the last set was wrong), or remove last set
+  last time EXERCISE (says what I lifted last time and my best)
+  gym done (when I've finished the whole session. It saves the sets being logged as a workout)
   weight NUMBER
   note: TEXT (goes in today's note)
   new note NAME, new project NAME, or new module NAME

@@ -16,7 +16,7 @@ Each college topic starts with a short summary (general ones, written with AI) a
 
 When the job is a website, app or tool, the boss hands over one HTML page. Homebase opens it in a sandboxed frame, checks it for errors, and saves it as a project with its own data. If it needs an API key there's a box to paste it in, and the key stays on the device.
 
-The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app.
+The gym page tracks weigh-ins against a goal. It was the first thing the AI team built: I gave the boss the job, then fitted the result into this app. Workouts are logged there set by set, or by voice (`sets.js`): `bench press 80 for 8`, `3 sets of 8 squats at 100`, `same again`, `change last set to 80 for 7`, `last time bench`, and `gym done` saves the workout.
 
 On the iPad it goes black at night when nobody is using it, and the first time I open it in the morning it offers to read my day out. The times are in Settings, and each device has its own.
 
