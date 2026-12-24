@@ -311,10 +311,10 @@ function readHarte(raw) {
 /* ----- Lines for my CV, at the top of the same note. I copy the ones I like myself ----- */
 const CV_PART = /^## CV lines\n\n([\s\S]*?)\n\n---\n\n/;
 const cvLines = text => ((text.match(CV_PART) || [])[1] || '').split('\n').map(l => l.replace(/^\s*[-*]\s+/, '').trim()).filter(Boolean);
-function addCvLines(text, fresh) {
-  const old = cvLines(text),
-    all = [...fresh.filter(l => !old.some(o => o.toLowerCase() === l.toLowerCase())), ...old];
-  return all.length ? `## CV lines\n\n${all.map(l => `- ${l}`).join('\n')}\n\n---\n\n${text.replace(CV_PART, '')}` : text;
+// The same line twice only goes in once
+function addCvLines(text, lines) {
+  const all = lines.filter((l, i) => lines.findIndex(x => x.toLowerCase() === l.toLowerCase()) === i);
+  return all.length ? `## CV lines\n\n${all.map(l => `- ${l}`).join('\n')}\n\n---\n\n${text}` : text;
 }
 async function copyCvLines(title) {
   try {
