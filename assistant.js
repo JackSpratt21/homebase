@@ -2,13 +2,21 @@
 'use strict';
 
 const firstUpper = s => s.charAt(0).toUpperCase() + s.slice(1);
+// The better voices only show up if they're installed, like on the iPad under Settings,
+// Accessibility, Spoken Content, Voices. Otherwise the device picks its usual one.
+function bestVoice() {
+  const good = speechSynthesis.getVoices().filter(v => /enhanced|premium|natural/i.test(v.name + v.voiceURI) && /^en[-_](IE|GB)/i.test(v.lang));
+  return good.find(v => /IE/i.test(v.lang)) || good[0];
+}
 function speak(text) {
   if (!window.speechSynthesis) return;
   stopReading(); // the meeting, if it was being read out
   stopRadio();
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-GB';
+  const voice = bestVoice();
+  if (voice) u.voice = voice;
+  u.lang = voice ? voice.lang : 'en-GB';
   speechSynthesis.speak(u);
 }
 function greeting() {
@@ -140,6 +148,10 @@ function runCommand(raw) {
   let m;
   if (!c) return '';
   if (/^undo/.test(l)) return undo();
+  const known = memoryCommand(c);
+  if (known !== null) return known;
+  const ping = pingCommand(c);
+  if (ping !== null) return ping;
   const rare = rareCommand(l);
   if (rare !== null) return rare;
   const boo = ghostCommand(l);

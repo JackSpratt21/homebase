@@ -68,6 +68,7 @@ function drawSettings(view) {
       brainSettings(),
       opinionSettings(),
       syncSettings(),
+      assistantSettings(),
       nightSettings(),
       ghostSettings(),
       rareSettings(),

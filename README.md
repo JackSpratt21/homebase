@@ -48,7 +48,7 @@ You can type or say things like:
 - `demo yardstick`
 - `job match`, or just paste a link to a job advert
 
-You can also talk to it. Say "Hey Homebase", or tap the wave, and ask it anything. It answers out loud and keeps listening until you go quiet or say goodbye. Waiting for the phrase happens on the device, with a small speech model in `wake/`. Only what you say after it goes to Gemini, with your tasks, study plan, gym log and note titles, so it can answer about your day. It's off until you turn it on, and Homebase has to stay open on the screen.
+You can also talk to it. Say "Hey Homebase", or tap the wave, and ask it anything. It answers out loud and keeps listening until you go quiet or say goodbye. Waiting for the phrase happens on the device, with a small speech model in `wake/`. Only what you say after it goes to Gemini, with your tasks, study plan, gym log and note titles, so it can answer about your day. For more it can look up the forecast, a note, past team meetings, the horse market, Wikipedia and the news. It also sets spoken reminders, and remembers what you ask it to. It's off until you turn it on, and Homebase has to stay open on the screen.
 
 ## Running it
 

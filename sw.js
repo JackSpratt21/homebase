@@ -28,6 +28,7 @@ const FILES = [
   'call.js',
   'vote.js',
   'sync.js',
+  'lookup.js',
   'voice.js',
   'radio.js',
   'tour.js',

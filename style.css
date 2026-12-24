@@ -4575,3 +4575,49 @@ body.night .ice canvas {
     display: none;
   }
 }
+
+/* Talking to Homebase, big enough to read from across the room */
+.talk-card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 45; /* over the page, under the black night screen */
+  width: min(720px, calc(100vw - 32px));
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 20px 26px;
+  background: var(--space);
+  border: 1.5px solid var(--blue);
+  border-radius: 14px;
+  pointer-events: none;
+}
+.talk-card[data-mode='hear'] {
+  border-color: var(--green);
+}
+.talk-state {
+  color: var(--blue);
+}
+.talk-card[data-mode='hear'] .talk-state {
+  color: var(--green);
+}
+.talk-heard {
+  color: var(--soft);
+}
+.talk-answer {
+  font-size: 23px;
+  line-height: 1.4;
+}
+.talk-card p:empty {
+  display: none;
+}
+.known {
+  list-style: none;
+}
+.known li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--line);
+}
