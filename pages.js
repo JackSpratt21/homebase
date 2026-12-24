@@ -262,7 +262,7 @@ function drawArea(view, area) {
   );
   if (area === 'College') rings[0].items.push(...helperItems());
   if (area === 'Projects') rings[0].items.push({ key: 'job match', title: 'Job match', kind: 'life', size: 8, dive: true, open: () => go('match') });
-  if (area === 'Life') rings[0].items.push({ key: 'the dig', title: 'The dig', kind: 'life', size: 8, dive: true, open: () => go('dig') });
+  if (area === 'Life') rings[0].items.push({ key: 'the dig', title: 'The dig', kind: 'life', size: 8, dive: true, open: () => go('dig') }, { key: 'the window', title: 'The window', kind: 'life', size: 8, dive: true, open: () => go('window') });
   sky = new Orbit(box, {
     centre: { title: area },
     rings,

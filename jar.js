@@ -124,9 +124,9 @@ const jarReading = () => {
 };
 
 // How high the sun is, in degrees. Under 0 is below the horizon.
-function jarSun(date) {
+function jarSun(date, at = db.settings) {
   const r = Math.PI / 180,
-    { lat, lon } = db.settings,
+    { lat, lon } = at,
     n = (date - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86400000,
     a = ((2 * Math.PI) / 365) * (n - 0.5),
     tilt = 0.006918 - 0.399912 * Math.cos(a) + 0.070257 * Math.sin(a) - 0.006758 * Math.cos(2 * a) + 0.000907 * Math.sin(2 * a),

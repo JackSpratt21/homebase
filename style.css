@@ -4683,3 +4683,141 @@ html[data-app='team'] {
   padding: 11px 14px;
   margin: 12px 0;
 }
+
+/* The window. The glass is always 16 by 9, because the cameras' owners ask for their pictures not to be cropped. */
+.win {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #1a1510;
+  color: #f1ebe2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.win-home {
+  position: absolute;
+  left: 28px;
+  top: 8px;
+  z-index: 3;
+  padding: 0 14px;
+  margin-left: -14px;
+  border-radius: 21px;
+  background: rgba(26, 21, 16, 0.6);
+}
+.win-wall {
+  --w: min(76vw, 116vh, 1300px);
+  --edge: calc(var(--w) * 0.03);
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.win-frame {
+  position: relative;
+  flex: none;
+  width: calc(var(--w) + 2 * var(--edge));
+  border: var(--edge) solid;
+  border-color: #6d4e39 #5f4433 #5a4030 #5f4433;
+  box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+}
+.win-glass {
+  display: block;
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #0b0e12;
+  overflow: hidden;
+}
+.win-glass img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: opacity 1.4s;
+}
+.win-glass img.coming {
+  opacity: 0;
+}
+.win-bar {
+  position: absolute;
+  background: #5a4030;
+  box-shadow: 0 0 5px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
+}
+.win-bar.down {
+  width: 1.5%;
+  left: 49.25%;
+  top: 0;
+  bottom: 0;
+}
+.win-bar.across {
+  height: 2.6%;
+  top: 48.7%;
+  left: 0;
+  right: 0;
+}
+.win-sill {
+  flex: none;
+  width: calc(var(--w) * 1.14);
+  height: calc(var(--edge) * 1.2);
+  background: linear-gradient(#866248, #6d4e39);
+  border-radius: 0 0 5px 5px;
+}
+/* They stop at the frame, so they never cover the view */
+.win-curtain {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  width: calc(50% - var(--w) / 2 - var(--edge) * 0.35);
+  max-width: calc(var(--w) * 0.24);
+  background: repeating-linear-gradient(90deg, #7c2f33 0, #97403f 14px, #8c393a 24px, #6f292d 36px, #7c2f33 42px);
+}
+.win-curtain.left {
+  right: calc(50% + var(--w) / 2 + var(--edge) * 0.35);
+  border-radius: 0 0 14px 0;
+}
+.win-curtain.right {
+  left: calc(50% + var(--w) / 2 + var(--edge) * 0.35);
+  border-radius: 0 0 0 14px;
+}
+.win-under {
+  flex: none;
+  padding: 10px 28px 6px;
+  text-align: center;
+}
+.win-where {
+  font-size: 26px;
+  line-height: 1.3;
+}
+.win-from {
+  font-size: 15px;
+  color: #b3a594;
+}
+.win-from a {
+  color: inherit;
+}
+.win-under .row {
+  justify-content: center;
+}
+.win-under.looking .row {
+  opacity: 0.5;
+}
+.night .win-frame,
+.night .win-curtain,
+.night .win-sill {
+  opacity: 0.75;
+}
+@media (max-width: 700px) {
+  .win-wall {
+    --w: 84vw;
+  }
+  .win-where {
+    font-size: 21px;
+  }
+}

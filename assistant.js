@@ -158,6 +158,8 @@ function runCommand(raw) {
   if (poll !== null) return poll;
   const forest = jarCommand(l);
   if (forest !== null) return forest;
+  const outside = winCommand(l);
+  if (outside !== null) return outside;
   const tuned = radioCommand(l);
   if (tuned !== null) return tuned;
   const town = cityCommand(c, l);
