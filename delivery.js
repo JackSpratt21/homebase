@@ -302,10 +302,14 @@ const reuseIt = j => {
   go('team');
   say(`The team will start from ${j.delivered.name}. Say what should be new.`);
 };
-function drawPortfolio(view, id) {
-  const all = deliveredOnes(),
+// Where it opens: a dark room with one project at a time (gallery.js), each one's folder (folder.js),
+// the folder's plain page with everything on it, or all of them as a list
+function drawPortfolio(view, part) {
+  const [id, more] = part.split('/'),
+    all = deliveredOnes(),
     one = id && all.find(j => j.id === id);
-  if (one) return drawDelivered(view, one);
+  if (one) return more ? drawDelivered(view, one) : drawFolder(view, one);
+  if (all.length && id !== 'list') return drawGallery(view, all);
   const grid = h('div', { className: 'folio' }),
     fill = () => {
       const want = portfolioFind.toLowerCase().trim(),
@@ -334,6 +338,7 @@ function drawPortfolio(view, id) {
       'div',
       { className: 'page hq-page' },
       officeTop('portfolio'),
+      all.length ? h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio') }, '‹ See them one at a time')) : null,
       all.length ? null : h('h1', null, 'Nothing finished yet'),
       all.length ? null : soft('When a project is done, open it and press Finish Project. It is checked first, then it comes here with its folder and report.'),
       all.length > 3 ? find : null,
@@ -353,7 +358,7 @@ function drawDelivered(view, job) {
       'div',
       { className: 'page hq-page' },
       officeTop('portfolio'),
-      h('button', { className: 'quiet', onclick: () => go('office', 'portfolio') }, '‹ Portfolio'),
+      h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/' + job.id) }, '‹ Its folder'),
       h(
         'div',
         { className: 'delivered' },
@@ -588,7 +593,7 @@ async function sendJob(id, what, work) {
     say(e instanceof TypeError ? 'Could not reach GitHub. Check the Wi-Fi and try again.' : e.message);
   }
   sending = '';
-  if (route().title === 'portfolio/' + id) draw(true);
+  if (route().title.startsWith('portfolio/' + id)) draw(true);
 }
 const saveFolder = id =>
   sendJob(id, 'folder', async () => {

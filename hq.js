@@ -209,8 +209,8 @@ function progress(j) {
   return h('span', { className: 'steps-bar' }, ...LINE.map((_, i) => h('i', { className: over || i < at ? 'done' : i === at ? 'here' : '' })));
 }
 // The real page, small. It can't run anything, so it costs the iPad very little
-function thumb(j) {
-  const html = jobPage(j).html;
+const thumb = j => pagePicture(jobPage(j).html);
+function pagePicture(html) {
   if (!html) return null;
   const frame = h('iframe', { srcdoc: html, tabIndex: -1, title: '' });
   frame.setAttribute('sandbox', '');
