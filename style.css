@@ -6350,3 +6350,10 @@ body.night .hv-shade {
   color: var(--soft);
   font-style: normal;
 }
+
+.trouble {
+  padding: 10px 14px;
+  border: 1px solid var(--first);
+  border-radius: 6px;
+  overflow-wrap: anywhere;
+}

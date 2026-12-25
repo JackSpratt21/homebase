@@ -65,7 +65,7 @@ function askTeammate(job, step) {
   if (step.kind || step.fix) return;
   for (const { to, text } of marksIn(step.out).asks) {
     const a = roleCalled(to);
-    if ((job.asked || 0) >= ASKS_MOST || !a || a === db.boss || a.name === step.agent || !doesItself(aiFor(a))) continue;
+    if ((job.asked || 0) >= ASKS_MOST || !a || a === db.boss || a.name === step.agent || !jobDoes(aiFor(a), job)) continue;
     const round = (step.round ?? job.steps.indexOf(step)) + 0.5,
       next = job.steps.findIndex(s => (s.round ?? 0) > round),
       turn = { agent: a.name, ai: aiFor(a), task: `Answer the ${step.agent}'s question: ${text}`, from: step.agent, out: '', round };
@@ -96,7 +96,7 @@ const SEARCH_PAGE = /(^|\.)(duckduckgo\.com|bing\.com|news\.google\.com|google\.
 const openedIn = answer =>
   (answer.urlContextMetadata?.urlMetadata || []).filter(m => m.urlRetrievalStatus === 'URL_RETRIEVAL_STATUS_SUCCESS').map(m => m.retrievedUrl || '').filter(Boolean);
 // Only Gemini can open pages for free. Anyone else is given what it found
-const canLook = step => LOOKS_UP.includes(step.agent) && brain() === 'Gemini' && doesItself(step.ai);
+const canLook = step => LOOKS_UP.includes(step.agent) && brain() === 'Gemini';
 
 async function findPages(about, signal) {
   const q = encodeURIComponent([...keyWords(about)].slice(0, 9).join(' ') || short(about, 80)),
@@ -116,22 +116,24 @@ async function findPages(about, signal) {
   return { urls: found.value || [], wiki: (known.value || []).filter(w => w.text) };
 }
 // An answer, and for these two which pages were really opened for it
-async function answerFor(step, signal) {
+async function answerFor(step, signal, ai) {
   const prompt = messageFor(step);
-  if (!canLook(step)) return { text: await ask(prompt, signal, step.ai) };
+  // Read as it's written, so a long page isn't mistaken for a stuck one
+  const writing = orCan(ai) ? undefined : { onText: () => {}, perModel: 110000, silence: 110000 };
+  if (!canLook(step)) return { text: await ask(prompt, signal, ai, JOB_TURN, writing) };
   const { urls, wiki } = await findPages(`${step.task} ${db.job ? short(db.job.goal, 200) : ''}`, signal),
     rules = `\n\nRules for this one: open the pages below and any others whose address you are sure of, and answer from what they say. Put the page's full address straight after each claim. If no page you opened shows it, write [unchecked] after it. Never write an address you did not open.${urls.length ? `\n\nOpen these:\n${urls.join('\n')}` : ''}${wiki.length ? `\n\nAlready opened for you:\n${wiki.map(w => `${w.url}\n${w.text}`).join('\n\n')}` : ''}`;
   let text = '',
     opened = [];
-  if (!orCan(step.ai))
+  if (!orCan(ai))
     try {
-      const r = await ask(prompt + rules, signal, step.ai, TOO_LONG, { tools: [{ urlContext: {} }], whole: true });
+      const r = await ask(prompt + rules, signal, ai, JOB_TURN, { tools: [{ urlContext: {} }], whole: true });
       text = r.text;
       opened = openedIn(r);
     } catch (e) {
       if (signal.aborted || e.late || e.busy) throw e;
     }
-  if (!text) text = await ask(prompt + rules.replace('open the pages below and any others whose address you are sure of, and answer', 'you can only see the pages given here, so answer'), signal, step.ai);
+  if (!text) text = await ask(prompt + rules.replace('open the pages below and any others whose address you are sure of, and answer', 'you can only see the pages given here, so answer'), signal, ai, JOB_TURN, writing);
   const real = new Set([...opened, ...wiki.map(w => w.url)].map(sameLink));
   return { text, links: pagesIn(text).map(url => ({ url, ok: real.has(sameLink(url)) })) };
 }
@@ -357,7 +359,7 @@ function problemsWith(job) {
 }
 function askForFix(job, problems) {
   const coder = db.agents.find(a => a.name === 'Coder'),
-    own = coder && doesItself(aiFor(coder)),
+    own = coder && jobDoes(aiFor(coder), job),
     last = Math.max(...job.steps.map((s, i) => s.round ?? i)),
     who = own ? { agent: 'Coder', ai: aiFor(coder) } : { agent: 'Boss', ai: aiFor(db.boss), kind: 'review' };
   job.steps.push({ ...who, [own ? 'task' : 'ask']: `Fix what the test found: ${problems.join('. ')}`, fix: problems, out: '', round: last + 1 });
@@ -389,7 +391,7 @@ async function checkWork(signal) {
     problems = problemsWith(job);
   if (!problems.length || (job.fixes || 0) >= FIXES) return false;
   askForFix(job, problems);
-  return doesItself(currentStep().ai);
+  return jobDoes(currentStep().ai);
 }
 const fixMessage = step =>
   `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}\n\nThe whole job: ${db.job.goal}\n\nThe page as it is now:\n\n\`\`\`html\n${jobPage(db.job).html}\n\`\`\`\n\nIt was opened and tried for real, and this is what is wrong:\n${step.fix.map(x => `- ${x}`).join('\n')}\n\nFind the cause of each one and fix it, without breaking or removing anything that works.\n\n${houseRules(db.job)}\n\nStart with one or two short, plain sentences on what was wrong and what you changed. ${CHECK_RULES}\n\nThen the whole fixed page as one complete HTML file in a single html code block, with every line written out.\n\n${TEXT_ONLY}`;
