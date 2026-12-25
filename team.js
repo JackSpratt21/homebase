@@ -94,8 +94,14 @@ const TEXT_ONLY =
 
 function workBefore(step) {
   const done = db.job.steps.filter(s => s.out && s.kind !== 'plan' && roundOf(s) < roundOf(step));
+  // Only the newest version of a page goes in full, because every copy makes the message slower to answer
+  const newest = done.filter(s => (findPage(s.out) || {}).html).pop(),
+    said = s => {
+      const p = newest && s !== newest ? findPage(s.out) : null;
+      return p ? `${p.verdict.replace(/```\w*/g, '').trim()}\n(Their version of the page is left out, because the ${newest.agent}'s is the newest whole one.)`.trim() : s.out;
+    };
   return done.length
-    ? `\n\nWork so far:\n\n${done.map(s => `--- ${s.agent} (${s.ai}) ---\n${s.out}${linkNote(s)}`).join('\n\n')}`
+    ? `\n\nWork so far:\n\n${done.map(s => `--- ${s.agent} (${s.ai}) ---\n${said(s)}${linkNote(s)}`).join('\n\n')}`
     : '';
 }
 function messageFor(step) {
@@ -310,6 +316,7 @@ function accept(step, text, by, links) {
     job.launch = { brief: readBrief(text), ok: tasks.length < ASK_FIRST };
   }
   step.out = text;
+  delete step.trouble;
   if (by) step.by = by;
   if (links) step.links = links;
   logJob(job, step.kind === 'plan' ? `${step.agent} made the plan` : `${step.agent} finished: ${step.task || step.ask || 'putting it together'}`);
@@ -321,7 +328,45 @@ function accept(step, text, by, links) {
 // Runs every turn the connected AI can do, then stops at the first one that needs another AI.
 // Agents in the same round are asked at the same time.
 let running = null;
-const myTurns = () => (db.job && isHeld(db.job) ? [] : currentSteps()).filter(s => doesItself(s.ai));
+const JOB_TURN = 8 * 60000; // a whole page takes a lot longer to write than an answer in a meeting
+// Unless I say otherwise on the plan, somebody who can answer by themselves stands in for anyone who can't
+const jobDoes = (ai, job = db.job) => doesItself(ai) || (!!standsIn() && !!job && job.standIn !== false);
+const standsIn = () => brain() || (keys.openrouter ? 'DeepSeek' : '');
+// Everyone who could do this turn, in the order to try them. ai is who ask() goes to
+function waysFor(ai, job = db.job) {
+  const ways = [];
+  if (orCan(ai)) ways.push(ai);
+  if (brain() && jobDoes(ai, job)) ways.push('Gemini');
+  if (keys.openrouter && jobDoes(ai, job)) ways.push(...['DeepSeek', 'Mistral'].filter(x => x !== ai));
+  return ways;
+}
+// If one can't answer, the next one does, and the answer says who it really was
+async function doTurn(step, signal) {
+  const job = db.job,
+    ways = waysFor(step.ai);
+  let why = '';
+  for (const [i, ai] of ways.entries()) {
+    try {
+      const got = await answerFor(step, signal, ai);
+      if (!got.text) throw new Error(`${ai} sent back nothing.`);
+      const by = answeredBy(ai);
+      if (i) logJob(db.job && db.job.id === job.id ? db.job : job, `${step.ai} couldn't do the ${step.agent}'s turn, so ${by} did it. ${short(why, 160)}`);
+      return { ...got, by: byLine(by, step.ai) };
+    } catch (e) {
+      if (signal.aborted) throw e;
+      why = e instanceof TypeError ? 'The AI could not be reached. Check the Wi-Fi.' : e.message;
+      if (i < ways.length - 1) say(`${ai} couldn't do it, so somebody else is trying.`);
+    }
+  }
+  const now = db.job && db.job.id === job.id && currentSteps().find(s => s.agent === step.agent && s.task === step.task);
+  if (now) {
+    now.trouble = why; // stays on the page, because the message at the bottom goes away
+    logJob(db.job, `${step.agent}'s turn stopped. ${short(why, 200)}`);
+    save();
+  }
+  throw new Error(why || `Nobody could do the ${step.agent}'s turn.`);
+}
+const myTurns = () => (db.job && isHeld(db.job) ? [] : currentSteps()).filter(s => jobDoes(s.ai));
 async function runTeam() {
   const id = db.job.id,
     here = () => db.job && db.job.id === id, // syncing can swap it for a new copy
@@ -338,10 +383,9 @@ async function runTeam() {
       say(now.length > 1 ? `${names(now)} are working at the same time.` : `${now[0].agent} is working.`);
       const results = await Promise.allSettled(
         now.map(async step => {
-          const { text, links } = await answerFor(step, me.signal);
+          const { text, links, by } = await doTurn(step, me.signal);
           if (!here()) return;
-          if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
-          if (!accept(step, text, answeredBy(step.ai), links) && ++tries > 1)
+          if (!accept(step, text, by, links) && ++tries > 1)
             throw new Error("I couldn't read the boss's plan, even after asking twice. What came back is on the project's page.");
         })
       );
@@ -515,6 +559,20 @@ function agentTurn(step, several, auto) {
     )
   );
 }
+// For when the turn belongs to an AI that can't answer by itself, like Claude
+const standInRow = () =>
+  h(
+    'button',
+    {
+      className: 'solid',
+      onclick: () => {
+        db.job.standIn = true;
+        save();
+        carryOn();
+      }
+    },
+    `Let ${standsIn() === 'My PC' ? 'my PC' : standsIn()} stand in, so nobody waits for you`
+  );
 function turn(active) {
   const { steps } = db.job,
     step = active[0],
@@ -558,6 +616,8 @@ function turn(active) {
       .reverse()
       .map(s => answerBox(s))
   ];
+  const trouble = active.filter(s => s.trouble);
+  const who = [...new Set(mine.map(s => (orCan(s.ai) ? s.ai : byLine(brain() || standsIn(), s.ai))))].map(x => x.replace(/^My PC/, 'my PC')).join(' and ');
   const auto = !mine.length
     ? []
     : running
@@ -566,7 +626,7 @@ function turn(active) {
           h(
             'p',
             { className: 'working' },
-            `${[...new Set(mine.map(s => (orCan(s.ai) ? s.ai : brain())))].join(' and ')} ${mine.length > 1 ? 'are doing these together' : 'is doing this one'}`
+            `${who} ${mine.length > 1 ? 'are doing these together' : 'is doing this one'}`
           ),
           soft('Big jobs can take a few minutes.'),
           h('button', { className: 'quiet', onclick: stopTeam }, 'Stop here')
@@ -575,13 +635,15 @@ function turn(active) {
           h(
             'button',
             { className: 'solid', onclick: runTeam },
-            `Let ${[...new Set(mine.map(s => (orCan(s.ai) ? s.ai : brain())))].map(x => (x === 'My PC' ? 'my PC' : x)).join(' and ')} do ${mine.length > 1 ? 'these' : 'this'}`
+            trouble.length ? 'Try again' : `Let ${who} do ${mine.length > 1 ? 'these' : 'this'}`
           ),
           soft('Or do it by hand:'),
           ...mine.map(s => agentTurn(s, several, true))
         ];
   return [
     top,
+    ...(running ? [] : trouble.map(s => h('p', { className: 'trouble' }, h('b', null, `${s.agent} stopped. `), s.trouble))),
+    ...(!running && others.length && standsIn() ? [standInRow()] : []),
     ...auto,
     ...others.map(s => agentTurn(s, several, false)),
     brain()

@@ -101,6 +101,21 @@ const briefLines = j =>
   Object.keys(BRIEF_PARTS)
     .filter(k => j.launch && j.launch.brief[k])
     .map(k => h('p', null, h('b', null, BRIEF_PARTS[k] + '. '), j.launch.brief[k]));
+// Who in the plan can't answer by themselves, and whether somebody stands in for them
+function standInTick(job, turns) {
+  const ais = [...new Set(turns.map(s => s.ai).filter(ai => !doesItself(ai)))];
+  if (!ais.length) return [];
+  if (!standsIn()) return [soft(`${ais.join(' and ')} can't answer by themselves here, so you would copy those turns across. A free Gemini key in Settings fixes that.`)];
+  const box = h('input', {
+    type: 'checkbox',
+    checked: job.standIn !== false,
+    onchange: () => {
+      job.standIn = box.checked;
+      save();
+    }
+  });
+  return [h('label', { className: 'tick' }, box, ` Let ${standsIn() === 'My PC' ? 'my PC' : standsIn()} stand in for ${ais.join(' and ')}, so it runs by itself. Untick it to copy those turns across by hand.`)];
+}
 function launchPanel() {
   const job = db.job,
     turns = job.steps.filter(s => !s.kind),
@@ -113,6 +128,7 @@ function launchPanel() {
     h('h2', null, 'Who does what'),
     ...turns.map(s => h('p', { className: 'soft' }, h('b', null, s.agent), s.temp ? ' (just for this project)' : null, ' ' + s.task)),
     soft(`That is ${plural(turns.length + 1, 'more message')}, counting the boss at the end.${job.type === 'answer' ? '' : ` Pixel's test is free. If something breaks, the team fixes it by itself, which is up to ${FIXES} more.`}${turns.some(canLook) ? ' Looking for web pages is one small extra each time.' : ''}`),
+    ...standInTick(job, turns),
     h('button', { className: 'solid', onclick: approvePlan }, 'Start the work'),
     change,
     h(

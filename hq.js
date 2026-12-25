@@ -109,7 +109,7 @@ function doingNow(a) {
     if (isHeld(j)) continue;
     const step = turnsNow(j).find(s => (s.kind ? 'Boss' : s.agent) === a.name);
     if (!step) continue;
-    if (isWorkingOn(j) && doesItself(step.ai)) return { on: true, text: step.kind === 'plan' ? 'Planning' : step.kind ? 'Finishing it' : 'Working', job: j, step };
+    if (isWorkingOn(j) && jobDoes(step.ai, j)) return { on: true, text: step.kind === 'plan' ? 'Planning' : step.kind ? 'Finishing it' : 'Working', job: j, step };
     return { text: 'Waiting for you', job: j, step };
   }
   if (m && !meetingBusy && nextUp(m) === a) return { text: 'Waiting for you', meeting: true };
@@ -127,7 +127,7 @@ function needsMe() {
       continue;
     }
     const turns = turnsNow(j),
-      hand = turns.filter(s => !doesItself(s.ai));
+      hand = turns.filter(s => !jobDoes(s.ai, j));
     for (const s of hand) add(`Get ${nameOfRole(s.agent)}'s answer from ${s.ai}`, projectName(j), open, 'Do it now', j.id);
     if (hand.length < turns.length && !isWorkingOn(j))
       add(`Let ${turns.filter(s => !hand.includes(s)).map(s => nameOfRole(s.agent)).join(' and ')} carry on`, projectName(j), open, 'Open it', j.id);

@@ -84,7 +84,37 @@ const orMaker = id => {
   return OR_NAMES[v] || firstUpper(v.replace(/-ai$/, ''));
 };
 let orLast = ''; // the model that gave the last answer
-async function askOpenRouter(ai, prompt, signal) {
+// Reads an answer as it's written. alive is called whenever more of it arrives
+async function readOpenRouter(r, alive) {
+  const clean = t => t.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+  if (!/event-stream/.test(r.headers.get('content-type') || '')) {
+    const c = (await r.json()).choices?.[0] || {};
+    return { text: clean(c.message?.content || ''), cut: c.finish_reason === 'length' };
+  }
+  const reader = r.body.getReader(),
+    words = new TextDecoder();
+  let left = '',
+    text = '',
+    cut = false,
+    error = '';
+  for (;;) {
+    const { done, value } = await reader.read(),
+      lines = (left + (done ? words.decode() + '\n' : words.decode(value, { stream: true }))).split(/\r?\n/);
+    left = lines.pop();
+    for (const line of lines) {
+      if (!line.startsWith('data:') || line.includes('[DONE]')) continue; // the rest only says it's waiting
+      const j = JSON.parse(line.slice(5)),
+        c = j.choices?.[0] || {};
+      if (j.error) error = j.error.message || 'it stopped half way';
+      if (c.delta && (c.delta.content || c.delta.reasoning)) alive();
+      text += c.delta?.content || '';
+      if (c.finish_reason === 'length') cut = true;
+    }
+    if (done) return { text: clean(text), cut, error };
+  }
+}
+// most is how long one model may take in all. While it's still writing it isn't stuck, so a job allows longer.
+async function askOpenRouter(ai, prompt, signal, most = 50000) {
   const all = await orFreeModels(signal),
     own = all.filter(id => OR_AIS[ai].test(id)).slice(0, 3),
     // If that AI has no free model today, a different free AI answers, so it's still a real second opinion
@@ -94,10 +124,15 @@ async function askOpenRouter(ai, prompt, signal) {
     why = '';
   for (const model of models) {
     if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
-    // Free models can hang, so each one gets 50 seconds before the next is tried
+    // Free models can hang. One that writes nothing for a while is left, and the next is tried
     const one = new AbortController(),
       quit = () => one.abort(),
-      timer = setTimeout(quit, 50000);
+      timer = setTimeout(quit, most);
+    let quiet = setTimeout(quit, 50000);
+    const alive = () => {
+      clearTimeout(quiet);
+      quiet = setTimeout(quit, 30000);
+    };
     signal.addEventListener('abort', quit);
     let r, text;
     try {
@@ -109,7 +144,7 @@ async function askOpenRouter(ai, prompt, signal) {
         Authorization: 'Bearer ' + keys.openrouter,
         'X-Title': 'Homebase'
       },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: prompt }] })
+        body: JSON.stringify({ model, stream: true, messages: [{ role: 'user', content: prompt }] })
       });
       if (r.status === 401) throw new Error('OpenRouter did not accept the key. Check it in Settings.');
       if (!r.ok) {
@@ -118,7 +153,16 @@ async function askOpenRouter(ai, prompt, signal) {
         if (r.status === 429 || r.status >= 500) busy = true;
         continue;
       }
-      text = ((await r.json()).choices?.[0]?.message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
+      const got = await readOpenRouter(r, alive);
+      text = got.text;
+      if (got.cut) {
+        why = `${model} stopped before the end`;
+        text = '';
+      } else if (got.error) {
+        why = got.error;
+        busy = true;
+        text = '';
+      }
     } catch (e) {
       if (signal.aborted) throw e;
       if (e.name !== 'AbortError') throw e;
@@ -127,6 +171,7 @@ async function askOpenRouter(ai, prompt, signal) {
       continue;
     } finally {
       clearTimeout(timer);
+      clearTimeout(quiet);
       signal.removeEventListener('abort', quit);
     }
     if (text) {
@@ -154,7 +199,7 @@ const wait = (ms, signal) =>
 
 // Reads an answer as it's being written. onText gets everything so far, each time more arrives.
 // If nothing comes for 20 seconds, it gives up on that model.
-async function readStream(r, onText, one, signal) {
+async function readStream(r, onText, one, signal, silence = 20000) {
   const reader = r.body.getReader(),
     words = new TextDecoder(),
     quit = () => one.abort();
@@ -165,7 +210,7 @@ async function readStream(r, onText, one, signal) {
   if (signal && signal.aborted) quit();
   try {
     for (;;) {
-      timer = setTimeout(quit, 20000);
+      timer = setTimeout(quit, silence);
       const { done, value } = await reader.read();
       clearTimeout(timer);
       const lines = (left + (done ? words.decode() + '\n' : words.decode(value, { stream: true }))).split(/\r?\n/);
@@ -223,7 +268,7 @@ async function askGemini(prompt, signal, opts = {}) {
     if (r.ok && opts.onText) {
       let text;
       try {
-        text = await readStream(r, opts.onText, one, signal);
+        text = await readStream(r, opts.onText, one, signal, opts.silence);
       } catch (e) {
         if (signal && signal.aborted) throw e;
         busy = true; // it stopped half way, so try the next one
@@ -300,7 +345,7 @@ async function ask(prompt, signal, ai, limitMs = TOO_LONG, opts) {
       limit.signal.addEventListener('abort', () => fail(new DOMException('Stopped', 'AbortError')))
     );
     return await Promise.race([
-      orCan(ai) ? askOpenRouter(ai, prompt, limit.signal) : askNow(prompt, limit.signal, opts),
+      orCan(ai) ? askOpenRouter(ai, prompt, limit.signal, limitMs > TOO_LONG ? 4 * 60000 : undefined) : askNow(prompt, limit.signal, opts),
       stopped
     ]);
   } catch (e) {
@@ -346,7 +391,7 @@ function brainSettings() {
   const jobs = h(
     'select',
     null,
-    h('option', { value: '', selected: !keys.all }, 'Only its own jobs'),
+    h('option', { value: '', selected: !keys.all }, 'Its own jobs, and standing in on projects'),
     h('option', { value: 'all', selected: keys.all }, "Everyone's jobs")
   );
   const gem = h(
