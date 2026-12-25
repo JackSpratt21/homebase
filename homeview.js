@@ -156,7 +156,12 @@ function drawHomeView(view) {
       svgEl('rect', { ...whole, class: 'dull', fill: '#0c1420' })
     );
   // No internet, so the frame is empty, and it looks again every minute
-  photo.addEventListener('error', () => setTimeout(() => photo.isConnected && photo.setAttribute('href', v.src), 60000));
+  photo.style.display = 'none';
+  photo.addEventListener('load', () => (photo.style.display = ''));
+  photo.addEventListener('error', () => {
+    photo.style.display = 'none';
+    setTimeout(() => photo.isConnected && photo.setAttribute('href', v.src), 60000);
+  });
   credit.textContent = `On the wall: ${v.name}. Photo: ${v.credit}`;
   credit.href = v.link;
   // The window and the photo open the big window
