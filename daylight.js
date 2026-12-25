@@ -127,7 +127,7 @@ function daylightSettings() {
     'div',
     null,
     h('h2', null, 'Daylight'),
-    soft(`The sky behind the orbit follows the real sun in ${db.settings.town}, and says how much light is left. The redesigned pages don't have it. For this device only.`),
+    soft(`The sky behind the orbit follows the real sun in ${db.settings.town}, and says how much light is left. Only phones have the orbit as their home screen. For this device only.`),
     h('label', { className: 'tick' }, on, 'Show the sky behind the orbit')
   );
 }

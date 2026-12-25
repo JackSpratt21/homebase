@@ -51,6 +51,7 @@ const FILES = [
   'tour.js',
   'jar.js',
   'views.js',
+  'homeview.js',
   'window.js',
   'games.js',
   'app.js',

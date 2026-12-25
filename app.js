@@ -278,7 +278,7 @@ function morning() {
   db.lastMorning = dayKey();
   save();
   if (route().page !== 'home') go('home');
-  if (lookReady()) return setTimeout(() => say(text), 60); // a redesign has no dots to light up
+  if (lookReady() || isWide()) return setTimeout(() => say(text), 60); // only the orbit has dots to light up
   const light = () => {
     if (!sky || route().page !== 'home') return setTimeout(light, 50);
     say(text);
