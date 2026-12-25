@@ -294,8 +294,7 @@ function endCall() {
   if (el) el.remove();
   setTimeout(() => say(why || (spoke ? 'Call over. What was said is written down here.' : 'Call over.')), 60);
   if (!spoke) return;
-  if (route().page === 'office') draw();
-  else go('office');
+  go('office', 'room');
   notesAfter(topics);
 }
 
