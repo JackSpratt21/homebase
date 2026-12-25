@@ -71,8 +71,7 @@ function readStranger(raw, sex) {
     speaker: onePick(voices.length ? voices : SPARE.filter(v => v[1] === sex))[0],
     brief: `${age ? `Aged ${age}. ` : ''}${line} ${text(r.life, 500)} On the phone: ${text(r.way, 120) || 'plain and friendly'}.`,
     hello,
-    bye: text(r.bye, 200) || 'Right, I’ll leave you to it. Mind yourselves.',
-    face: strangerFace(sex, age)
+    bye: text(r.bye, 200) || 'Right, I’ll leave you to it. Mind yourselves.'
   };
 }
 async function findStranger(who, signal) {
@@ -153,13 +152,13 @@ async function strangerAtDoor(id) {
   }
   if (!arriving) return;
   call.guest = arriving;
-  drawFaces();
+  showCallTv();
   await sayLines([{ agent: arriving, text: arriving.hello, ai: arriving.helloBy, off: !db.meeting }], id);
 }
 function strangerGone() {
   call.guest = null;
   call.leaving = false;
-  drawFaces();
+  showCallTv();
   showCall();
 }
 
@@ -186,34 +185,6 @@ ${before.length ? `\nSince then:\n${before.join('\n')}\n` : ''}
 Answer in one or two sentences, 40 words at most, as yourself. Be honest, and don't agree just to be nice. ${CALL_STYLE} Reply with only the words you say.`;
 
 /* ----- On the screen ----- */
-// A little drawn face, so you can see at a glance who isn't on the team
-function strangerFace(sex, age) {
-  const skin = onePick(['#f0c4a0', '#e6b48c', '#d9a077', '#a8714b', '#7a4e34']),
-    hair = age > 58 ? onePick(['#c9ccd1', '#9aa0a8', '#e4e2dc']) : onePick(['#3a2a20', '#6b4428', '#a8632f', '#1f1c1f', '#c99b58']),
-    top = onePick(['#4f6f45', '#3f5f86', '#84505e', '#7b6a42', '#54508a']),
-    hat = Math.random() < 0.3 ? onePick(['#6d5a43', '#46566b', '#7d3f3f']) : '',
-    long = sex === 'f' && Math.random() < 0.65,
-    beard = sex === 'm' && age > 24 && Math.random() < 0.4;
-  return `<svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#16281f"/>${
-    long ? `<path d="M17 30a15 16 0 0 1 30 0v16H17z" fill="${hair}"/>` : ''
-  }<path d="M8 66a24 18 0 0 1 48 0z" fill="${top}"/><rect x="27" y="38" width="10" height="12" rx="4" fill="${skin}"/><ellipse cx="32" cy="30" rx="12" ry="14" fill="${skin}"/>${
-    beard ? `<path d="M20 31q2 5 6 4 6-2 12 0 4 1 6-4 0 15-12 15T20 31z" fill="${hair}"/>` : ''
-  }<path d="M19 29q0-15 13-15t13 15q-3-8-8-9-9 1-14 0-3 3-4 9z" fill="${hair}"/>${
-    hat ? `<path d="M19 22q0-12 13-12t13 12z" fill="${hat}"/><rect x="14" y="20" width="36" height="4" rx="2" fill="${hat}"/>` : ''
-  }<circle cx="27.5" cy="30" r="1.6" fill="#14181c"/><circle cx="36.5" cy="30" r="1.6" fill="#14181c"/><path d="M28 37q4 2.6 8 0" fill="none" stroke="#7d3b34" stroke-width="1.6" stroke-linecap="round"/></svg>`;
-}
-function strangerCaller(g) {
-  const face = h('span', { className: 'face' });
-  face.innerHTML = g.face; // only what strangerFace drew, nothing an AI wrote
-  return h(
-    'div',
-    { className: 'caller stranger', 'data-who': g.name },
-    face,
-    h('b', null, g.person),
-    h('span', { className: 'soft' }, 'Stranger'),
-    h('span', { className: 'soft' }, g.ai)
-  );
-}
 const strangerTitle = g => `${g.person}${g.age ? `, ${g.age}` : ''}${g.line ? ` · ${g.line}` : ''}`;
 const strangerRow = () => h('div', { className: 'call-invite', hidden: true });
 const strangerButton = () => h('button', { className: 'invite', id: 'callStranger' });
