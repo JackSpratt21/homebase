@@ -329,7 +329,7 @@ function draw(keep) {
   sky = null;
   view.textContent = '';
   document.body.className = document.body.className.replace(/\blook\S*/g, '').trim();
-  document.body.classList.remove('daylight');
+  document.body.classList.remove('daylight', 'bright');
   document.body.classList.toggle(
     'in-app',
     r.page === 'app' || r.page === 'solo' || (r.page === 'demo' && !!db.notes[r.title])

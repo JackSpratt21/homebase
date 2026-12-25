@@ -6160,7 +6160,6 @@ body.night .daylight-sky {
 .hv {
   position: absolute;
   inset: 0;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
   padding: 10px 28px 4px;
@@ -6170,15 +6169,16 @@ body.night .daylight-sky {
     0 1px 6px #000,
     0 0 2px #000;
 }
+/* Behind the bar at the bottom too */
 .hv-room,
 .hv-shade {
-  position: absolute;
+  position: fixed;
   inset: 0;
   width: 100%;
   height: 100%;
 }
 .hv-shade {
-  background: linear-gradient(#0000 55%, #0b0906b8 82%, #05080f);
+  background: linear-gradient(#0000 55%, #0b0906c4 84%, #0b0906e6);
   pointer-events: none;
 }
 .hv-top,
@@ -6274,11 +6274,40 @@ body.night .daylight-sky {
   font-size: 16px;
   text-shadow: inherit;
 }
+body:has(.hv) #strip {
+  position: relative;
+  z-index: 1;
+  background: var(--space);
+}
+/* Dark writing while the room is bright */
+.bright .hv,
+.bright .dock {
+  --ink: #1d2226;
+  --soft: #343b40;
+  --blue: #1d5a8c;
+  --green: #1f6b43;
+  --first: #8f3200;
+  color: var(--ink);
+  text-shadow: none;
+}
+.bright .hv-shade {
+  background: linear-gradient(#f3efe900 58%, #f3efe9d9 72%, #f3efe9d9);
+}
+.bright .hv-parts button {
+  border-color: #1d222680;
+}
+.bright .hv-parts .soon {
+  border-color: #a23a00;
+}
+/* The radio's strip pushes the writing up */
+.bright:has(#strip:not([hidden])) .hv-shade {
+  background: linear-gradient(#f3efe900 42%, #f3efe9d9 58%, #f3efe9d9);
+}
 body.night .hv {
   --soft: #75685d;
 }
 body.night .hv-shade {
-  background: #030406c4;
+  background: #030406a8;
 }
 body.night .hv-parts button {
   border-color: #ffffff2e;
