@@ -48,6 +48,7 @@ const FILES = [
   'interview.js',
   'vote.js',
   'bets.js',
+  'data.js',
   'sync.js',
   'lookup.js',
   'voice.js',

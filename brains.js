@@ -146,6 +146,7 @@ async function askOpenRouter(ai, prompt, signal, most = 50000) {
       },
         body: JSON.stringify({ model, stream: true, messages: [{ role: 'user', content: prompt }] })
       });
+      if (r.ok || isBusy(r)) countMessage(ai, isBusy(r));
       if (r.status === 401) throw new Error('OpenRouter did not accept the key. Check it in Settings.');
       if (!r.ok) {
         // This model can't take it right now (busy, gone, or not allowed), so try the next one
@@ -227,6 +228,29 @@ async function readStream(r, onText, one, signal, silence = 20000) {
   }
 }
 
+// Counts each message for the data centre: how many every AI answered, and how many it turned away.
+// Each device keeps its own count for the day, so two devices never overwrite each other.
+let countTimer = null;
+function countMessage(ai, turnedAway) {
+  let device = '';
+  try {
+    device = localStorage.getItem(KEY + '-device') || '';
+    if (!device) localStorage.setItem(KEY + '-device', (device = Math.random().toString(36).slice(2, 8)));
+  } catch (e) {
+    return; // storage is blocked, so nothing is saved anyway
+  }
+  const day = dayKey(),
+    id = `s${day}-${device}`;
+  db.facts = db.facts || [];
+  let today = db.facts.find(f => f.id === id);
+  if (!today) db.facts.unshift((today = { id, kind: 'sent', day, ai: {} }));
+  const n = (today.ai[ai] = today.ai[ai] || [0, 0]);
+  n[turnedAway ? 1 : 0]++;
+  clearTimeout(countTimer);
+  countTimer = setTimeout(save, 3000);
+}
+const isBusy = r => r.status === 429 || r.status >= 500;
+
 // opts: models, perModel, tools, json, whole, think ('low' answers sooner) and onText (see readStream)
 async function askGemini(prompt, signal, opts = {}) {
   let busy = false;
@@ -265,6 +289,7 @@ async function askGemini(prompt, signal, opts = {}) {
       clearTimeout(timer);
       if (signal) signal.removeEventListener('abort', quit);
     }
+    if (r.ok || isBusy(r)) countMessage('Gemini', isBusy(r));
     if (r.ok && opts.onText) {
       let text;
       try {
@@ -324,6 +349,7 @@ async function askPC(prompt, signal) {
   if (r.status === 404) throw new Error(`Ollama does not have a model called ${keys.pc}.`);
   if (r.status === 403)
     throw new Error('Ollama is blocking this website. It needs the OLLAMA_ORIGINS setting.');
+  if (r.ok) countMessage('My PC');
   if (!r.ok) throw new Error(`Ollama had a problem (${r.status}).`);
   return ((await r.json()).message?.content || '').replace(/<think>[\s\S]*?<\/think>/g, '').trim();
 }

@@ -6701,35 +6701,6 @@ body.night .hv-shade {
 .trial > p {
   grid-column: 1 / -1;
 }
-.bars button {
-  display: grid;
-  grid-template-columns: minmax(90px, 230px) minmax(0, 1fr) 34px;
-  gap: 14px;
-  align-items: center;
-  width: 100%;
-  min-height: 40px;
-  text-align: left;
-}
-.bars span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--soft);
-}
-.bars i {
-  display: block;
-  border-left: 1px solid var(--ring);
-}
-.bars u {
-  display: block;
-  height: 14px;
-  border-radius: 0 4px 4px 0;
-  background: var(--blue);
-}
-.bars b {
-  font-weight: 500;
-  text-align: right;
-}
 .lesson {
   display: flex;
   align-items: center;
@@ -6764,10 +6735,291 @@ body.night .hv-shade {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.bars + h2,
 .hq-page details + h2,
 .lesson + h2,
 .tiles + h2,
 .change-card + h2 {
   margin-top: 26px;
+}
+
+/* ----- The data centre (data.js): a wall of charts about the team, and a big one ----- */
+.dc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 20px;
+}
+.page.dc h1 {
+  margin: 16px 0 8px;
+}
+.dc-range {
+  display: flex;
+  gap: 2px;
+}
+.dc-range button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 5px;
+  color: var(--soft);
+  font-size: 16px;
+}
+.dc-range .on {
+  background: var(--line);
+  color: var(--ink);
+}
+.dc-wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px 28px;
+  margin-top: 10px;
+}
+.dc-tile {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.3;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.dc-name {
+  font-size: 17px;
+  color: var(--soft);
+}
+.dc-top {
+  color: var(--soft);
+  font-size: 15px;
+}
+.dc-top b {
+  font-size: 28px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-right: 4px;
+}
+.dc-plot {
+  display: block;
+  width: 100%;
+  margin-top: auto;
+  padding-top: 8px;
+}
+.dc svg {
+  display: block;
+  max-width: 100%;
+}
+.dc svg text {
+  fill: var(--soft);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.dc svg .grid {
+  stroke: var(--line);
+}
+.dc svg .hit {
+  fill: transparent;
+  cursor: pointer;
+}
+.dc svg .dim {
+  opacity: 0.4;
+}
+.dc-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.dc-key i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.dc-list {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  min-height: 142px;
+}
+.dc-list > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+.dc-list i {
+  position: relative;
+  height: 14px;
+}
+.dc-list u {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+.dc-list.minus u[style*='right'] {
+  border-radius: 4px 0 0 4px;
+}
+.dc-list.minus i::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--ring);
+}
+.dc-list b {
+  font-weight: 500;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dc-list em {
+  font-style: normal;
+  font-size: 15px;
+  color: var(--soft);
+}
+.dc-quiet {
+  margin-top: 30px;
+}
+.dc-quiet p {
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.dc-quiet b {
+  font-weight: 500;
+  margin-right: 8px;
+}
+.dc-one {
+  display: grid;
+  grid-template-columns: 218px minmax(0, 1fr);
+  gap: 36px;
+}
+.dc-one nav {
+  padding-top: 14px;
+}
+.dc-one nav button {
+  display: block;
+  width: calc(100% + 24px);
+  min-height: 44px;
+  margin: 0 -12px;
+  padding: 6px 12px;
+  text-align: left;
+  line-height: 1.3;
+  border-radius: 6px;
+}
+.dc-one nav .on {
+  background: var(--line);
+}
+.dc-one section > .dc-top {
+  font-size: 18px;
+}
+.dc-one section > .dc-top b {
+  font-size: 48px;
+  font-weight: 300;
+  line-height: 1.15;
+}
+.dc-big-plot {
+  margin-top: 12px;
+}
+.dc-big-plot .dc-list {
+  gap: 14px;
+  min-height: 0;
+}
+.dc-big-plot .dc-list > span,
+.dc-more .dc-list > span {
+  grid-template-columns: 170px minmax(0, 1fr) 44px;
+  font-size: 17px;
+}
+.dc-big-plot .dc-list i {
+  height: 20px;
+}
+.dc-more .dc-list {
+  min-height: 0;
+  margin-bottom: 14px;
+}
+.dc-one section > .soft {
+  margin-top: 14px;
+}
+.dc-one h1 {
+  font-size: 28px;
+}
+.dc-said {
+  min-height: 1.6em;
+  margin-top: 6px;
+  font-size: 18px;
+}
+.dc-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 14px 24px;
+  margin: 18px 0;
+}
+.dc-stats b {
+  font-size: 22px;
+  font-weight: 500;
+}
+.dc-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.dc-table th,
+.dc-table td {
+  padding: 7px 10px 7px 0;
+  text-align: left;
+  font-weight: 400;
+  border-bottom: 1px solid var(--line);
+}
+.dc-table th {
+  color: var(--soft);
+}
+.night .dc svg,
+.night .dc-list u,
+.night .dc-key i {
+  filter: brightness(0.6);
+}
+@media (max-width: 900px) {
+  .dc-wall {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .dc-wall,
+  .dc-one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dc-one {
+    gap: 0;
+  }
+  .dc-one nav button:not(.quiet) {
+    display: none;
+  }
+  .dc-range button {
+    padding: 0 10px;
+  }
+  .dc-big-plot .dc-list > span,
+  .dc-more .dc-list > span {
+    grid-template-columns: 120px minmax(0, 1fr) 38px;
+  }
+}
+/* Six tabs and five buttons still fit on one line on the iPad */
+@media (min-width: 1000px) and (max-width: 1100px) {
+  .hq-top {
+    column-gap: 8px;
+  }
+  .hq-top nav {
+    gap: 14px;
+  }
+  .hq-top nav button {
+    font-size: 17.5px;
+  }
+  .hq-top > div {
+    gap: 6px;
+  }
+  .hq-top .hq-button {
+    padding: 0 12px;
+  }
 }

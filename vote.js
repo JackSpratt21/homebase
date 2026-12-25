@@ -71,6 +71,7 @@ async function quickGemini(prompt, shape, part, signal) {
           generationConfig: { responseMimeType: 'application/json', responseJsonSchema: shape }
         })
       });
+      if (r.ok || isBusy(r)) countMessage('Gemini', isBusy(r));
       if (!r.ok) continue;
       const reader = r.body.getReader(),
         words = new TextDecoder();

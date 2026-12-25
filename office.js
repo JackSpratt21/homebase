@@ -465,6 +465,7 @@ function drawOffice(view, part) {
   if (part === 'doing') return drawDoing(view);
   if (/^portfolio(\/|$)/.test(part)) return drawPortfolio(view, part.slice(10));
   if (part === 'diary') return drawDiary(view);
+  if (/^data(\/|$)/.test(part)) return drawData(view, part.slice(5));
   if (part !== 'room') return drawFloor(view);
   const m = db.meeting;
   wasInOffice = true;

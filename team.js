@@ -337,6 +337,7 @@ function accept(step, text, by, links, took) {
     readReuse(job, text);
   }
   step.out = text;
+  step.at = Date.now();
   delete step.trouble;
   if (by) step.by = by;
   if (links) step.links = links;

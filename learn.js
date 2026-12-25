@@ -364,26 +364,13 @@ function changeCard(p) {
 }
 
 /* ----- How the team is doing ----- */
-// One colour, because it's one kind of thing, and the number is always written
-function bars(rows, unit) {
-  const most = Math.max(1, ...rows.map(r => r.n));
-  return h(
-    'div',
-    { className: 'bars' },
-    ...rows.map(r => h('button', { title: r.tip || `${r.name}: ${plural(r.n, unit)}`, onclick: r.open }, h('span', null, r.name), h('i', null, h('u', { style: `width:${(r.n / most) * 100}%` })), h('b', null, String(r.n))))
-  );
-}
 function drawDoing(view) {
   wasInOffice = true;
   const waiting = waitingChanges(),
     done = allJobs().filter(j => !openStep(j) && j.stage !== 'dropped'),
-    tested = done.filter(j => (j.tests || []).length).sort((a, b) => (b.at || 0) - (a.at || 0)),
-    clean = tested.filter(j => !j.tests[0].problems.length).length,
-    turns = done.flatMap(j => j.steps.filter(s => s.out && !s.outside)),
     reports = done.filter(j => j.review).sort((a, b) => b.review.day.localeCompare(a.review.day)),
     recent = done.filter(j => j.steps.length > 1).sort((a, b) => lastMoved(b) - lastMoved(a)).slice(0, 5),
     unused = recent.length >= 5 ? db.agents.filter(a => a.name !== 'Tester' && !recent.some(j => j.steps.some(s => s.agent === a.name && s.out))) : [],
-    tile = (n, text) => h('div', { className: 'tile' }, h('b', null, String(n)), h('span', null, text)),
     lessons = db.lessons || [];
   view.append(
     h(
@@ -393,13 +380,8 @@ function drawDoing(view) {
       h('button', { className: 'quiet', onclick: () => go('office', 'command') }, '‹ Command'),
       h('h1', null, 'How the team is doing'),
       ...(waiting.length ? [h('h2', { className: 'asks' }, 'Waiting for your yes'), ...waiting.map(changeCard)] : []),
-      done.length
-        ? h('div', { className: 'tiles' }, tile(done.length, 'projects done'), tile(tested.length ? `${clean} of ${tested.length}` : '0', 'passed Pixel first time'), tile(done.reduce((n, j) => n + (j.steps.filter(s => s.fix).length || 0), 0), 'fixes after a test'), tile(turns.filter(s => s.by && /, for /.test(s.by)).length, `of ${turns.length} turns by a stand-in`), tile(lessons.filter(l => !l.off).length, 'lessons in use'))
-        : soft('This fills in once the team has finished a project.'),
-      tested.length ? h('h2', null, 'Problems in the first test, newest project first') : null,
-      tested.length ? bars(tested.slice(0, 10).map(j => ({ name: (j.delivered || {}).name || projectName(j, 34), n: j.tests[0].problems.length, open: () => openProject(j.id) })), 'problem') : null,
-      turns.length ? h('h2', null, 'Turns done by each person') : null,
-      turns.length ? bars(everyone().map(a => ({ name: callName(a), n: turnsBy(a.name).length, open: () => go('person', a.name) })).filter(x => x.n).sort((a, b) => b.n - a.n), 'turn') : null,
+      h('button', { className: 'quiet', onclick: () => goData('') }, 'See the numbers in the data centre ›'),
+      done.length ? null : soft('This fills in once the team has finished a project.'),
       unused.length ? h('p', { className: 'soft' }, `Not needed in the last 5 projects: ${unused.map(callName).join(', ')}. That isn't a mark against them. If it stays that way, their role might need widening.`) : null,
       reports.length ? h('h2', null, `${callName(db.boss)}'s reports`) : null,
       ...reports.slice(0, 8).map(j => h('details', null, h('summary', null, `${(j.delivered || {}).name || projectName(j)}, ${shortDate(j.review.day)}`), reviewText(j))),
@@ -442,7 +424,7 @@ function drawDoing(view) {
           )
         )
       ),
-      soft('The numbers are counted from saved projects. The reports are Gemma’s opinion of real work.')
+      soft('The reports are Gemma’s opinion of real work.')
     )
   );
 }
