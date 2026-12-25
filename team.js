@@ -118,7 +118,7 @@ function messageFor(step) {
     const work = reuseCode(step) + (page ? `\n\nThe page as it is now:\n\n\`\`\`html\n${page}\n\`\`\`${outsideSince(db.job)}` : workBefore(step));
     return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}${learnedFor('Boss', goal)}\n\nThe job: ${goal}${step.ask ? '' : past}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'} Stay inside what I asked for.\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. ${CHECK_RULES}\n\nThen, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
   }
-  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}${learnedFor(step.agent, `${goal} ${step.task}`)}\n\nThe whole job: ${goal}${past}\n\n${step.from ? 'Your job now' : 'The boss wants you to'}: ${step.task}${reuseCode(step)}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${LINE_RULES}\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
+  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}${learnedFor(step.agent, `${goal} ${step.task}`)}\n\nThe whole job: ${goal}${past}\n\n${step.from ? 'Your job now' : 'The boss wants you to'}: ${step.task}${reuseCode(step)}${trialCode(step)}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${LINE_RULES}\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
 }
 
 // Reads the boss's plan. The usual line is "2. Coder: make the page", but it also takes people's names
@@ -255,7 +255,7 @@ function edit(agent) {
 function newJob() {
   const goal = h('textarea', { rows: db.jobDraft ? 10 : 5, placeholder: 'What do you want done?', value: db.jobDraft || '' }),
     suits = h('p', { className: 'soft' }),
-    type = h('select', null, ...Object.entries(KINDS).map(([v, text]) => h('option', { value: v }, text)));
+    type = h('select', null, ...Object.entries(KINDS).map(([v, text]) => h('option', { value: v, selected: v === (db.jobFrom || {}).type }, text)));
   goal.setAttribute('aria-label', 'The job');
   goal.oninput = () => {
     const t = goal.value.trim();
