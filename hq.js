@@ -137,6 +137,8 @@ function needsMe() {
       add(`Let ${turns.filter(s => !hand.includes(s)).map(s => nameOfRole(s.agent)).join(' and ')} carry on`, projectName(j), open, 'Open it', j.id);
   }
   if (db.job && !openStep(db.job) && !db.job.stage && !db.job.delivered && !running) add('Look at what the team made', projectName(db.job), () => openProject(db.job.id), 'See it');
+  const changes = waitingChanges().length;
+  if (changes) add(changes > 1 ? `Decide on ${changes} changes to the team` : 'Decide on a change to the team', 'From the last reports', () => go('office', 'doing'), 'See them');
   const m = db.meeting,
     next = m && !meetingBusy && nextUp(m);
   if (next) add(`${callName(next)} is next in the meeting`, titleOf(m), () => go('office', 'room'), 'Open it');
@@ -646,6 +648,7 @@ function drawPerson(view, role) {
             : soft('Nothing yet. It shows here once a project uses them.'),
         said.length ? h('h2', null, 'Last said in a meeting') : null,
         ...said.map(({ m, t }) => h('button', { className: 'said-last', onclick: () => openMeeting(m) }, h('span', null, short(plain(t.text), 200)), h('i', null, `${titleOf(m)}, ${shortDate(m.day)}`))),
+        ...(a === VISUALISER ? [] : growthPanel(a)),
         h('h2', null, `What ${name} is told to do`),
         h('p', null, a.brief),
         a === VISUALISER

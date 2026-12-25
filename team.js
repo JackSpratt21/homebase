@@ -110,15 +110,15 @@ function messageFor(step) {
   if (step.fix) return fixMessage(step);
   if (step.kind === 'plan') {
     const team = db.agents.filter(a => a.name !== 'Tester' || db.job.type === 'answer');
-    const list = team.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''} (${a.ai}): ${a.brief}`).join('\n');
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed: one or two turns for something small, and more than six only for something big.${db.job.type === 'answer' ? '' : ' Pixel opens and tests the finished page for free after your last turn, so give nobody that task.'}\n\n- If facts matter and we don't have them, send someone to find them before anything is built on them.\n- If a lot rests on one decision, have two people answer it separately under the same number, or have one argue against it before it is built.\n- If nobody on the team knows the subject, you can bring in a specialist for one task. Say what they know in brackets, like this: New Accessibility expert (screen readers and colour contrast): check the page\n- Stay inside what I asked for. If something extra would help, put it in Approach as a question for me.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}${reuseOffer(db.job)}${reused(db.job).length ? `\n\nThis builds on our finished ${reused(db.job).map(j => (j.delivered || {}).name || projectName(j)).join(' and ')}. The coder gets its code.` : ''}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
+    const list = team.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''}${a.title ? `, ${a.title}` : ''} (${a.ai}): ${a.brief}`).join('\n');
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}${learnedFor('Boss', goal)}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed: one or two turns for something small, and more than six only for something big.${db.job.type === 'answer' ? '' : ' Pixel opens and tests the finished page for free after your last turn, so give nobody that task.'}\n\n- If facts matter and we don't have them, send someone to find them before anything is built on them.\n- If a lot rests on one decision, have two people answer it separately under the same number, or have one argue against it before it is built.\n- If nobody on the team knows the subject, you can bring in a specialist for one task. Say what they know in brackets, like this: New Accessibility expert (screen readers and colour contrast): check the page\n- Stay inside what I asked for. If something extra would help, put it in Approach as a question for me.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}${playbookPrompt(db.job)}${reuseOffer(db.job)}${reused(db.job).length ? `\n\nThis builds on our finished ${reused(db.job).map(j => (j.delivered || {}).name || projectName(j)).join(' and ')}. The coder gets its code.` : ''}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
   }
   if (step.kind === 'review') {
     const page = step.ask && jobPage(db.job).html; // the keys are never in here
     const work = reuseCode(step) + (page ? `\n\nThe page as it is now:\n\n\`\`\`html\n${page}\n\`\`\`${outsideSince(db.job)}` : workBefore(step));
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}\n\nThe job: ${goal}${step.ask ? '' : past}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'} Stay inside what I asked for.\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. ${CHECK_RULES}\n\nThen, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}${learnedFor('Boss', goal)}\n\nThe job: ${goal}${step.ask ? '' : past}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'} Stay inside what I asked for.\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. ${CHECK_RULES}\n\nThen, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
   }
-  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}\n\nThe whole job: ${goal}${past}\n\n${step.from ? 'Your job now' : 'The boss wants you to'}: ${step.task}${reuseCode(step)}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${LINE_RULES}\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
+  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}${learnedFor(step.agent, `${goal} ${step.task}`)}\n\nThe whole job: ${goal}${past}\n\n${step.from ? 'Your job now' : 'The boss wants you to'}: ${step.task}${reuseCode(step)}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${LINE_RULES}\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
 }
 
 // Reads the boss's plan. The usual line is "2. Coder: make the page", but it also takes people's names
@@ -301,6 +301,7 @@ function newJob() {
           )
         ]
       : []),
+    startersRow(goal, type),
     goal,
     h('div', { className: 'form one' }, h('label', null, 'What should it be?', type)),
     suits,
@@ -843,6 +844,7 @@ function finished() {
       ...(boss ? [answerBox(boss, true)] : []),
       checkBox(job),
       warningBox(job),
+      reviewBox(job),
       ...changes,
       ...others
     ].filter(Boolean);
@@ -871,6 +873,7 @@ function finished() {
     h('div', { className: 'preview' }, preview),
     checkBox(job),
     warningBox(job),
+    reviewBox(job),
     ...(boss
       ? [
           h('h2', null, "The boss's verdict"),
@@ -940,6 +943,7 @@ function agentForm(agent) {
           s.agent = to;
           if (!s.out) s.ai = ai.value;
         });
+    if (!isNew && !helper) noteBrief(to, agent.brief, brief.value.trim());
     Object.assign(agent, {
       name: to,
       person: person.value.replace(/[:()*,]/g, '').trim(),
