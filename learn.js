@@ -146,14 +146,11 @@ async function reviewProject(id) {
   };
   redraw();
   try {
-    let r;
-    if (keys.gemini) r = await askJson(reviewPrompt(job), new AbortController().signal);
-    else r = JSON.parse(((await ask(reviewPrompt(job), new AbortController().signal, standsIn() || 'Gemini')).match(/\{[\s\S]*\}/) || ['null'])[0]);
-    if (!r) throw new Error('Gemma sent back a muddled report. Try again.');
+    const r = await askForJson(reviewPrompt(job));
     takeReview(id, r);
     say(`${callName(db.boss)} has written the report on ${(job.delivered || {}).name || projectName(job)}.`);
   } catch (e) {
-    say(e instanceof SyntaxError ? 'Gemma sent back a muddled report. Try again.' : e.message);
+    say(e.message);
   }
   reviewing = '';
   redraw();
