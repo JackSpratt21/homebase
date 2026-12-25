@@ -19,15 +19,26 @@ function logJob(job, text) {
 }
 function stateOf(j) {
   if (j.stage === 'dropped') return 'Abandoned';
+  if (j.delivered && !openStep(j)) return 'In the portfolio';
   if (!openStep(j)) return 'Finished';
   if (j.stage === 'paused') return 'Paused';
   if (waitsForMe(j)) return 'Waiting for your yes';
   const turns = j.steps.filter(s => !s.skipped);
   return `${turns.filter(s => s.out).length} of ${turns.length} turns done, ${openStep(j).agent} next`;
 }
+const FULL_ONES = 8; // the newest finished projects keep every version of their page
+// Pages are long and this device only has room for so much, so old projects keep just the last version
+function slimJob(j, i, all) {
+  if (!isOver(j) || j.slim || all.filter(isOver).indexOf(j) < FULL_ONES) return j;
+  const { html } = jobPage(j),
+    keep = [...j.steps].reverse().find(s => s.out && s.kind !== 'plan' && (findPage(s.out) || {}).html === html);
+  if (!html) return j;
+  return { ...j, slim: true, steps: j.steps.map(s => (s === keep || !s.out || s.kind === 'plan' || !findPage(s.out) ? s : { ...s, out: `${findPage(s.out).verdict.replace(/```\w*/g, '').trim()}\n(An earlier version of the page. Only the last one is kept.)` })) };
+}
 function keepJobs(list) {
   let over = 0;
-  return list.filter(j => !isOver(j) || ++over <= JOBS_KEPT);
+  // Finished projects in the portfolio always stay
+  return list.filter(j => !isOver(j) || j.delivered || ++over <= JOBS_KEPT).map(slimJob);
 }
 
 /* ----- Moving between them ----- */
@@ -47,8 +58,9 @@ function openJob(id) {
   draw();
 }
 // Puts the words in the box for a new project, and keeps the one that was open
-function draftJob(text, done) {
+function draftJob(text, done, from) {
   parkJob();
+  db.jobFrom = from || null;
   db.jobDraft = text;
   save();
   go('team');
@@ -66,7 +78,7 @@ function projectList() {
 }
 
 /* ----- The launch brief: it comes with the plan, so it costs no extra message ----- */
-const BRIEF_PARTS = { Result: 'What you get', Approach: 'How', Risks: 'What could go wrong', Unknown: "What we don't know yet", Needs: 'What I need from you' };
+const BRIEF_PARTS = { Result: 'What you get', Approach: 'How', Risks: 'What could go wrong', Unknown: "What we don't know yet", Needs: 'What I need from you', Reuse: 'Starts from' };
 const BRIEF_RULES = `Start with these five lines, one short sentence each:
 Result: what I will have at the end
 Approach: how the team will get there
@@ -76,7 +88,7 @@ Needs: anything you need from me first, or "nothing"`;
 function readBrief(text) {
   const brief = {};
   for (const line of text.split('\n')) {
-    const m = line.replace(/[*_#`]/g, '').match(/^\s*(?:[-•]\s*)?(Result|Approach|Risks?|Unknown|Needs)\s*:\s*(.+)$/i);
+    const m = line.replace(/[*_#`]/g, '').match(/^\s*(?:[-•]\s*)?(Result|Approach|Risks?|Unknown|Needs|Reuse)\s*:\s*(.+)$/i);
     if (!m) continue;
     const key = firstUpper(m[1].toLowerCase()).replace(/^Risk$/, 'Risks');
     if (!brief[key]) brief[key] = m[2].trim();
@@ -218,6 +230,15 @@ function handoverOf(job) {
     (jobPage(job).html ? '\n\nThere is a page that opens. It is saved with the project.' : '')
   );
 }
+// The files are only made when it's opened
+function folderHolder(job) {
+  const box = h('div');
+  setTimeout(() => {
+    const d = box.closest('details');
+    if (d) d.addEventListener('toggle', () => d.open && !box.firstChild && box.append(folderList(job)));
+  });
+  return box;
+}
 function projectTools() {
   const job = db.job,
     text = handoverOf(job),
@@ -259,6 +280,8 @@ function projectTools() {
           ...[...job.log].reverse().map(x => soft(`${shortDate(dayKey(new Date(x.at)))} ${new Date(x.at).toTimeString().slice(0, 5)}. ${x.text}`))
         )
       : null,
+    job.steps.length > 1 && job.stage !== 'dropped' ? outsideBox(job) : null,
+    job.steps.length > 1 ? h('details', null, h('summary', null, 'Project folder'), soft('Everything made so far, with Word copies. Tap one to get it.'), h('button', { className: 'quiet', onclick: () => downloadFolder(job) }, 'Get the whole folder'), folderHolder(job)) : null,
     over
       ? null
       : h(

@@ -132,7 +132,7 @@ function needsMe() {
     if (hand.length < turns.length && !isWorkingOn(j))
       add(`Let ${turns.filter(s => !hand.includes(s)).map(s => nameOfRole(s.agent)).join(' and ')} carry on`, projectName(j), open, 'Open it', j.id);
   }
-  if (db.job && !openStep(db.job) && !db.job.stage && !running) add('Look at what the team made', projectName(db.job), () => openProject(db.job.id), 'See it');
+  if (db.job && !openStep(db.job) && !db.job.stage && !db.job.delivered && !running) add('Look at what the team made', projectName(db.job), () => openProject(db.job.id), 'See it');
   const m = db.meeting,
     next = m && !meetingBusy && nextUp(m);
   if (next) add(`${callName(next)} is next in the meeting`, titleOf(m), () => go('office', 'room'), 'Open it');
@@ -231,6 +231,7 @@ function officeTop(at) {
       OWN_APP ? null : h('button', { onclick: () => go('home') }, '‹ Home'),
       tab('Office', ''),
       tab('Projects', 'projects'),
+      tab('Portfolio', 'portfolio'),
       tab('Diary', 'diary')
     ),
     h(
@@ -387,7 +388,7 @@ function drawProjects(view) {
   wasInOffice = true;
   const all = [db.job, ...(db.jobs || [])].filter(Boolean).sort((a, b) => lastMoved(b) - lastMoved(a)),
     open = all.filter(j => !isOver(j)),
-    done = all.filter(j => isOver(j) && j.stage !== 'dropped'),
+    done = all.filter(j => isOver(j) && j.stage !== 'dropped' && !j.delivered),
     dropped = all.filter(j => j.stage === 'dropped'),
     row = j => h('button', { className: 'past', onclick: () => openProject(j.id) }, projectName(j, 90), h('span', { className: 'soft' }, ` · ${stateOf(j)}`));
   view.append(

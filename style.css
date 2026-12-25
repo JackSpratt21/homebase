@@ -6357,3 +6357,87 @@ body.night .hv-shade {
   border-radius: 6px;
   overflow-wrap: anywhere;
 }
+
+/* ----- Finishing a project and the portfolio (delivery.js) ----- */
+.finish {
+  margin: 18px 0;
+  padding: 2px 16px 16px;
+  border: 1px solid var(--blue);
+  border-radius: 6px;
+}
+.finish > p {
+  margin: 8px 0;
+}
+.folio {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 26px 22px;
+  margin: 18px 0;
+}
+.folio > button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  text-align: left;
+  line-height: 1.35;
+}
+.folio .thumb,
+.delivered > .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+}
+.folio .thumb iframe,
+.delivered > .thumb iframe {
+  width: 400%;
+  height: 400%;
+  transform: scale(0.25);
+}
+.folio .thumb.words {
+  padding: 14px;
+  background: #0b1420;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--soft);
+}
+.folio b {
+  margin-top: 4px;
+  font-size: 19px;
+  font-weight: 500;
+}
+.folio span:not(.thumb) {
+  color: var(--soft);
+}
+.folio i {
+  font-size: 14px;
+  font-style: normal;
+  color: var(--soft);
+}
+.delivered {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 340px);
+  gap: 28px;
+  align-items: start;
+}
+.delivered a,
+.publish-stop {
+  overflow-wrap: anywhere;
+}
+.publish-stop {
+  color: var(--first);
+}
+.folder h3 {
+  margin: 14px 0 2px;
+}
+@media (max-width: 760px) {
+  .delivered {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.delivered .row {
+  margin: 12px 0;
+}
+.delivered h2 {
+  margin: 20px 0 6px;
+}

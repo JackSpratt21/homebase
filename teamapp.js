@@ -216,7 +216,8 @@ function drawSettings(view) {
       ),
       brainSettings(),
       opinionSettings(),
-      syncSettings()
+      syncSettings(),
+      siteSettings()
     )
   );
 }

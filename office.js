@@ -398,7 +398,8 @@ function toJob(m) {
   draftJob(
     `${m.kind === 'debrief' ? 'Next week, from our debrief' : m.topic}\n\nWhat we agreed in the team meeting:\n${sum ? sum.text : m.turns.filter(t => !t.me).map(t => `${t.who}: ${t.text}`).join('\n')}` +
     (mine.length ? `\n\nWhat I added:\n${mine.join('\n')}` : ''),
-    'Here is the plan from the meeting. Check it, pick what it should be, then give it to the boss.'
+    'Here is the plan from the meeting. Check it, pick what it should be, then give it to the boss.',
+    { meeting: idOf(m) }
   );
 }
 function endMeeting() {
@@ -458,6 +459,7 @@ let picked_people = null;
 let saidOpen = false; // the earlier answers stay open while the meeting carries on
 function drawOffice(view, part) {
   if (part === 'projects') return drawProjects(view);
+  if (/^portfolio(\/|$)/.test(part)) return drawPortfolio(view, part.slice(10));
   if (part === 'diary') return drawDiary(view);
   if (part !== 'room') return drawFloor(view);
   const m = db.meeting;

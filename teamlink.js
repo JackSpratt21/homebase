@@ -5,7 +5,7 @@
 
 const TEAM_LINK = 'https://jackspratt21.github.io/homebase/team.html';
 const SETUP_START = 'TEAM1:';
-const SETUP_KEYS = ['use', 'gemini', 'pc', 'all', 'openrouter', 'gh'];
+const SETUP_KEYS = ['use', 'gemini', 'pc', 'all', 'openrouter', 'gh', 'site'];
 
 const setupFrom = (data, theirKeys) => ({
   name: (data.settings && data.settings.name) || '',
