@@ -22,12 +22,15 @@ const PLACES =
 const GRIM =
   /\b(kill\w*|dead|deaths?|dies|died|murder\w*|massacre|shoot\w*|shot|stabb\w*|bomb\w*|explo\w*|attack\w*|terror\w*|war|genocide|rape\w*|sex\w*|porn\w*|abuse\w*|suicide|assassin\w*|crash\w*|disaster|earthquake|flood\w*|victims?|convicted|criminal|killer|pandemic|nazi\w*|hostages?|kidnap\w*)\b/i;
 
-let look = { on: true, keep: false, skip: 0, seen: [], now: null };
+// Off unless asked for, because it covers the usual home screen (homeview.js)
+let look = { on: false, keep: false, skip: 0, seen: [], now: null };
 let lookPhoto = '', // where the photo is on this device
   lookBusy = null,
   lookTried = 0;
 try {
-  look = { ...look, ...JSON.parse(localStorage.getItem(LOOK_KEY)) };
+  const saved = JSON.parse(localStorage.getItem(LOOK_KEY));
+  look = { ...look, ...saved, asked: true };
+  if (saved && !saved.asked) look.on = false; // saved back when it was on for everyone
 } catch (e) {
   /* first run, or storage is blocked */
 }
@@ -307,7 +310,7 @@ function stopLook(on = false) {
   if (route().page === 'home') draw();
   else if (!on) go('home');
   if (on) checkLook();
-  return on ? 'The home screen redesigns itself again.' : 'Back to the orbit. Say new design to bring it back.';
+  return on ? 'The home screen redesigns itself again.' : 'Back to your normal home. Say new design to bring it back.';
 }
 const lookReady = () => look.on && !!look.now && !!lookPhoto && isWide();
 function lookCommand(l) {
@@ -386,7 +389,7 @@ function kmTo(lat, lon) {
 
 function lookSettings() {
   const on = h('input', { type: 'checkbox', checked: look.on });
-  on.onchange = () => say(stopLook(on.checked) && (on.checked ? 'The home screen will redesign itself.' : 'The home screen stays as the orbit.'));
+  on.onchange = () => say(stopLook(on.checked) && (on.checked ? 'The home screen will redesign itself.' : 'The home screen stays as the photo.'));
   return h(
     'div',
     null,
