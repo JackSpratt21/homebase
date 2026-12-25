@@ -362,6 +362,7 @@ function stopReading() {
 function showReading() {
   const page = document.querySelector('.page.office');
   if (!page) return;
+  tvShow();
   const at = reading && db.meeting ? String(db.meeting.turns.indexOf(reading.turn)) : '';
   page.querySelectorAll('.turn').forEach(el => el.classList.toggle('aloud', !!at && el.dataset.turn === at));
   const said = page.querySelector('.said');
@@ -374,11 +375,15 @@ function showReading() {
   }
   bar.firstChild.textContent = `Reading out: ${reading.who}`;
 }
-window.addEventListener('hashchange', () => location.hash !== '#office/room' && stopReading());
+window.addEventListener('hashchange', () => {
+  roomAt = {};
+  if (location.hash !== '#office/room') stopReading();
+});
 window.addEventListener('pagehide', stopReading);
 
 function startRound(m, people) {
   stopReading();
+  roomAt = {}; // back up to the TV
   const rest = people.filter(n => n !== 'Boss' && memberOf(n));
   m.skipped = [];
   m.paused = null;
@@ -421,11 +426,10 @@ function endMeeting() {
 
 // Everyone in the meeting, and whose turn it is
 function whoIsIn(m) {
-  const people = [...m.people.map(memberOf), m.pictures || m.queue.includes(VISUALISER.name) || ideasIn(m).length ? VISUALISER : null, db.boss].filter(Boolean);
   return h(
     'div',
     { className: 'in-room' },
-    ...people.map(a => {
+    ...inMeeting(m).map(a => {
       const now = m.queue[0] === a.name,
         spoke = m.turns.some(t => t.name === a.name);
       return h(
@@ -460,6 +464,7 @@ function turnCard(m, t) {
 }
 
 let picked_people = null;
+let roomAt = {}; // the meeting on screen and how far down you were: { m, top }
 let saidOpen = false; // the earlier answers stay open while the meeting carries on
 function drawOffice(view, part) {
   if (part === 'projects') return drawProjects(view);
@@ -482,16 +487,14 @@ function drawOffice(view, part) {
     ring = callButton(m ? 'Call them about this' : 'Call the team');
   vote.textContent = 'Vote on it';
   vote.className = ring.className = 'hq-button';
-  view.append(
-    h(
+  const chosen = () => [...[...db.agents, VISUALISER].filter(a => pick.has(a.name)), db.boss],
+    room = tvRoom(m, m ? inMeeting(m) : chosen(), m ? roomButtons(m) : null),
+    back = h('button', { className: 'hq-button', onclick: () => go('office') }, '‹ Office'),
+    whole = h(
       'div',
       { className: 'page office' },
-      h(
-        'header',
-        { className: 'room-top' },
-        h('div', null, h('button', { className: 'hq-button', onclick: () => go('office') }, '‹ Office'), h('span', null, vote, meetingBusy ? null : ring, m && !meetingBusy ? h('button', { className: 'hq-button', onclick: endMeeting }, 'End and save it') : null)),
-        h('h1', null, m ? (m.kind === 'debrief' ? 'Weekly debrief' : titleOf(m, 140)) : 'What should they talk about?')
-      ),
+      room,
+      h('header', { className: 'room-top' }, back, m ? h('h1', null, m.kind === 'debrief' ? 'Weekly debrief' : titleOf(m, 140)) : null),
       m
         ? whoIsIn(m)
         : h(
@@ -505,6 +508,7 @@ function drawOffice(view, part) {
                   onclick: e => {
                     pick.has(a.name) ? pick.delete(a.name) : pick.add(a.name);
                     e.currentTarget.setAttribute('aria-pressed', String(pick.has(a.name)));
+                    room.sit(chosen());
                   }
                 },
                 callName(a),
@@ -513,8 +517,20 @@ function drawOffice(view, part) {
             )
           ),
       h('div', { className: 'room-body' }, main, side)
-    )
-  );
+    );
+  view.append(whole);
+  fitRoom(whole, room);
+  main.append(h('div', { className: 'row room-more' }, vote, meetingBusy ? null : ring));
+  if (m) {
+    tvShow();
+    // A new answer draws the page again. If you were reading further down, you stay there
+    const top = roomAt.m === m ? roomAt.top : 0;
+    roomAt = { m, top };
+    queueMicrotask(() => {
+      whole.scrollTop = top;
+      whole.onscroll = () => (roomAt = { m, top: whole.scrollTop });
+    });
+  }
 
   if (!m) {
     const topic = h('textarea', { rows: 4, placeholder: 'Such as: should my portfolio be one page or several?' }),
@@ -681,6 +697,7 @@ function drawOffice(view, part) {
           className: 'solid',
           onclick: () => {
             if (!box.value.trim()) return say(`Paste ${name}'s answer first.`);
+            roomAt = {};
             addTurn(m, a, box.value);
             draw();
             runMeeting();
@@ -693,7 +710,7 @@ function drawOffice(view, part) {
         brain() && !(paused && m.paused.inPlace)
           ? h('button', { className: again ? 'quiet' : 'solid', onclick: () => standIn(m, a) }, `Let ${brain()} stand in`)
           : null;
-    page.append(h('h2', null, paused && again ? `${name} is paused` : `${whoIs(a)}'s turn`));
+    page.append(h('h2', { id: 'theirTurn' }, paused && again ? `${name} is paused` : `${whoIs(a)}'s turn`));
     if (again)
       page.append(
         h(
@@ -708,7 +725,7 @@ function drawOffice(view, part) {
     else page.append(h('div', { className: 'row' }, gemini, copy), box, h('div', { className: 'row' }, add, skip));
   } else {
     const last = [...m.turns].reverse().find(t => !t.me && !t.ideas);
-    const reply = h('textarea', { rows: 3, placeholder: 'Reply to the team, or ask a follow-up' });
+    const reply = h('textarea', { id: 'teamReply', rows: 3, placeholder: 'Reply to the team, or ask a follow-up' });
     reply.setAttribute('aria-label', 'Your reply');
     page.append(
       h(

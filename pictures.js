@@ -316,6 +316,7 @@ function showIdea(t, idea) {
   if (!m || route().page !== 'office') return;
   const old = document.querySelector(`.turn[data-turn="${m.turns.indexOf(t)}"] [data-idea="${idea.n}"]`);
   if (old) old.replaceWith(ideaCard(m, t, idea));
+  tvShow();
 }
 // The picture so far, while it's being drawn
 function showSketch(idea) {
@@ -326,6 +327,7 @@ function showSketch(idea) {
     img = box && box.querySelector('img');
   if (img) img.src = src;
   else if (box) box.replaceChildren(h('img', { src, alt: '' }));
+  if (box) tvShow();
 }
 function openPicture(m, t, idea) {
   const box = h('dialog', { className: 'big-picture', 'aria-label': 'Bigger picture' }),

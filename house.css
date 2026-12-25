@@ -1058,9 +1058,6 @@ button.doing i {
     top: 48px;
   }
 }
-.room-top > div:first-child {
-  padding-right: 156px;
-}
 .page > .solid + .quiet {
   margin-left: 20px;
 }
@@ -1146,8 +1143,7 @@ body.look {
   }
 }
 @media (max-width: 700px) {
-  .hq-top nav,
-  .room-top > div:first-child {
+  .hq-top nav {
     padding-right: 134px;
   }
   .helm {
