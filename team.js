@@ -101,8 +101,8 @@ function messageFor(step) {
   const { goal } = db.job,
     past = rememberedFor(goal);
   if (step.kind === 'plan') {
-    const list = db.agents.map(a => `${a.name} (${a.ai}): ${a.brief}`).join('\n');
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}\n\nThen one numbered line per agent and nothing else, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found`;
+    const list = db.agents.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''} (${a.ai}): ${a.brief}`).join('\n');
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
   }
   if (step.kind === 'review') {
     const page = step.ask && jobPage(db.job).html; // the keys are never in here
@@ -112,23 +112,55 @@ function messageFor(step) {
   return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}\n\nThe whole job: ${goal}${past}\n\nThe boss wants you to: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
 }
 
-// Reads lines like "2. Coder: make the page" out of the boss's answer
+// Reads the boss's plan. The usual line is "2. Coder: make the page", but it also takes people's names
+// ("Dev: make the page"), both, a name with the task on the lines under it, a table row, and
+// two people sharing a line.
 function readPlan(text) {
-  const steps = [];
+  const steps = [],
+    safe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    who = new Map(); // every way of saying someone, and who that is
+  for (const a of [db.boss, ...db.agents]) if (personOf(a)) who.set(personOf(a).toLowerCase(), a);
+  for (const a of [db.boss, ...db.agents]) who.set(a.name.toLowerCase(), a); // a role wins over a name
+  const one = [...who.keys()].sort((a, b) => b.length - a.length).map(safe).join('|'),
+    start = new RegExp(`^(?:the\\s+)?(${one})(?![\\p{L}\\p{N}])`, 'iu'),
+    joined = new RegExp(`^\\s*(?:,|/|&|\\+|\\band\\b|\\(|-|–|—)\\s*(?:and\\s+)?(?:the\\s+)?(${one})(?![\\p{L}\\p{N}])\\s*\\)?`, 'iu');
   let round = 0,
-    number = null;
-  for (const line of text.split('\n')) {
-    const m = line
-      .replace(/[*_#`]/g, '')
-      .match(/^\s*(?:(\d+)[.)]|[-•])?\s*([^:(–]+?)\s*(?:\([^)]*\))?\s*[:–]\s*(.+)$/);
-    const agent = m && db.agents.find(a => a.name.toLowerCase() === m[2].trim().toLowerCase());
-    if (!agent) continue;
-    const together = m[1] && m[1] === number && !steps.some(s => s.round === round && s.agent === agent.name);
+    number = null,
+    open = []; // the turns that the lines underneath belong to
+  for (const raw of text.split('\n')) {
+    const line = raw.replace(/[*_#`]/g, '').replace(/^\s*\|/, '').replace(/\|\s*$/, '').trim();
+    if (!line || /^[-|:\s]+$/.test(line)) continue;
+    const mark = line.match(/^(?:(?:step|round|turn|task)\s*)?(\d+)\s*[.):|–-]?\s*|^[-•]\s*/i),
+      rest = mark ? line.slice(mark[0].length) : line,
+      first = rest.match(start);
+    let found = [],
+      after = '';
+    if (first) {
+      found = [who.get(first[1].toLowerCase())];
+      after = rest.slice(first[0].length);
+      for (let m; (m = after.match(joined)); after = after.slice(m[0].length)) found.push(who.get(m[1].toLowerCase()));
+      after = after.replace(/^\s*\([^)]*\)/, ''); // which AI they run on
+      const task = after.match(/^\s*(?:[:|–—-]+)\s*(.*)$/) || (mark && after.match(/^\s+(.+)$/)) || (!after.trim() && ['', '']);
+      if (task) after = task[1].trim();
+      else found = [];
+    }
+    if (!found.length) {
+      // More about the task above, but not the brief or a closing remark
+      const more = mark || /^\s/.test(raw) || open.some(s => !s.task);
+      if (more && !/^(?:result|approach|risks?|needs)\s*:/i.test(rest)) for (const s of open) s.task = `${s.task} ${rest}`.trim();
+      continue;
+    }
+    const people = [...new Set(found)].filter(a => a !== db.boss); // the boss always gets the last turn
+    open = [];
+    if (!people.length) continue;
+    const n = (mark && mark[1]) || null,
+      together = n && n === number && !steps.some(s => s.round === round && people.some(a => a.name === s.agent));
     if (!together) round++;
-    number = m[1] || null;
-    steps.push({ agent: agent.name, ai: aiFor(agent), task: m[3].trim(), out: '', round });
+    number = n;
+    open = people.map(a => ({ agent: a.name, ai: aiFor(a), task: after, out: '', round }));
+    steps.push(...open);
   }
-  return steps;
+  return steps.filter(s => s.task);
 }
 
 function drawTeam(view) {
@@ -247,7 +279,12 @@ function accept(step, text, by) {
   if (!step) return true; // another device has done it
   if (step.kind === 'plan') {
     const tasks = readPlan(text);
-    if (!tasks.length) return false;
+    if (!tasks.length) {
+      step.unread = text; // kept, so you can see what went wrong
+      save();
+      return false;
+    }
+    delete step.unread;
     steps.push(...tasks, {
       agent: 'Boss',
       ai: aiFor(db.boss),
@@ -288,7 +325,7 @@ async function runTeam() {
           if (!here()) return;
           if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
           if (!accept(step, text, answeredBy(step.ai)) && ++tries > 1)
-            throw new Error('The boss did not give a clear plan. Try wording the job differently.');
+            throw new Error("I couldn't read the boss's plan, even after asking twice. What came back is on the project's page.");
         })
       );
       if (!here() || running !== me) return;
@@ -404,6 +441,15 @@ function agentTurn(step, several, auto) {
     { className: 'agent-turn' },
     h('h1', null, step.agent),
     h('p', null, what),
+    step.unread
+      ? h(
+          'details',
+          { className: 'unread', open: true },
+          h('summary', null, "What the boss wrote, which I couldn't read as a plan"),
+          h('p', null, step.unread),
+          h('button', { className: 'quiet', onclick: () => say(copyNow(step.unread) ? 'Copied.' : 'Copying was blocked.') }, 'Copy it')
+        )
+      : null,
     h(
       'button',
       {
