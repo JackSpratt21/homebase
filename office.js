@@ -55,7 +55,7 @@ function meetingPrompt(agent, m) {
       : boss
     ? `Sum up the meeting for me: where the team agrees, where it disagrees, and what you recommend I do, in under 150 words. Name who said what when it matters. Be honest if the idea is weak.${ideasIn(m).length ? ` ${personOf(VISUALISER)} has drawn the numbered ideas and I'm looking at the pictures, so call each idea by its number and name, and say which one or two you'd do first.` : ''}`
     : `Give me your own honest opinion from your role, in under 120 words. Speak as yourself, in the first person. If you disagree with someone, say who and why. Don't repeat what others already said. If the idea is a bad one, say so plainly.`;
-  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}${rememberedIn(m)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
+  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}${rememberedIn(m)}${numbersAsk(agent, m)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
 // Answers by itself if its own AI is connected, or if you let Gemini stand in for the rest
@@ -63,7 +63,7 @@ const canAuto = (agent, m) => agent === VISUALISER ? canDraw() : doesItself(aiFo
 const nextUp = m => m.queue[0] && memberOf(m.queue[0]);
 
 function addTurn(m, agent, text, by) {
-  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent) });
+  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent), ...(m.numbers ? { nums: numbersGiven(agent, m) } : {}) });
   m.queue.shift();
   m.paused = null;
   save();
@@ -449,10 +449,12 @@ function turnCard(m, t) {
     asking = secondAsk && secondAsk.m === m && secondAsk.t === t ? secondAsk.who : null;
   return h(
     'div',
-    { className: 'turn' + (t.me ? ' me' : '') + (t.second ? ' second' : ''), 'data-turn': m.turns.indexOf(t) },
+    { className: 'turn' + (t.me ? ' me' : '') + (t.second ? ' second' : '') + (t.nums ? ' brought' : ''), 'data-turn': m.turns.indexOf(t) },
+    t.nums && memberOf(t.name) ? smallRadar(t.name) : null,
     t.second ? soft(`Second opinion on ${t.second}`) : null,
     t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.meant ? (t.ai !== t.meant ? ` standing in for ${t.meant}` : '') : t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
     body,
+    t.nums ? h('details', { className: 'nums' }, h('summary', null, 'The numbers they were given'), h('p', { className: 'soft' }, t.nums)) : null,
     asking ? secondByHand(m, t, asking) : !t.me && !t.ideas && !t.second && !meetingBusy ? secondPicker(m, t, second) : null
   );
 }
@@ -516,7 +518,8 @@ function drawOffice(view, part) {
 
   if (!m) {
     const topic = h('textarea', { rows: 4, placeholder: 'Such as: should my portfolio be one page or several?' }),
-      gemini = h('input', { type: 'checkbox', checked: false });
+      gemini = h('input', { type: 'checkbox', checked: false }),
+      numbers = h('input', { type: 'checkbox', checked: !!statsStart() });
     topic.setAttribute('aria-label', 'What to discuss');
     page.append(
       // The debrief is about college, the gym and projects, which only Homebase knows
@@ -528,6 +531,7 @@ function drawOffice(view, part) {
             debriefDue() ? 'Start the weekly debrief ›' : `Run the weekly debrief again (last one ${shortDate(db.lastDebrief)}) ›`
           ),
       topic,
+      h('label', { className: 'tick' }, numbers, ' Everyone brings their numbers. They back up what they say with what they’ve really done. No extra messages.'),
       brain()
         ? h(
             'label',
@@ -553,7 +557,7 @@ function drawOffice(view, part) {
             }
             const people = db.agents.map(a => a.name).filter(n => pick.has(n));
             if (!people.length && !pick.has('Boss')) return say('Pick at least one person.');
-            db.meeting = { topic: t, day: dayKey(), people, gemini: gemini.checked, pictures: pick.has(VISUALISER.name), turns: [{ me: true, text: t }], queue: [] };
+            db.meeting = { topic: t, day: dayKey(), people, gemini: gemini.checked, numbers: numbers.checked, pictures: pick.has(VISUALISER.name), turns: [{ me: true, text: t }], queue: [] };
             startRound(db.meeting, people);
           }
         },
@@ -585,8 +589,11 @@ function drawOffice(view, part) {
     mine = [...m.turns].reverse().find(t => t.me),
     seconds = top ? m.turns.filter((t, i) => t.second === top.who && i > m.turns.indexOf(top)) : [],
     shown = [top, ideas, ...seconds].filter(Boolean),
-    rest = m.turns.filter(t => !shown.includes(t));
+    // With numbers, everyone's answer from this round stays open, each beside their radar
+    round = m.numbers ? m.turns.slice(m.turns.indexOf(mine) + 1).filter(t => t !== top && !t.me && !t.ideas && !t.second) : [],
+    rest = m.turns.filter(t => !shown.includes(t) && !round.includes(t));
   if (mine && mine !== m.turns[0]) page.append(h('p', { className: 'soft' }, `You said: ${short(mine.text, 200)}`));
+  page.append(...round.map(t => turnCard(m, t)));
   if (top) {
     const card = turnCard(m, top);
     card.classList.add('newest');

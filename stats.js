@@ -115,42 +115,47 @@ function statsFor(role, against) {
 
 /* ----- Drawing ----- */
 const statText = n => (n >= 10000 ? `${Math.round(n / 1000)}k` : n % 1 ? n.toFixed(1) : n.toLocaleString('en-IE'));
-function radarSvg(role, s, W) {
-  const side = W < 420 ? 74 : 88,
-    r = Math.min(134, W / 2 - side),
-    cx = W / 2,
-    cy = r + 34,
-    H = cy + r + 36,
+// Any radar: the names around it, and shapes as [how far out each point is from 0 to 1, colour].
+// With no width it's a small one without names
+function radarOf(names, shapes, W, taps) {
+  const small = !W,
+    side = W < 420 ? 74 : 88,
+    r = small ? 47 : Math.min(134, W / 2 - side),
+    cx = small ? 50 : W / 2,
+    cy = small ? 50 : r + 34,
+    H = small ? 100 : cy + r + 36,
     at = (i, f) => {
-      const a = (i * Math.PI * 2) / STATS.length - Math.PI / 2;
+      const a = (i * Math.PI * 2) / names.length - Math.PI / 2;
       return [cx + Math.cos(a) * r * f, cy + Math.sin(a) * r * f];
-    },
-    share = (x, k) => Math.max(0, x[k]) / s.rim[k];
-  let out = [0.25, 0.5, 0.75, 1].map(f => `<circle class="web${f === 1 ? ' rim' : ''}" cx="${cx}" cy="${cy}" r="${r * f}"/>`).join('');
-  STATS.forEach((x, i) => {
+    };
+  let out = (small ? [0.5, 1] : [0.25, 0.5, 0.75, 1]).map(f => `<circle class="web${f === 1 ? ' rim' : ''}" cx="${cx}" cy="${cy}" r="${r * f}"/>`).join('');
+  names.forEach((x, i) => {
     const [a, b] = at(i, 1);
     out += `<line class="web" x1="${cx}" y1="${cy}" x2="${a}" y2="${b}"/>`;
   });
-  const shape = (x, c) => {
-    const p = STATS.map(([k], i) => at(i, share(x, k)));
-    return `<path d="M${p.map(q => q.map(z => z.toFixed(1)).join(' ')).join('L')}Z" fill="${c}" fill-opacity=".2" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>` + p.map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="${c}"/>`).join('');
-  };
-  if (s.other) out += shape(s.other, s.colour);
-  out += shape(s.mine, DATA_BLUE);
-  STATS.forEach((x, i) => {
+  for (const [far, c] of shapes) {
+    const p = far.map((f, i) => at(i, Math.max(0, f)));
+    out += `<path d="M${p.map(q => q.map(z => z.toFixed(1)).join(' ')).join('L')}Z" fill="${c}" fill-opacity=".2" stroke="${c}" stroke-width="${small ? 1.6 : 2.5}" stroke-linejoin="round"/>` + (small ? [] : p).map(q => `<circle cx="${q[0].toFixed(1)}" cy="${q[1].toFixed(1)}" r="4" fill="${c}"/>`).join('');
+  }
+  names.forEach((name, i) => {
+    if (small) return;
     const [a, b] = at(i, 1),
       dx = a - cx,
       dy = b - cy,
       mid = Math.abs(dx) < 5,
       X = a + (mid ? 0 : Math.sign(dx) * 11),
       Y = b + (mid ? (dy < 0 ? -12 : 23) : Math.abs(dy) < 5 ? 5 : dy < 0 ? -3 : 14),
-      words = statName(role, x)[0].split(' '),
+      words = name.includes(' ') ? [name.slice(0, name.indexOf(' ')), name.slice(name.indexOf(' ') + 1)] : [name], // two lines at most
       two = !mid && words.length > 1;
     out +=
       `<text x="${X}" y="${Y}" text-anchor="${mid ? 'middle' : dx > 0 ? 'start' : 'end'}">${two ? words.map((w, n) => `<tspan x="${X}" dy="${n ? 17 : 0}">${w}</tspan>`).join('') : words.join(' ')}</text>` +
-      `<circle class="hit" data-i="${i}" cx="${a + (mid ? 0 : Math.sign(dx) * 32)}" cy="${b + Math.sign(Math.round(dy)) * 10}" r="34"/>`;
+      (taps ? `<circle class="hit" data-i="${i}" cx="${a + (mid ? 0 : Math.sign(dx) * 32)}" cy="${b + Math.sign(Math.round(dy)) * 10}" r="34"/>` : '');
   });
-  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${out}</svg>`;
+  return small ? `<svg viewBox="0 0 100 100" aria-hidden="true">${out}</svg>` : `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${out}</svg>`;
+}
+function radarSvg(role, s, W) {
+  const far = x => STATS.map(([k]) => x[k] / s.rim[k]);
+  return radarOf(STATS.map(x => statName(role, x)[0]), [...(s.other ? [[far(s.other), s.colour]] : []), [far(s.mine), DATA_BLUE]], W, true);
 }
 // Two lines, oldest on the left. Dots only, when there's nothing to join up
 function linesSvg(rows, W, H, labels) {
@@ -260,7 +265,15 @@ function statSpans() {
 }
 
 /* ----- In the data centre: anyone against anyone ----- */
+const peopleNav = on =>
+  h(
+    'nav',
+    { 'aria-label': 'People' },
+    h('button', { className: 'quiet', onclick: () => goData('') }, '‹ All charts'),
+    ...[['You', 'You'], ...statPeople().map(a => [a.name, callName(a)])].map(([role, name]) => h('button', { className: role === on ? 'on' : '', 'aria-current': role === on ? 'page' : 'false', onclick: () => goData('who/' + role) }, name))
+  );
 function drawPersonData(view, role) {
+  if (role === 'You') return drawMe(view);
   const a = statPeople().find(x => x.name === role);
   if (!a) return goData('');
   if (statAgainst === role || (statAgainst && statAgainst !== '*' && !memberOf(statAgainst))) statAgainst = '';
@@ -292,12 +305,7 @@ function drawPersonData(view, role) {
     h(
       'div',
       { className: 'dc-one' },
-      h(
-        'nav',
-        { 'aria-label': 'People' },
-        h('button', { className: 'quiet', onclick: () => goData('') }, '‹ All charts'),
-        ...statPeople().map(x => h('button', { className: x === a ? 'on' : '', 'aria-current': x === a ? 'page' : 'false', onclick: () => goData('who/' + x.name) }, callName(x)))
-      ),
+      peopleNav(role),
       h(
         'section',
         null,
@@ -326,10 +334,14 @@ function drawPersonData(view, role) {
   fitCharts(page, paint);
 }
 // A way in from the wall of charts
-const peopleRow = () => h('div', { className: 'dc-people' }, h('h2', null, 'One person at a time'), h('div', null, ...statPeople().map(a => h('button', { className: 'hq-button', onclick: () => ((statAgainst = ''), goData('who/' + a.name)) }, callName(a)))));
+const peopleRow = () => h('div', { className: 'dc-people' }, h('h2', null, 'One person at a time'), h('div', null, h('button', { className: 'hq-button', onclick: () => goData('who/You') }, 'You'), ...statPeople().map(a => h('button', { className: 'hq-button', onclick: () => ((statAgainst = ''), goData('who/' + a.name)) }, callName(a)))));
 
 // "how is Cian doing", "show me Cian's data", "compare Cian and Dev"
 function statsCommand(l) {
+  if (/^how am i (?:doing|getting on) (?:as (?:the |a )?(?:boss|manager)|with the (?:ai )?team)$|^(?:(?:open|show|see)(?: me)? )?my (?:own )?(?:team |manager |manager['’]s )(?:data|numbers|stats|radar)$/.test(l)) {
+    goData('who/You');
+    return '';
+  }
   const find = w => statPeople().find(a => [callName(a), a.name].some(n => n.toLowerCase() === w.trim().replace(/^the /, ''))),
     two = l.match(/^compare ([a-z ]+?) (?:and|with|to|against) ([a-z ]+)$/),
     one = l.match(/^(?:(?:open|show|see)(?: me)? )?([a-z ]+?)(?:['’]s|s)? (?:data|charts?|graphs?|stats|numbers|radar)$/) || l.match(/^how(?:['’]s| is) ([a-z ]+?) (?:doing|performing|getting on)$/),

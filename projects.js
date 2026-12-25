@@ -128,28 +128,6 @@ function standInTick(job, turns) {
   });
   return [h('label', { className: 'tick' }, box, ` Let ${standsIn() === 'My PC' ? 'my PC' : standsIn()} stand in for ${ais.join(' and ')}, so it runs by itself. Untick it to copy those turns across by hand.`)];
 }
-function launchPanel() {
-  const job = db.job,
-    turns = job.steps.filter(s => !s.kind),
-    change = h('textarea', { rows: 3, placeholder: 'What should be different?' });
-  change.setAttribute('aria-label', 'What to change in the plan');
-  return [
-    h('h1', null, 'The plan'),
-    soft(job.goal),
-    ...briefLines(job),
-    h('h2', null, 'Who does what'),
-    ...turns.map(s => h('p', { className: 'soft' }, h('b', null, s.agent), s.temp ? ' (just for this project)' : null, ' ' + s.task)),
-    soft(`That is ${plural(turns.length + 1, 'more message')}, counting the boss at the end.${job.type === 'answer' ? '' : ` Pixel's test is free. If something breaks, the team fixes it by itself, which is up to ${FIXES} more.`}${turns.some(canLook) ? ' Looking for web pages is one small extra each time.' : ''}`),
-    ...standInTick(job, turns),
-    h('button', { className: 'solid', onclick: approvePlan }, 'Start the work'),
-    change,
-    h(
-      'button',
-      { className: 'quiet', onclick: () => (change.value.trim() ? changePlan(change.value.trim()) : say('Type what to change first.')) },
-      'Change the plan'
-    )
-  ];
-}
 
 /* ----- Pausing and abandoning. Only I can do either ----- */
 function setStage(stage) {

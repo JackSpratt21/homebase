@@ -110,8 +110,9 @@ function messageFor(step) {
   if (step.fix) return fixMessage(step);
   if (step.kind === 'plan') {
     const team = db.agents.filter(a => a.name !== 'Tester' || db.job.type === 'answer');
-    const list = team.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''}${a.title ? `, ${a.title}` : ''} (${a.ai}): ${a.brief}`).join('\n');
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}${learnedFor('Boss', goal)}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed: one or two turns for something small, and more than six only for something big.${db.job.type === 'answer' ? '' : ' Pixel opens and tests the finished page for free after your last turn, so give nobody that task.'}\n\n- If facts matter and we don't have them, send someone to find them before anything is built on them.\n- If a lot rests on one decision, have two people answer it separately under the same number, or have one argue against it before it is built.\n- If nobody on the team knows the subject, you can bring in a specialist for one task. Say what they know in brackets, like this: New Accessibility expert (screen readers and colour contrast): check the page\n- Stay inside what I asked for. If something extra would help, put it in Approach as a question for me.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}${playbookPrompt(db.job)}${reuseOffer(db.job)}${reused(db.job).length ? `\n\nThis builds on our finished ${reused(db.job).map(j => (j.delivered || {}).name || projectName(j)).join(' and ')}. The coder gets its code.` : ''}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
+    const list = team.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''}${a.title ? `, ${a.title}` : ''} (${a.ai}): ${a.brief}${recordLine(a.name)}`).join('\n');
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}${learnedFor('Boss', goal)}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed: one or two turns for something small, and more than six only for something big.${db.job.type === 'answer' ? '' : ' Pixel opens and tests the finished page for free after your last turn, so give nobody that task.'}\n\n- If facts matter and we don't have them, send someone to find them before anything is built on them.\n- If a lot rests on one decision, have two people answer it separately under the same number, or have one argue against it before it is built.\n- If nobody on the team knows the subject, you can bring in a specialist for one task. Say what they know in brackets, like this: New Accessibility expert (screen readers and colour contrast): check the page\n- What they've done so far is counted from real work. Use it to choose between people who both fit, and remember that small counts prove little.
+- Stay inside what I asked for. If something extra would help, put it in Approach as a question for me.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}${playbookPrompt(db.job)}${reuseOffer(db.job)}${reused(db.job).length ? `\n\nThis builds on our finished ${reused(db.job).map(j => (j.delivered || {}).name || projectName(j)).join(' and ')}. The coder gets its code.` : ''}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
   }
   if (step.kind === 'review') {
     const page = step.ask && jobPage(db.job).html; // the keys are never in here
@@ -184,6 +185,7 @@ function readPlan(text) {
 }
 
 function drawTeam(view) {
+  if (db.job && !db.job.stage && waitsForMe(db.job) && !editingAgent) return drawChoosing(view);
   const active = currentSteps(),
     step = active[0],
     box = h('div', { className: 'sky' }),
@@ -242,7 +244,7 @@ function drawTeam(view) {
               },
               '‹ All projects'
             ),
-            ...(db.job.stage ? stoppedPanel() : waitsForMe(db.job) ? launchPanel() : step ? turn(active) : finished()),
+            ...(db.job.stage ? stoppedPanel() : step ? turn(active) : finished()),
             projectTools()
           ])
   );

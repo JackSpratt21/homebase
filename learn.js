@@ -378,6 +378,7 @@ function drawDoing(view) {
       h('h1', null, 'How the team is doing'),
       ...(waiting.length ? [h('h2', { className: 'asks' }, 'Waiting for your yes'), ...waiting.map(changeCard)] : []),
       h('button', { className: 'quiet', onclick: () => goData('') }, 'See the numbers in the data centre ›'),
+      changesRow(),
       done.length ? null : soft('This fills in once the team has finished a project.'),
       unused.length ? h('p', { className: 'soft' }, `Not needed in the last 5 projects: ${unused.map(callName).join(', ')}. That isn't a mark against them. If it stays that way, their role might need widening.`) : null,
       reports.length ? h('h2', null, `${callName(db.boss)}'s reports`) : null,
@@ -488,7 +489,7 @@ function growthPanel(a) {
             ...old.map(p => {
               const { before, after } = resultsAround(a.name, p.at),
                 say = x => `${x.clean} of ${plural(x.n, 'project')} passed the first test`;
-              return h('div', { className: 'change-card' }, soft(`Until ${shortDate(dayKey(new Date(p.at)))}. ${p.why || ''}`), h('p', null, p.was), before.n && after.n ? soft(`Before the change ${say(before)}. After it, ${say(after)}.`) : null, p.was === a.brief ? null : h('button', { className: 'quiet', onclick: () => putBack(p) }, 'Put this one back'));
+              return h('div', { className: 'change-card' }, soft(`Until ${shortDate(dayKey(new Date(p.at)))}. ${p.why || ''}`), h('p', null, p.was), h('button', { className: 'quiet', onclick: () => goData('change/' + p.id) }, 'Did the change help?'), before.n && after.n ? soft(`Before the change ${say(before)}. After it, ${say(after)}.`) : null, p.was === a.brief ? null : h('button', { className: 'quiet', onclick: () => putBack(p) }, 'Put this one back'));
             })
           )
         ]

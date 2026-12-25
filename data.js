@@ -38,14 +38,31 @@ function jobFact(j, old) {
     day: j.day,
     end: over ? dayOfTime(lastMoved(j) || fromKey(j.day)) : '',
     state: j.stage === 'dropped' ? 'dropped' : over ? 'done' : 'open',
-    // [day, which AI wrote it, how, seconds, who on the team, words, 1 if it was a fix].
+    // [day, which AI wrote it, how, seconds, who on the team, words, 1 if it was a fix, when].
     // How: 0 the AI it was meant for, 1 a stand-in, 2 copied over by hand
     turns: j.steps
       .filter(s => s.out && !s.outside)
-      .map(s => [turnDay(j, s), (s.by || s.ai).split(', for ')[0], !s.by ? 2 : s.by.includes(', for ') ? 1 : 0, Math.round((s.took || 0) / 1000), s.temp ? '' : s.kind ? 'Boss' : s.agent, countWords(s.out), s.fix ? 1 : 0]),
+      .map(s => [turnDay(j, s), (s.by || s.ai).split(', for ')[0], !s.by ? 2 : s.by.includes(', for ') ? 1 : 0, Math.round((s.took || 0) / 1000), s.temp ? '' : s.kind ? 'Boss' : s.agent, countWords(s.out), s.fix ? 1 : 0, s.at || 0]),
+    // What I did: [when, 0 said yes to a plan or 1 asked for a change, seconds the plan waited for it]
+    mine: keepRows(old && old.mine, myAnswers(j)),
     tests: keepRows(old && old.tests, (j.tests || []).filter(t => t.at).map(t => [t.at, t.problems.length])),
     fixes: keepRows(old && old.fixes, (j.log || []).filter(l => l.text.startsWith('Tester sent it back')).map(l => [l.at]))
   };
+}
+function myAnswers(j) {
+  const plan = j.steps[0] && j.steps[0].kind === 'plan' && j.steps[0].at;
+  return (j.log || [])
+    .map(l => {
+      const yes = l.text === 'You said yes to the plan',
+        other = l.text.startsWith('You asked for a different plan: ');
+      if (!yes && !other && !l.text.startsWith('You asked for a change: ')) return null;
+      // The plan was made again after I asked for a different one, so only a yes can be timed from the step.
+      // For the others it's the line in the log
+      const made = (j.log || []).filter(x => x.at <= l.at && x.text === 'Boss made the plan').pop(),
+        since = made ? made.at : yes ? plan : 0;
+      return [l.at, yes ? 0 : 1, (yes || other) && since && since <= l.at ? Math.round((l.at - since) / 1000) : 0];
+    })
+    .filter(Boolean);
 }
 const countWords = text => (String(text).match(/\S+/g) || []).length;
 function meetingFact(m, old) {
@@ -82,6 +99,7 @@ function keepFacts() {
   for (const x of db.memory || []) if (!had.has('m' + x.id)) keep({ id: 'm' + x.id, kind: x.debrief ? 'debrief' : 'meeting', day: x.day, drew: 0 });
   for (const v of db.votes || []) if (v.id && Object.keys(v.answers || {}).length) keep({ id: 'v' + v.id, kind: 'vote', day: v.day, got: v.counted ? countUp(v).count : {} });
   for (const r of (db.bets && db.bets.rounds) || []) if (r.done) keep({ id: 'b' + r.week, kind: 'bet', day: r.done, score: Object.fromEntries(r.people.map(p => [p.name, scoreOf(r, p)])) });
+  for (const p of db.proposals || []) if (p.state === 'yes' && p.at) keep({ id: 'p' + p.id, kind: 'pick', day: dayOfTime(p.at), team: ['brief', 'recruit', 'promote'].includes(p.kind) ? 1 : 0 });
   if (!changed) return;
   db.facts = [...had.values()].sort((a, b) => b.day.localeCompare(a.day) || b.id.localeCompare(a.id)).slice(0, FACTS_KEPT);
   save();
@@ -339,6 +357,7 @@ function drawData(view, key) {
     all = dataMeasures().map(m => ({ m, now: measureNow(m, spans) })),
     one = all.find(x => x.m.key === key),
     paint = [];
+  if (key.startsWith('change/')) return drawChange(view, key.slice(7));
   if (key.startsWith('who/')) return drawPersonData(view, key.slice(4));
   if (one) return drawBigChart(view, one, all, spans);
   const live = all.filter(x => x.now.any),
@@ -356,6 +375,7 @@ function drawData(view, key) {
     officeTop('data'),
     h('div', { className: 'dc-head' }, h('h1', null, 'Data centre'), rangeButtons()),
     peopleRow(),
+    changesRow(),
     live.length ? h('div', { className: 'dc-wall' }, ...live.map(tile)) : soft('Nothing to chart in these dates yet.'),
     quiet.length
       ? h('div', { className: 'dc-quiet' }, h('h2', null, live.length ? 'Nothing in these dates' : 'What will be here'), ...quiet.map(({ m, now }) => h('p', null, h('b', null, m.name), ' ', h('span', { className: 'soft' }, now.ever ? 'Pick more dates to see it' : m.empty))))

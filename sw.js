@@ -51,6 +51,7 @@ const FILES = [
   'bets.js',
   'data.js',
   'stats.js',
+  'numbers.js',
   'sync.js',
   'lookup.js',
   'voice.js',
