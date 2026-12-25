@@ -159,6 +159,7 @@ function takeIn(merged) {
   db.jobs = keepJobs(db.jobs);
   db.votes = db.votes.slice(0, VOTES_KEPT);
   db.memory = db.memory.slice(0, MEMORIES_KEPT);
+  db.facts = db.facts.slice(0, FACTS_KEPT);
   db.lessons = db.lessons.slice(0, LESSONS_KEPT);
   if (count() !== had) stampChanges();
   localStorage.setItem(KEY, JSON.stringify(db));

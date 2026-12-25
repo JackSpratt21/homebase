@@ -111,7 +111,7 @@ function remember() {
 }
 function undo() {
   if (!before) return 'Nothing to undo.';
-  db = { ...JSON.parse(before), visits: db.visits }; // the rare ghost can't be undone
+  db = { ...JSON.parse(before), visits: db.visits, facts: db.facts }; // the rare ghost and what the team has done can't be undone
   before = null;
   save();
   if (route().page === 'office' && !meetingBusy) draw(); // like a meeting split by topic
@@ -163,6 +163,8 @@ function runCommand(raw) {
   if (boo !== null) return boo;
   const games = typeof gamesCommand === 'function' ? gamesCommand(l) : null; // not in the team's own app
   if (games !== null) return games;
+  const charts = dataCommand(l);
+  if (charts !== null) return charts;
   const dug = digCommand(c);
   if (dug !== null) return dug;
   const ill = sickCommand(c);

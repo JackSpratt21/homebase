@@ -239,7 +239,8 @@ function officeTop(at) {
       tab('Command', 'command'),
       tab('Projects', 'projects'),
       tab('Portfolio', 'portfolio'),
-      tab('Diary', 'diary')
+      tab('Diary', 'diary'),
+      tab('Data', 'data')
     ),
     h(
       'div',
