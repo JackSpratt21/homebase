@@ -135,6 +135,8 @@ const nameFor = job => {
 };
 function finishPanel(job) {
   const left = notDone(job),
+    report = h('input', { type: 'checkbox', checked: true }),
+    canReport = !job.review && !!(brain() || keys.openrouter),
     boss = [...job.steps].reverse().find(s => s.out && s.kind === 'review'),
     name = h('input', { value: nameFor(job) }),
     about = h('textarea', { rows: 3, value: cutTo(plain(boss ? verdictOf(boss.out) : job.goal).replace(/\s+/g, ' ').trim(), 220) });
@@ -145,10 +147,11 @@ function finishPanel(job) {
     ...(left.length ? left.map(x => h('p', null, x)) : [soft('It was tested, and everything you asked for is there as far as the team can tell.')]),
     left.length ? soft('You can still finish it. These get written in its report, so it never claims more than it does.') : null,
     h('div', { className: 'form one' }, h('label', null, 'Its name', name), h('label', null, 'What it is, in a line or two', about)),
+    canReport ? h('label', { className: 'tick' }, report, ` ${callName(db.boss)} writes how the team did, so they get better (1 message)`) : null,
     h(
       'div',
       { className: 'row' },
-      h('button', { className: 'solid', onclick: () => finishProject(job.id, name.value.trim() || nameFor(job), about.value.trim(), left) }, left.length ? 'Finish it as it is' : 'Finish it'),
+      h('button', { className: 'solid', onclick: () => finishProject(job.id, name.value.trim() || nameFor(job), about.value.trim(), left, canReport && report.checked) }, left.length ? 'Finish it as it is' : 'Finish it'),
       h(
         'button',
         {
@@ -164,7 +167,7 @@ function finishPanel(job) {
   );
 }
 const anyJob = id => [db.job, ...(db.jobs || [])].find(j => j && j.id === id);
-function finishProject(id, name, about, left) {
+function finishProject(id, name, about, left, report) {
   const job = anyJob(id);
   if (!job) return;
   job.delivered = { ...(job.delivered || {}), at: Date.now(), name, about, left, kind: job.type === 'answer' ? 'Written work' : /<canvas|\bgame\b/i.test(jobPage(job).html + job.goal) && /\bgame|play|quiz\b/i.test(job.goal) ? 'Game' : 'Website or app' };
@@ -173,6 +176,7 @@ function finishProject(id, name, about, left) {
   parkJob();
   go('office', 'portfolio/' + id);
   say(`${name} is in the portfolio.`);
+  if (report && !anyJob(id).review) reviewProject(id);
 }
 const deliveredOnes = () => [db.job, ...(db.jobs || [])].filter(j => j && j.delivered && j.stage !== 'dropped').sort((a, b) => b.delivered.at - a.delivered.at);
 
@@ -260,6 +264,10 @@ function folderOf(job) {
     );
   const meeting = job.meeting && everyMeeting().find(m => m.id === job.meeting);
   if (meeting && !meeting.forgotten) both('meetings/The meeting it came from', titleOf(meeting), meeting.turns.map(x => `**${x.me ? 'Me' : x.who || x.name}:** ${plain(x.text)}`).join('\n\n'));
+  if (job.review) {
+    const r = job.review;
+    both('reviews/How the team did', `${name}: how the team did`, `Written by ${callName(db.boss)}.\n\n## What worked\n${r.worked.map(x => `- ${x}`).join('\n')}\n\n## What went wrong\n${r.failed.map(x => `- ${x.what} Why: ${x.cause}`).join('\n') || '- Nothing noted.'}\n\n## Each person\n${r.people.map(p => `- **${nameOfRole(p.role)}:** ${[p.well, p.improve, p.goal && `To work on: ${p.goal}`].filter(Boolean).join(' ')}`).join('\n')}${r.mine ? `\n\n## What I would do differently\n${r.mine}` : ''}`);
+  }
   add('Decisions and history.md', `# What happened\n\n${(job.log || []).map(x => `- ${new Date(x.at).toLocaleString('en-IE')}: ${x.text}`).join('\n')}`);
   add('README.md', `${report}\n\n## In this folder\n${[...files.map(f => f.name)].sort().map(f => `- ${f}`).join('\n')}\n`);
   return files;
@@ -381,6 +389,22 @@ function drawDelivered(view, job) {
         page ? thumb(job) : null
       ),
       h('details', { open: true }, h('summary', null, `${callName(db.boss)}'s final report`), report),
+      reviewBox(job),
+      problemsWith(job).length || (db.playbooks || []).some(p => p.from === job.id)
+        ? null
+        : h(
+            'button',
+            {
+              className: 'quiet',
+              onclick: () => {
+                if (!playbookFrom(job, d.name, d.about)) return say('Nobody but Gemma worked on it, so there is no way of working to keep.');
+                save();
+                draw(true);
+                say('Kept. You can pick it when you start a new project.');
+              }
+            },
+            'Keep how this was done, to use again'
+          ),
       h('details', null, h('summary', null, 'Everything in the folder'), soft('Tap one to get it by itself.'), folderList(job)),
       h(
         'button',

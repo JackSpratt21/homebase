@@ -462,6 +462,7 @@ let saidOpen = false; // the earlier answers stay open while the meeting carries
 function drawOffice(view, part) {
   if (part === 'projects') return drawProjects(view);
   if (part === 'command') return drawCommand(view);
+  if (part === 'doing') return drawDoing(view);
   if (/^portfolio(\/|$)/.test(part)) return drawPortfolio(view, part.slice(10));
   if (part === 'diary') return drawDiary(view);
   if (part !== 'room') return drawFloor(view);

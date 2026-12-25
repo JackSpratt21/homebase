@@ -27,6 +27,7 @@ const FILES = [
   'projects.js',
   'quality.js',
   'delivery.js',
+  'learn.js',
   'team.html',
   'teamapp.js',
   'teamlink.js',

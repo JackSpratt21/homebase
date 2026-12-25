@@ -362,7 +362,7 @@ function freshData() {
   };
 }
 // Lists where each thing is synced by itself, and where the one that's open is kept
-const LISTS = { jobs: 'job', meetings: 'meeting', votes: '', memory: '' };
+const LISTS = { jobs: 'job', meetings: 'meeting', votes: '', memory: '', lessons: '', playbooks: '', proposals: '' };
 // Things saved before they had an id get one made from what they are, so it's the same on every device
 function giveIds(d) {
   for (const list in LISTS) {
@@ -371,7 +371,7 @@ function giveIds(d) {
     const named = x => {
       let id = x.id;
       if (!id) {
-        const text = `${x.day}|${x.topic || x.goal || x.question || x.title || ''}`;
+        const text = `${x.day}|${x.topic || x.goal || x.question || x.title || x.text || ''}`;
         let n = 5381;
         for (let i = 0; i < text.length; i++) n = ((n * 33) ^ text.charCodeAt(i)) >>> 0;
         id = 'o' + n.toString(36);

@@ -6679,3 +6679,95 @@ body.night .hv-shade {
 .noticed + h2 {
   margin-top: 26px;
 }
+
+/* ----- How the team is doing (learn.js) ----- */
+.change-card {
+  margin: 12px 0;
+  padding: 4px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.change-card h3 {
+  margin: 10px 0 4px;
+}
+.change-card p {
+  margin: 6px 0;
+}
+.trial {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 22px;
+}
+.trial > p {
+  grid-column: 1 / -1;
+}
+.bars button {
+  display: grid;
+  grid-template-columns: minmax(90px, 230px) minmax(0, 1fr) 34px;
+  gap: 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  text-align: left;
+}
+.bars span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--soft);
+}
+.bars i {
+  display: block;
+  border-left: 1px solid var(--ring);
+}
+.bars u {
+  display: block;
+  height: 14px;
+  border-radius: 0 4px 4px 0;
+  background: var(--blue);
+}
+.bars b {
+  font-weight: 500;
+  text-align: right;
+}
+.lesson {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.lesson button {
+  flex: none;
+}
+.lesson.off span {
+  opacity: 0.5;
+}
+.lesson i {
+  font-style: normal;
+  color: var(--soft);
+}
+.starters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 20px;
+  margin: 8px 0;
+}
+.starters select {
+  width: auto;
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .trial {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.bars + h2,
+.hq-page details + h2,
+.lesson + h2,
+.tiles + h2,
+.change-card + h2 {
+  margin-top: 26px;
+}
