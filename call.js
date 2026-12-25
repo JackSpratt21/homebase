@@ -489,43 +489,32 @@ Say your own honest opinion in one or two sentences, 40 words at most. If you di
 }
 
 /* ----- The call on the screen ----- */
-function callFace(a) {
-  if (a.guest) return strangerCaller(a);
-  const ai = aiFor(a);
-  return h(
-    'div',
-    { className: 'caller' + (a === db.boss ? ' boss' : ''), 'data-who': a.name },
-    h('span', { className: 'face' }, callName(a).slice(0, 2).toUpperCase()),
-    h('b', null, callName(a)),
-    h('span', { className: 'soft' }, a === db.boss ? 'Boss' : a.name),
-    h('span', { className: 'soft' }, ai === 'Gemini' ? 'Gemini' : orCan(ai) ? ai : `Gemini, for ${ai}`)
-  );
-}
-function drawFaces() {
-  document.querySelector('.call').classList.toggle('guest', !!call.guest);
-  document.querySelector('.callers').replaceChildren(...callRoom().map(callFace));
-}
+// Everyone is in the meeting room, with the TV on the wall (tvroom.js)
 function drawCall() {
   const el = h(
       'section',
-      { className: 'call' },
+      { className: 'call at-table' },
+      callTv(),
       ...callNotes(),
-      h('div', { className: 'callers' }, ...callRoom().map(callFace)),
-      h('div', { className: 'call-pictures', hidden: true }),
-      h('div', { className: 'call-words' }, h('p', { className: 'call-who' }), h('p', { className: 'call-line' })),
-      h('p', { className: 'call-note soft' }),
-      strangerRow(),
       h(
         'div',
-        { className: 'call-buttons' },
-        h('button', { className: 'solid', id: 'callTurn' }),
-        strangerButton(),
-        h('button', { className: 'hang-up', onclick: hangUp }, 'Hang up')
+        { className: 'call-foot' },
+        h('div', { className: 'call-words' }, h('p', { className: 'call-who' }), h('p', { className: 'call-line' })),
+        h('p', { className: 'call-note soft' }),
+        strangerRow(),
+        h(
+          'div',
+          { className: 'call-buttons' },
+          h('button', { className: 'solid', id: 'callTurn' }),
+          strangerButton(),
+          h('button', { className: 'hang-up', onclick: hangUp }, 'Hang up')
+        )
       )
     );
   el.setAttribute('role', 'dialog');
   el.setAttribute('aria-label', 'Call with the AI team');
   document.body.append(el);
+  fitCall(el);
   showCall();
 }
 // Called whenever it's someone else's turn
@@ -536,7 +525,6 @@ function showCall() {
   const who = mode === 'talk' && call.speaker && callRoom().find(a => a.name === call.speaker),
     turn = el.querySelector('#callTurn'),
     stand = callRoom().some(a => aiFor(a) !== 'Gemini' && !orCan(aiFor(a)));
-  el.querySelectorAll('.caller').forEach(c => c.classList.toggle('talking', !!who && c.dataset.who === call.speaker));
   el.classList.toggle('hearing', mode === 'hear');
   el.querySelector('.call-who').textContent = who
     ? (who.guest ? strangerTitle(who) : whoIs(who)) + (call.ai && call.ai !== aiFor(who) ? ` · ${call.ai} for ${aiFor(who)}` : '')
@@ -563,6 +551,7 @@ function showCall() {
   turn.onclick = who ? cutIn : () => take && take.done(!take.spoke);
   showStrangerButton();
   showCallNotes();
+  showCallTv();
 }
 
 /* ----- Ways in ----- */

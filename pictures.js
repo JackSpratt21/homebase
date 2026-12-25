@@ -321,7 +321,7 @@ function showIdea(t, idea) {
 // The picture so far, while it's being drawn
 function showSketch(idea) {
   const src = sketches.get(idea.id || idea);
-  if (call) return showCallPicture();
+  if (call) return showCallTv();
   const t = db.meeting && db.meeting.turns.find(x => x.ideas && x.ideas.some(i => i === idea || (i.id && i.id === idea.id))),
     box = t && document.querySelector(`.office .turn[data-turn="${db.meeting.turns.indexOf(t)}"] [data-idea="${idea.n}"] .picture`),
     img = box && box.querySelector('img');
@@ -397,60 +397,9 @@ function drawOnCall(reply) {
         idea.why = e instanceof TypeError ? "Couldn't reach the AI." : e.message;
       }
       save();
-      if (call) showCallPicture();
+      if (call) showCallTv();
       else showIdea(t, idea);
     });
   }
-  showCallPicture();
-}
-// The one you're looking at, with small ones to switch between
-function showCallPicture() {
-  const box = document.querySelector('.call-pictures');
-  if (!box || !call) return;
-  const now = call.pictures.find(p => p.idea === call.looking),
-    srcOf = i => (i.svg ? pictureSrc(i.svg) : sketches.get(i.id));
-  box.closest('.call').classList.toggle('drawing', !!now);
-  box.hidden = !now;
-  if (!now) return;
-  const { t, idea } = now,
-    src = srcOf(idea),
-    big = box.querySelector('.call-picture'),
-    old = big && big.dataset.id === idea.id && big.querySelector('img');
-  // While it's being drawn only the image changes, so it doesn't flicker
-  if (old && src && !idea.svg) return void (old.src = src);
-  box.replaceChildren(
-    ...[
-      h(
-        'button',
-        {
-          className: 'call-picture',
-          'data-id': idea.id,
-          'aria-label': `Make picture ${idea.n} bigger`,
-          onclick: () => idea.svg && openPicture(db.meeting, t, idea)
-        },
-        src ? h('img', { src, alt: idea.title }) : soft(idea.why || `${personOf(VISUALISER)} is drawing…`)
-      ),
-      h('p', null, h('i', null, idea.n), ` ${idea.title}`),
-      call.pictures.length > 1
-        ? h(
-            'div',
-            { className: 'call-thumbs' },
-            ...call.pictures.map(p =>
-              h(
-                'button',
-                {
-                  'aria-label': `See picture ${p.idea.n}, ${p.idea.title}`,
-                  'aria-pressed': String(p === now),
-                  onclick: () => {
-                    call.looking = p.idea;
-                    showCallPicture();
-                  }
-                },
-                srcOf(p.idea) ? h('img', { src: srcOf(p.idea), alt: '' }) : String(p.idea.n)
-              )
-            )
-          )
-        : null
-    ].filter(Boolean)
-  );
+  showCallTv();
 }

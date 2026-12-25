@@ -102,12 +102,12 @@ function chairs(people, lit) {
     })
   };
 }
-const wordsOnTv = (who, text, now, more) =>
+const wordsOnTv = (who, text, now, more, most = 190) =>
   h(
     'div',
     { className: 'tv-words' },
     who ? h('b', null, who) : null,
-    h('p', { className: text.length > 150 ? 'long' : '' }, text.length > 190 ? text.slice(0, 190).replace(/[\s.,;:]+\S*$/, '') + '…' : text),
+    h('p', { className: text.length > 260 ? 'long longer' : text.length > 150 ? 'long' : '' }, text.length > most ? text.slice(0, most).replace(/[\s.,;:]+\S*$/, '') + '…' : text),
     now || more ? h('div', null, now ? h('span', null, now) : null, more || null) : null
   );
 
@@ -208,24 +208,8 @@ function toPart(sel) {
   if (el.matches('textarea')) el.focus({ preventScroll: true });
 }
 
-// The room itself. Before a meeting it's the same room with the question on the TV
-function tvRoom(m, people, buttons) {
-  const plan = CHAIRS[people.length > 7 ? 1 : 0],
-    img = h('img', { src: plan.off, alt: '', draggable: false }),
-    tv = h('div', { className: 'tv' }),
-    way = (by, sign, word) => h('button', { className: 'tv-turn ' + (by > 0 ? 'on' : 'back'), hidden: true, 'aria-label': word, onclick: () => room.turnTv && room.turnTv(by) }, sign),
-    scene = h('div', { className: 'tv-scene' }, img, h('div', { className: 'tv-people' }), tv, way(-1, '‹', 'The one before, on the TV'), way(1, '›', 'The next one, on the TV'), h('div', { className: 'tv-side' })),
-    room = h('section', { className: 'tv-room' + (m ? '' : ' before'), 'aria-label': 'The meeting room' }, scene, buttons || null);
-  if (!m) {
-    tv.append(wordsOnTv('', 'What should they talk about?', ''));
-    room.sit = now => {
-      const s = chairs(now, null);
-      img.src = s.plan.off;
-      scene.querySelector('.tv-people').replaceChildren(...s.els);
-    };
-    room.sit(people);
-  }
-  // Swiping the TV goes to the next thing on it
+// Swiping the TV goes to the next thing on it
+function swipeTv(tv, turn) {
   let from = null;
   tv.addEventListener('pointerdown', e => {
     from = [e.clientX, e.clientY];
@@ -234,12 +218,31 @@ function tvRoom(m, people, buttons) {
   tv.addEventListener('pointerup', e => {
     if (!from) return;
     const x = e.clientX - from[0];
-    if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(e.clientY - from[1]) && room.turnTv) {
+    if (Math.abs(x) > 40 && Math.abs(x) > Math.abs(e.clientY - from[1])) {
       tv.swiped = true;
-      room.turnTv(x < 0 ? 1 : -1);
+      turn(x < 0 ? 1 : -1);
     }
     from = null;
   });
+}
+// The room itself. Before a meeting it's the same room with the question on the TV
+function tvRoom(m, people, buttons) {
+  const plan = CHAIRS[people.length > 7 ? 1 : 0],
+    img = h('img', { src: plan.off, alt: '', draggable: false }),
+    tv = h('div', { className: 'tv' }),
+    way = (by, sign, word) => h('button', { className: 'tv-turn ' + (by > 0 ? 'on' : 'back'), hidden: true, 'aria-label': word, onclick: () => room.turnTv && room.turnTv(by) }, sign),
+    scene = h('div', { className: 'tv-scene' }, img, h('div', { className: 'tv-people' }), tv, way(-1, '‹', 'The one before, on the TV'), way(1, '›', 'The next one, on the TV'), h('div', { className: 'tv-side' })),
+    room = h('section', { className: 'tv-room' + (m || call ? '' : ' before'), 'aria-label': 'The meeting room' }, scene, buttons || null);
+  if (!m && !call) {
+    tv.append(wordsOnTv('', 'What should they talk about?', ''));
+    room.sit = now => {
+      const s = chairs(now, null);
+      img.src = s.plan.off;
+      scene.querySelector('.tv-people').replaceChildren(...s.els);
+    };
+    room.sit(people);
+  }
+  swipeTv(tv, by => room.turnTv && room.turnTv(by));
   return room;
 }
 // Sizes the room so it fills the top of the page, and on a phone so the TV can be read
@@ -263,4 +266,72 @@ function fitRoom(page, room) {
   if (fittingRoom) fittingRoom.disconnect();
   fittingRoom = window.ResizeObserver ? new ResizeObserver(fit) : null;
   if (fittingRoom) fittingRoom.observe(page);
+}
+
+/* ----- On a call (call.js): the same room, filling the screen ----- */
+const callTv = () => tvRoom(null, callRoom(), null);
+function showCallTv() {
+  const el = document.querySelector('.call.at-table');
+  if (!el || !call) return;
+  const room = el.querySelector('.tv-room'),
+    tv = room.querySelector('.tv'),
+    side = room.querySelector('.tv-side'),
+    now = call.pictures.find(p => p.idea === call.looking),
+    all = [null, ...call.pictures],
+    look = p => {
+      call.looking = p && p.idea;
+      showCallTv();
+    },
+    seats = chairs(callRoom(), mode === 'talk' && call.speaker);
+  room.querySelector('.tv-scene > img').src = seats.plan.off;
+  room.querySelector('.tv-people').replaceChildren(...seats.els);
+  room.turnTv = all.length > 1 ? by => look(all[(all.indexOf(now || null) + by + all.length) % all.length]) : null;
+  room.querySelectorAll('.tv-turn').forEach(b => (b.hidden = all.length < 2));
+  el.classList.toggle('tv-picture', !!now); // what's said moves under the TV
+  tv.classList.toggle('drawing', !!now);
+  const open = now && now.idea.svg ? () => openPicture(db.meeting, now.t, now.idea) : null;
+  tv.onclick = () => open && !tv.swiped && open();
+  if (now) {
+    const { idea } = now,
+      src = idea.svg ? pictureSrc(idea.svg) : sketches.get(idea.id),
+      img = tv.querySelector('img');
+    // While it's being drawn only the image changes, so it doesn't flicker
+    if (src && img) Object.assign(img, { src, alt: idea.title });
+    else tv.replaceChildren(src ? h('img', { src, alt: idea.title, draggable: false }) : wordsOnTv(personOf(VISUALISER), idea.why || `Drawing ${idea.title}…`));
+  } else tv.replaceChildren(wordsOnTv(el.querySelector('.call-who').textContent, el.querySelector('.call-line').textContent, '', null, 420));
+  const g = call.guest;
+  side.replaceChildren(
+    ...(now
+      ? [
+          h('b', null, `${personOf(VISUALISER)}, ${call.pictures.indexOf(now) + 1} of ${call.pictures.length}`),
+          h('p', null, `${now.idea.n}. ${now.idea.title}`),
+          open ? h('button', { className: 'hq-button', onclick: open }, 'Open it bigger') : null,
+          h('button', { className: 'hq-button', onclick: () => look(null) }, 'Back to the team')
+        ].filter(Boolean)
+      : [
+          ...(g ? [h('b', { className: 'good' }, g.person), h('p', { className: 'soft' }, `${strangerTitle(g).slice(g.person.length).replace(/^[, ·]+/, '')}`)] : []),
+          ...(all.length > 1 ? [h('button', { className: 'hq-button', onclick: () => look(all[all.length - 1]) }, `See ${personOf(VISUALISER)}’s ${all.length === 2 ? 'drawing' : plural(all.length - 1, 'drawing')}`)] : []),
+          ...(seats.standing.length ? [h('p', { className: 'soft' }, `Also here: ${seats.standing.map(callName).join(', ')}`)] : [])
+        ])
+  );
+}
+// Fills the screen. Held upright, it moves in on the TV so the words are big enough to read
+let fittingCall = null;
+function fitCall(el) {
+  const room = el.querySelector('.tv-room'),
+    scene = room.querySelector('.tv-scene'),
+    fit = () => {
+      if (!el.isConnected) return fittingCall && fittingCall.disconnect();
+      const w = room.clientWidth,
+        tall = room.clientHeight,
+        close = w < 700 || tall > w,
+        size = w / (w < 700 ? 474 : close ? 860 : WHOLE_ROOM.w),
+        up = close ? (w < 700 ? 50 : 40) : Math.max(0, (WHOLE_ROOM.h - tall / size) * 0.4);
+      room.classList.toggle('phone', close);
+      scene.style.transform = `translate(${(w - WHOLE_ROOM.w * size) / 2}px, ${-up * size}px) scale(${size})`;
+    };
+  fit();
+  if (fittingCall) fittingCall.disconnect();
+  fittingCall = window.ResizeObserver ? new ResizeObserver(fit) : null;
+  if (fittingCall) fittingCall.observe(room);
 }
