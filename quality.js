@@ -466,7 +466,7 @@ function checkBox(job) {
   if (!checks.length) return null;
   return h(
     'div',
-    { className: 'checks' },
+    { className: 'asked-for' },
     h('h2', null, 'What you asked for'),
     ...checks.map(c => h('p', { className: c.is }, h('b', null, c.is === 'yes' ? 'Done' : c.is === 'no' ? 'Missing' : 'Partly'), ` ${c.what}`, c.why ? h('i', null, ` ${c.why}`) : null)),
     soft("This is Gemma's view from reading the work. Only Pixel's test above really ran it.")
