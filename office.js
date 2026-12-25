@@ -13,6 +13,8 @@ const PEOPLE = {
   'Second coder': 'Dev',
   Reviewer: 'Rory',
   'Security checker': 'Sam',
+  'Systems architect': 'Atlas',
+  'Data analyst': 'Nova',
   Tester: 'Pixel', // opens and presses what the team makes, see quality.js
   Writer: 'Wren',
   Visualiser: 'Iris' // she draws the ideas, see pictures.js
@@ -459,6 +461,7 @@ let picked_people = null;
 let saidOpen = false; // the earlier answers stay open while the meeting carries on
 function drawOffice(view, part) {
   if (part === 'projects') return drawProjects(view);
+  if (part === 'command') return drawCommand(view);
   if (/^portfolio(\/|$)/.test(part)) return drawPortfolio(view, part.slice(10));
   if (part === 'diary') return drawDiary(view);
   if (part !== 'room') return drawFloor(view);

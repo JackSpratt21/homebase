@@ -19,6 +19,8 @@ const CRAFT = {
   Reviewer: 'Hold the work against what I asked for, one thing at a time. Put what matters most first, and leave taste out of it.',
   'Security checker': 'Look at what goes in, what is stored, what is sent out and what is put on the page as HTML. Rank each problem by the harm it could really do.',
   Writer: 'Say the useful thing first. Short words, real names, no sales talk. Never claim something the work does not do.',
+  'Systems architect': 'Name the parts, what each one owns and how they talk to each other. Pick the simplest shape that works, and say what would break it.',
+  'Data analyst': 'Give the figure, where it came from and how sure it is. Say what the numbers do not show. Put anything worth charting in a small table.',
   Tester: 'Try it the way a real person in a hurry would, then try to break it. Say exactly how to make each problem happen.'
 };
 const craftOf = role => (CRAFT[role] ? `\nHow you work: ${CRAFT[role]}` : '');
@@ -301,10 +303,14 @@ function openForTest(html, data, poke, signal) {
     document.body.append(frame);
   });
 }
+const marked = new Map(); // working it out again for a long page is slow on the iPad
 const pageMark = html => {
+  if (marked.has(html)) return marked.get(html);
   let n = 5381;
   for (let i = 0; i < html.length; i++) n = ((n * 33) ^ html.charCodeAt(i)) >>> 0;
-  return n.toString(36) + html.length.toString(36);
+  if (marked.size > 40) marked.clear();
+  marked.set(html, n.toString(36) + html.length.toString(36));
+  return marked.get(html);
 };
 async function tryOut(html, signal) {
   const first = await openForTest(html, {}, true, signal),

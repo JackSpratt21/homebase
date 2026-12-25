@@ -273,6 +273,16 @@ const JOINED = [
     name: 'Tester',
     ai: 'Gemini',
     brief: 'You test what the team makes by using it, and say what breaks and how to make it happen. You are not another coder.'
+  },
+  {
+    name: 'Systems architect',
+    ai: 'Gemini',
+    brief: 'You look at how the whole thing fits together: its parts, what depends on what, and what could be reused from earlier work. Say it before anything is built, and say it simply.'
+  },
+  {
+    name: 'Data analyst',
+    ai: 'Gemini',
+    brief: 'You work with numbers: comparing, measuring and spotting trends. Only use figures that were really given or found, say where each one came from, and never fill a gap with a guess.'
   }
 ];
 function joinTeam(d) {

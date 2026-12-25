@@ -20,13 +20,15 @@ const CAST = {
   Reviewer: { speaker: 106, sex: 'm', way: 'a friendly critic who finds the hole in every plan' },
   'Security checker': { speaker: 61, sex: 'm', way: 'careful and a little paranoid, with a sense of humour about it' },
   Tester: { speaker: 103, sex: 'f', way: 'cheerful, and delighted when something breaks' },
+  'Systems architect': { speaker: 102, sex: 'm', way: 'steady, always thinking about how the parts fit' },
+  'Data analyst': { speaker: 42, sex: 'f', way: 'precise, and lights up at a good number' },
   Writer: { speaker: 88, sex: 'f', way: 'cheeky, cuts waffle, good with a phrase' },
   Visualiser: { speaker: 94, sex: 'f', way: 'quiet and quick, happiest with a pencil in her hand' }
 };
 // For anyone you add yourself, and to pick from if you don't like a voice
 const SPARE = [
   [8, 'f'], [92, 'm'], [41, 'f'], [71, 'm'], [30, 'f'], [75, 'm'], [58, 'f'],
-  [28, 'm'], [102, 'm'], [42, 'f'], [82, 'm'], [95, 'm']
+  [28, 'm'], [82, 'm'], [95, 'm']
 ];
 const VOICES = [...Object.values(CAST).map(c => [c.speaker, c.sex]), ...SPARE];
 function voiceOf(agent) {

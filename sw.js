@@ -35,6 +35,7 @@ const FILES = [
   'helpers.js',
   'office.js',
   'hq.js',
+  'command.js',
   'hq/off.jpg',
   'hq/on.jpg',
   'hq/room.jpg',
