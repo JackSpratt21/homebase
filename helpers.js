@@ -3,15 +3,7 @@
 'use strict';
 
 let helperBusy = null;
-const helperItems = () =>
-  db.helpers.map(a => ({
-    key: 'helper ' + a.name,
-    title: a.name,
-    kind: 'life',
-    size: 8,
-    dive: true,
-    open: () => go('helper', a.name)
-  }));
+const helperItems = () => db.helpers.map(a => ({ title: a.name, open: () => go('helper', a.name) }));
 
 function helperMessage(agent, chat) {
   const note = db.notes[chat.about],

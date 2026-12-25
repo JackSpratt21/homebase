@@ -86,7 +86,7 @@ function goDark() {
 function nightFace() {
   const d = new Date(),
     w = db.weather,
-    job = todayRows(homeScene().first)[0],
+    job = todayRows(homeFirst())[0],
     { year, day } = cityToday(),
     key = [year, day, innerWidth, innerHeight].join();
   nightView.clock.textContent = clockNow();

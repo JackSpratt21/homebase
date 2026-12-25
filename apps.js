@@ -42,7 +42,7 @@ const houseRulesOnly = job =>
   job.type === 'answer'
     ? 'House rules: this is a written job, so there is nothing to build. Use plain words. Never say something was checked unless you really checked it.'
     : job.type === 'homebase'
-      ? `House rules: this is a new part for Homebase, my dashboard, which has a near-black background (#05080f), light text and blue (#7cc4ff) buttons. Make it work on its own page first, so ${PAGE_RULES} ${KEY_RULES}`
+      ? `House rules: this is a new part for Homebase, my dashboard, which has a warm near-black background (#1a1815), bone text (#ece6da), softer text (#b0a797), square-cornered buttons (4px) in amber (#e2a65e) with dark writing, and the font Hanken Grotesk. Make it work on its own page first, so ${PAGE_RULES} ${KEY_RULES}`
       : `House rules: ${job.type === 'app' ? 'this is its own app, not part of anything else, so' : 'if this job makes something to use, like a website, app, tool or game,'} ${PAGE_RULES} ${KEY_RULES}`;
 
 /* ----- API keys for the things the team makes. Kept with the Gemini key, so never in notes, backups or the file ----- */

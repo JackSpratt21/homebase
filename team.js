@@ -188,65 +188,54 @@ function drawTeam(view) {
   if (db.job && !db.job.stage && waitsForMe(db.job) && !editingAgent) return drawChoosing(view);
   const active = currentSteps(),
     step = active[0],
-    box = h('div', { className: 'sky' }),
-    panel = h('div', { className: 'desk' });
-  const head = corner('tl', '‹ The office', db.job ? short(db.job.goal, 44) : 'AI team room', () => go('office'));
-  view.append(h('div', { className: 'team' }, h('div', { className: 'table' }, box, head), panel));
-  const planned = db.job && db.job.steps.length > 1;
-  const items = db.agents.map(a => {
-    const mine = db.job ? db.job.steps.filter(s => s.agent === a.name) : [],
-      now = active.some(s => !s.kind && s.agent === a.name);
-    const kind = now
-      ? 'now'
-      : mine.length && mine.every(s => s.out || s.skipped)
-        ? 'life'
-        : planned
-          ? 'wait'
-          : 'projects';
-    return {
-      key: a.name,
-      title: `${whoIs(a)} (${a.ai})`,
-      kind,
-      first: now,
-      size: now ? 12 : 10,
-      dive: false,
-      open: () => edit(a)
-    };
-  });
-  if (db.agents.length < 16)
-    items.push({
-      key: 'add',
-      title: 'Add an agent',
-      kind: 'add',
-      size: 6,
-      dive: false,
-      open: () => edit({ name: '', ai: 'ChatGPT', brief: '' })
-    });
-  sky = new Orbit(box, {
-    centre: { title: `${whoIs(db.boss)} (${db.boss.ai})`, on: !!step && !!step.kind, open: () => edit(db.boss) },
-    rings: [{ name: '', items }],
-    margin: [40, 0, 0, 0]
-  });
-  panel.append(
-    ...(editingAgent
-      ? agentForm(editingAgent)
-      : !db.job
-        ? newJob()
-        : [
-            h(
-              'button',
-              {
-                className: 'quiet',
-                onclick: () => {
-                  parkJob();
-                  draw();
-                }
-              },
-              '‹ All projects'
-            ),
-            ...(db.job.stage ? stoppedPanel() : step ? turn(active) : finished()),
-            projectTools()
-          ])
+    back = backButton('Office', () => go('office'));
+  if (editingAgent) {
+    const helper = db.helpers.includes(editingAgent),
+      seat = helper ? '' : seating().get(editingAgent.name) || 'w6';
+    return splitPage(
+      view,
+      { picture: helper ? tilePicture('book') : `hq/desk-${seat}.jpg`, back, title: editingAgent.name ? callName(editingAgent) : 'New agent', under: editingAgent.name, cls: 'desk' },
+      ...agentForm(editingAgent)
+    );
+  }
+  if (!db.job)
+    return splitPage(view, { picture: 'hq/desk-boss.jpg', at: '50% 60%', back, title: 'New project', under: `${callName(db.boss)} decides who does what.`, cls: 'desk' }, ...newJob());
+  // Who's on it and how far each one is, beside the work itself
+  const planned = db.job.steps.length > 1;
+  view.append(
+    h(
+      'div',
+      { className: 'job-page' },
+      h(
+        'aside',
+        { className: 'steps' },
+        back,
+        h('h1', null, projectName(db.job)),
+        ...[db.boss, ...db.agents].map(a => {
+          const mine = db.job.steps.filter(s => (a === db.boss ? s.kind : !s.kind && s.agent === a.name)),
+            now = active.some(s => mine.includes(s)),
+            state = now ? 'Now' : !mine.length ? (planned ? 'Not on this one' : '') : mine.every(s => s.out || s.skipped) ? 'Done' : mine.some(s => s.out) ? 'Has another turn' : 'Waiting';
+          return h('button', { className: (now ? 'on now' : '') + (planned && !mine.length ? ' off' : ''), onclick: () => edit(a) }, h('b', null, callName(a)), h('span', null, [a === db.boss ? 'Boss' : a.name, state].filter(Boolean).join(', ')));
+        })
+      ),
+      h(
+        'div',
+        { className: 'page desk' },
+        h(
+          'button',
+          {
+            className: 'quiet',
+            onclick: () => {
+              parkJob();
+              draw();
+            }
+          },
+          '‹ All projects'
+        ),
+        ...(db.job.stage ? stoppedPanel() : step ? turn(active) : finished()),
+        projectTools()
+      )
+    )
   );
 }
 function edit(agent) {
@@ -255,9 +244,10 @@ function edit(agent) {
 }
 
 function newJob() {
-  const goal = h('textarea', { rows: db.jobDraft ? 10 : 5, placeholder: 'What do you want done?', value: db.jobDraft || '' }),
+  const goal = h('textarea', { rows: db.jobDraft ? 10 : 5, placeholder: 'Say what it is, who it’s for, and anything it has to do', value: db.jobDraft || '' }),
     suits = h('p', { className: 'soft' }),
-    type = h('select', null, ...Object.entries(KINDS).map(([v, text]) => h('option', { value: v, selected: v === (db.jobFrom || {}).type }, text)));
+    type = pickOneOf(KINDS, (db.jobFrom || {}).type, 'What should it be?'),
+    free = db.agents.filter(a => availability(a).is === 'free');
   goal.setAttribute('aria-label', 'The job');
   goal.oninput = () => {
     const t = goal.value.trim();
@@ -285,8 +275,8 @@ function newJob() {
   };
   const base = ((db.jobFrom || {}).reuse || []).map(anyJob).find(Boolean);
   return [
-    h('h1', null, base ? `Build on ${(base.delivered || {}).name || projectName(base)}` : 'Tell the boss'),
-    soft(base ? 'The team starts from that page. The finished one stays as it is.' : 'The boss decides who does what.'),
+    h('h2', null, base ? `Build on ${(base.delivered || {}).name || projectName(base)}` : 'What do you want made?'),
+    base ? soft('The team starts from that page. The finished one stays as it is.') : '',
     ...(base
       ? [
           h(
@@ -303,11 +293,18 @@ function newJob() {
           )
         ]
       : []),
-    startersRow(goal, type),
     goal,
-    h('div', { className: 'form one' }, h('label', null, 'What should it be?', type)),
     suits,
-    h('button', { className: 'solid', onclick: start }, 'Give it to the boss'),
+    h('div', { className: 'choose' }, h('span', null, 'Start from'), startersRow(goal, type)),
+    h('div', { className: 'choose' }, h('span', null, 'Make it'), type.el),
+    h('div', { className: 'row start-row' }, h('button', { className: 'solid', onclick: start }, `Give it to ${callName(db.boss)}`), soft('You see the plan before a big one starts.')),
+    h('h2', null, 'Who’s free'),
+    h(
+      'div',
+      { className: 'free-people' },
+      ...free.map(a => h('button', { onclick: () => edit(a), 'aria-label': `Change ${whoIs(a)}` }, callName(a))),
+      db.agents.length < 16 ? h('button', { className: 'quiet', onclick: () => edit({ name: '', ai: 'ChatGPT', brief: '' }) }, 'Add an agent') : null
+    ),
     ...projectList()
   ];
 }
@@ -699,7 +696,7 @@ function turn(active) {
     ...others.map(s => agentTurn(s, several, false)),
     brain()
       ? null
-      : h('button', { className: 'quiet', onclick: () => go('settings') }, 'Let Gemini do its own jobs'),
+      : h('button', { className: 'quiet', onclick: () => go('settings', 'AI team') }, 'Let Gemini do its own jobs'),
     ...rest
   ].filter(Boolean);
 }
@@ -968,7 +965,7 @@ function agentForm(agent) {
     edit(null);
   };
   return [
-    h('h1', null, isNew ? 'New agent' : agent.name),
+    h('h2', null, isNew ? 'Who are they?' : 'Change this'),
     h(
       'div',
       { className: 'form one' },

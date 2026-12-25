@@ -7,31 +7,27 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="AI team" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#0b0a10" />
+    <meta name="theme-color" content="#1a1815" />
     <title>AI team</title>
     <link rel="manifest" href="team-manifest.json" />
     <link rel="apple-touch-icon" href="team-icon.png" />
     <link rel="icon" href="team-icon.png" />
-    <link rel="stylesheet" href="style.css?v=82" />
+    <link rel="stylesheet" href="style.css?v=83" />
+    <link rel="stylesheet" href="house.css?v=83" />
   </head>
   <body>
     <main id="view"></main>
-    <footer class="dock">
-      <div class="talk">
-        <p id="reply" aria-live="polite"></p>
-        <div id="offer"></div>
-        <form id="ask">
-          <!-- voice.js draws on these two. Here you talk by ringing the team instead. -->
-          <button type="button" id="mic" hidden></button>
-          <input
-            id="command"
-            aria-label="Ask the team"
-            placeholder="Ask the team anything"
-            autocomplete="off"
-          />
-          <button type="button" id="wake" hidden></button>
-        </form>
-      </div>
+    <div class="helm">
+      <!-- voice.js draws on this. Here you talk by ringing the team instead. -->
+      <button type="button" id="mic" hidden></button>
+      <button type="button" id="more" aria-expanded="false" aria-controls="panel">More</button>
+    </div>
+    <section id="panel" aria-label="Ask, and other pages" hidden>
+      <form id="ask">
+        <input id="command" aria-label="Ask the team" placeholder="Ask the team anything" autocomplete="off" />
+        <button class="solid">Ask</button>
+      </form>
+      <button type="button" id="wake" hidden></button>
       <nav class="tools">
         <button data-to="office">Office</button>
         <button data-to="vote">Vote</button>
@@ -40,43 +36,47 @@
         <button id="ring">Call</button>
         <button data-to="settings">Settings</button>
       </nav>
-    </footer>
+    </section>
+    <div id="words" hidden>
+      <p id="reply" aria-live="polite"></p>
+      <div id="offer"></div>
+    </div>
     <!-- The AI team by itself. The same files as Homebase, without the rest of it.
          Change the number here and in index.html when the files change. -->
-    <script src="store.js?v=82"></script>
-    <script src="notes.js?v=82"></script>
-    <script src="router.js?v=82"></script>
-    <script src="assistant.js?v=82"></script>
-    <script src="orbit.js?v=82"></script>
-    <script src="pages.js?v=82"></script>
-    <script src="brains.js?v=82"></script>
-    <script src="teamlink.js?v=82"></script>
-    <script src="apps.js?v=82"></script>
-    <script src="team.js?v=82"></script>
-    <script src="projects.js?v=82"></script>
-    <script src="quality.js?v=82"></script>
-    <script src="delivery.js?v=82"></script>
-    <script src="gallery.js?v=82"></script>
-    <script src="folder.js?v=82"></script>
-    <script src="learn.js?v=82"></script>
-    <script src="discover.js?v=82"></script>
-    <script src="pictures.js?v=82"></script>
-    <script src="office.js?v=82"></script>
-    <script src="tvroom.js?v=82"></script>
-    <script src="hq.js?v=82"></script>
-    <script src="command.js?v=82"></script>
-    <script src="call.js?v=82"></script>
-    <script src="stranger.js?v=82"></script>
-    <script src="notetaker.js?v=82"></script>
-    <script src="memory.js?v=82"></script>
-    <script src="vote.js?v=82"></script>
-    <script src="bets.js?v=82"></script>
-    <script src="data.js?v=82"></script>
-    <script src="stats.js?v=82"></script>
-    <script src="numbers.js?v=82"></script>
-    <script src="sync.js?v=82"></script>
-    <script src="lookup.js?v=82"></script>
-    <script src="voice.js?v=82"></script>
-    <script src="teamapp.js?v=82"></script>
+    <script src="store.js?v=83"></script>
+    <script src="notes.js?v=83"></script>
+    <script src="router.js?v=83"></script>
+    <script src="assistant.js?v=83"></script>
+    <script src="house.js?v=83"></script>
+    <script src="pages.js?v=83"></script>
+    <script src="brains.js?v=83"></script>
+    <script src="teamlink.js?v=83"></script>
+    <script src="apps.js?v=83"></script>
+    <script src="team.js?v=83"></script>
+    <script src="projects.js?v=83"></script>
+    <script src="quality.js?v=83"></script>
+    <script src="delivery.js?v=83"></script>
+    <script src="gallery.js?v=83"></script>
+    <script src="folder.js?v=83"></script>
+    <script src="learn.js?v=83"></script>
+    <script src="discover.js?v=83"></script>
+    <script src="pictures.js?v=83"></script>
+    <script src="office.js?v=83"></script>
+    <script src="tvroom.js?v=83"></script>
+    <script src="hq.js?v=83"></script>
+    <script src="command.js?v=83"></script>
+    <script src="call.js?v=83"></script>
+    <script src="stranger.js?v=83"></script>
+    <script src="notetaker.js?v=83"></script>
+    <script src="memory.js?v=83"></script>
+    <script src="vote.js?v=83"></script>
+    <script src="bets.js?v=83"></script>
+    <script src="data.js?v=83"></script>
+    <script src="stats.js?v=83"></script>
+    <script src="numbers.js?v=83"></script>
+    <script src="sync.js?v=83"></script>
+    <script src="lookup.js?v=83"></script>
+    <script src="voice.js?v=83"></script>
+    <script src="teamapp.js?v=83"></script>
   </body>
 </html>

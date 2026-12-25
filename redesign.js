@@ -323,14 +323,14 @@ function lookCommand(l) {
 /* ----- The page. Every look has the same pieces, and style.css puts them somewhere different ----- */
 function drawLook(view) {
   const n = look.now,
-    { first } = homeScene(),
+    first = homeFirst(),
     big = n.look === 'paper' || n.look === 'live' ? n.line || n.title : n.title,
     piece = (name, ...kids) => h('div', { className: 'lk-' + name }, ...kids);
   document.body.classList.add('look', 'look-' + n.look);
   document.body.style.setProperty('--hue', n.hue);
   const photo = h('img', { className: 'lk-photo', src: lookPhoto, alt: n.title });
   photo.onerror = () => {
-    // The saved photo is gone, so show the orbit until there's a new one
+    // The saved photo is gone, so show the room until there's a new one
     lookPhoto = '';
     if (route().page === 'home') draw();
     checkLook(true);

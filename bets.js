@@ -426,7 +426,7 @@ function drawBets(view) {
   else if (!ready)
     page.append(
       soft('Add your free Gemini key in Settings on this device first, so the team can bet.'),
-      h('button', { className: 'solid', onclick: () => go('settings') }, 'Open Settings')
+      h('button', { className: 'solid', onclick: () => go('settings', 'AI team') }, 'Open Settings')
     );
   else if (betsWhy) page.append(soft(`${betsWhy} They'll try again within the hour.`), h('button', { className: 'quiet', onclick: betsTick }, 'Try now'));
   else if (!live.length) page.append(soft('No bets on right now. The next ones open on Monday.'));

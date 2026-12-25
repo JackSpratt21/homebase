@@ -247,7 +247,7 @@ let fittingRoom = null;
 function fitRoom(page, room) {
   const scene = room.querySelector('.tv-scene'),
     fit = () => {
-      const w = page.clientWidth,
+      const w = room.clientWidth,
         phone = w < 700,
         before = room.classList.contains('before');
       const s0 = phone ? w / 474 : w / WHOLE_ROOM.w,

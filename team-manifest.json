@@ -1,1 +1,1 @@
-{ "id": "team.html", "name": "AI team", "short_name": "AI team", "start_url": "team.html", "display": "standalone", "background_color": "#0b0a10", "theme_color": "#0b0a10", "icons": [{ "src": "team-icon.png", "sizes": "512x512", "type": "image/png" }] }
+{ "id": "team.html", "name": "AI team", "short_name": "AI team", "start_url": "team.html", "display": "standalone", "background_color": "#1a1815", "theme_color": "#1a1815", "icons": [{ "src": "team-icon.png", "sizes": "512x512", "type": "image/png" }] }
