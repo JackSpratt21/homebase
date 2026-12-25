@@ -660,7 +660,7 @@ const takeDown = id =>
 function publishBox(job) {
   const d = job.delivered,
     { html } = jobPage(job);
-  if (!siteReady()) return [h('p', { className: 'soft' }, 'Saving folders to GitHub and publishing pages are off until you set them up. ', h('button', { className: 'quiet', onclick: () => go('settings') }, 'See the steps in Settings'))];
+  if (!siteReady()) return [h('p', { className: 'soft' }, 'Saving folders to GitHub and publishing pages are off until you set them up. ', h('button', { className: 'quiet', onclick: () => go('settings', 'Publishing') }, 'See the steps in Settings'))];
   const { stop, ask } = html ? leaksIn(html) : { stop: [], ask: [] },
     old = d.live && html && d.live.of !== pageMark(html),
     button = (text, busy, onclick) => h('button', { className: 'quiet', disabled: !!sending, onclick }, sending === busy ? 'Working on it' : text);

@@ -1,19 +1,11 @@
-// What goes on each orbit: home, an area like College, and inside a single note
+// Home, an area like College, and a single note
 'use strict';
 
 const HIDDEN = ['Study plan', 'Inbox', 'Start here'];
-const RING_NAMES = ['This week', 'This month', 'Later'];
-let sky = null,
-  picked = null;
 const openTasksOf = title =>
   (db.notes[title].folder === 'College' ? moduleTasks(title) : tasksIn(title).sort(byDue)).filter(
     t => !t.done
   );
-const ringFor = due => {
-  const n = daysUntil(due);
-  return n <= 7 ? 0 : n <= 31 ? 1 : 2;
-};
-
 function noteItem(title) {
   const note = db.notes[title],
     next = openTasksOf(title)[0],
@@ -25,9 +17,7 @@ function noteItem(title) {
     doing,
     due,
     next: next ? next.text.replace(title + ': ', '') : '',
-    ring: due ? ringFor(due) : doing ? 1 : 2,
     rank: due ? daysUntil(due) : doing ? 100 : 900,
-    label: `${title}${next ? '. Next: ' + next.text : ''}`,
     open: () => go(title === 'Horse app' ? 'note' : 'orbit', title)
   };
 }
@@ -52,7 +42,6 @@ function homeItems() {
     items.push({
       title: 'Gym',
       kind: 'life',
-      ring: 0,
       rank: 5,
       next: SPLIT[db.gym.next],
       due: '',
@@ -67,117 +56,20 @@ function homeItems() {
           kind: 'life',
           due: t.due,
           next: t.text,
-          ring: ringFor(t.due),
           rank: daysUntil(t.due),
           open: () => go('orbit', 'Inbox')
         })
       );
   return items.sort((a, b) => a.rank - b.rank);
 }
-// Full rings push their least urgent dots outwards, and the top job always sits on the inner ring
-function ringsFrom(items, room) {
-  const jobs = items.filter(i => i.title !== 'Gym'),
-    first = jobs.find(i => i.due && i.rank <= 7) || jobs.find(i => i.doing && !i.due) || jobs[0];
-  if (first) {
-    first.first = true;
-    first.ring = 0;
-    first.size = 9;
-  }
-  const rings = [[], [], []];
-  items.forEach(i => rings[i.ring].push(i));
-  rings[0].sort((a, b) => !!b.first - !!a.first);
-  for (let r = 0; r < 2; r++) rings[r + 1].unshift(...rings[r].splice(room[r]));
-  const extra = rings[2].splice(room[2]).length;
-  return {
-    first,
-    rings: rings.map((list, r) => ({
-      name: RING_NAMES[r] + (r === 2 && extra ? `, and ${extra} more` : ''),
-      items: list
-    }))
-  };
+// The one to do first: soon, or else something I've started
+function firstOf(items) {
+  const jobs = items.filter(i => i.title !== 'Gym');
+  return jobs.find(i => i.due && i.rank <= 7) || jobs.find(i => i.doing && !i.due) || jobs[0];
 }
-function linksBetween(items) {
-  const at = new Map(items.map(i => [i.title, i])),
-    seen = new Set(),
-    out = [];
-  items.forEach(
-    a =>
-      db.notes[a.title] &&
-      linksIn(db.notes[a.title].text).forEach(l => {
-        const b = at.get(findNote(l)),
-          id = b && [a.title, b.title].sort().join('|');
-        if (b && a !== b && !seen.has(id)) {
-          seen.add(id);
-          out.push([a, b]);
-        }
-      })
-  );
-  return out;
-}
-
-const corner = (cls, top, under, onclick) =>
-  h(
-    onclick ? 'button' : 'div',
-    { className: 'corner ' + cls, onclick: onclick || null },
-    h('b', null, top),
-    h('span', null, under)
-  );
-function shell(view, ...extra) {
-  const box = h('div', { className: 'sky' });
-  view.append(h('div', { className: 'orbit' }, box, ...extra));
-  return box;
-}
-function areaNav(now) {
-  return h(
-    'nav',
-    { className: 'areas' },
-    ...['Everything', 'College', 'Projects', 'Life'].map(a =>
-      h(
-        'button',
-        {
-          className: a.toLowerCase() + (a === now ? ' on' : ''),
-          onclick: () => (a === 'Everything' ? go('home') : go('area', a))
-        },
-        a
-      )
-    )
-  );
-}
+const homeFirst = () => firstOf(homeItems());
 const isWide = () => innerWidth > 700;
-const homeMargin = () => (isWide() ? [0, 104, 0, 0] : [52, 0, 0, 0]);
-const homeAvoid = (w, ht) =>
-  isWide()
-    ? [
-        [0, 0, 260, 70],
-        [w - 220, 0, w, 70],
-        [0, ht - 66, 260, ht],
-        [w - 170, ht - 160, w, ht]
-      ]
-    : [];
 
-function homeScene() {
-  const { first, rings } = ringsFrom(homeItems(), isWide() ? [4, 6, 8] : [2, 4, 5]);
-  return {
-    first,
-    scene: {
-      centre: { title: '', clock: true },
-      rings,
-      links: linksBetween(rings.flatMap(r => r.items)),
-      margin: homeMargin(),
-      avoid: (w, ht) => (isWide() ? [...homeAvoid(w, ht), [0, ht - 260, 270, ht]] : homeAvoid(w, ht)) // the last one is Today
-    }
-  };
-}
-function firstCorner(first) {
-  return first
-    ? corner(
-        'first',
-        firstUpper(first.next || first.title),
-        `${first.title}${first.due ? ', ' + dueText(first.due) : ', do this first'}`,
-        first.open
-      )
-    : corner('first', 'All clear', 'Nothing left to do');
-}
 // Home shows the next three things, with nothing from College (modules change each semester)
 function todayRows(first) {
   if (isSick()) {
@@ -201,291 +93,277 @@ function todayRows(first) {
   if (debriefDue()) rows.push({ top: 'Weekly debrief', under: 'Your team looks back at the week', open: () => startDebrief() });
   return rows;
 }
-const todayCorner = first =>
-  h(
-    'div',
-    { className: 'corner first today' },
-    h('i', null, 'Today'),
-    ...todayRows(first).map(r =>
-      h('button', { className: 'today-row', onclick: r.open }, h('b', null, r.top), h('span', null, r.under))
-    )
-  );
 function drawHome(view) {
   if (lookReady()) return drawLook(view);
-  const { first, scene } = homeScene(),
-    done = db.gym.last === dayKey();
-  if (isWide()) return drawHomeView(view);
-  const box = shell(
-    view,
-    h('div', { className: 'corner tl' }, h('b', { id: 'date' }), h('span', { id: 'weather' })),
-    corner(
-      'tr',
-      isSick() ? 'No gym today' : done ? 'Gym done' : SPLIT[db.gym.next],
-      isSick() ? 'You’re sick' : done ? `Next is ${SPLIT[db.gym.next].toLowerCase()}` : 'Next gym session',
-      () => go('note', 'Gym')
-    ),
-    areaNav('Everything'),
-    todayCorner(first)
-  );
-  sky = new Orbit(box, scene);
-  drawDaylight(view);
-  drawClock();
-  drawWeather();
+  drawHomeView(view);
 }
-function refreshHome() {
-  if (!sky) return redrawLook();
-  const { first, scene } = homeScene();
-  sky.update(scene);
-  drawClock();
-  document.querySelector('.corner.first').replaceWith(todayCorner(first));
-}
+const refreshHome = () => redrawLook();
 
+/* ----- College, Projects and Life ----- */
+// Today, a day this week, or the date
+function dueWord(k) {
+  const n = daysUntil(k);
+  return n < 0 ? 'Late' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n < 7 ? DAYS[fromKey(k).getDay()] : shortDate(k);
+}
+// A task without the name of its module in front, and the note about it if there is one
+const topicOf = (title, t) => firstUpper(t.text.replace(title + ': ', ''));
+const noteAbout = (title, t) => childrenOf(title).find(k => db.notes[k].topic === topicOf(title, t)) || findNote(topicOf(title, t));
 function drawArea(view, area) {
   const items = inFolder(area)
       .filter(t => !db.notes[t].parent && t !== 'Study plan')
       .map(noteItem)
-      .sort((a, b) => a.rank - b.rank),
-    { first, rings } = ringsFrom(items, isWide() ? [4, 6, 8] : [2, 4, 5]),
-    kind = { College: 'module', Projects: 'project', Life: 'note' }[area];
+      .sort((a, b) => a.rank - b.rank || (db.notes[a.title].stage === 'Done') - (db.notes[b.title].stage === 'Done')),
+    first = items.some(i => i.next) ? firstOf(items.filter(i => i.next)) : null,
+    kind = { College: 'module', Projects: 'project', Life: 'note' }[area] || 'note',
+    back = backButton('Home', () => go('home'));
   const add = () => {
     const n = prompt(`Name of the ${kind}`);
     if (n) say(makeNote(n, area));
   };
-  const box = shell(
-    view,
-    corner('tl', '‹ Home', plural(items.length, kind), () => go('home')),
-    corner('tr', `New ${kind}`, `Add it to ${area}`, add),
-    areaNav(area),
-    firstCorner(first),
-    area === 'Projects' ? corner('br', 'Show a visitor', '60-second demos', () => go('demo')) : null
-  );
-  if (area === 'College') rings[0].items.push(...helperItems());
-  if (area === 'Projects') rings[0].items.push({ key: 'job match', title: 'Job match', kind: 'life', size: 8, dive: true, open: () => go('match') });
-  sky = new Orbit(box, {
-    centre: { title: area },
-    rings,
-    links: linksBetween(items.filter(i => rings.some(r => r.items.includes(i)))),
-    margin: homeMargin(),
-    avoid: homeAvoid
-  });
-}
-
-// Inside a note: its tasks, then its own notes, then everything it links to
-function drawInside(view, title) {
-  const note = db.notes[title];
-  if (!note) return drawNote(view, title);
-  const open = openTasksOf(title),
-    all = note.folder === 'College' ? moduleTasks(title) : tasksIn(title),
-    kids = childrenOf(title),
-    clean = t => firstUpper(t.text.replace(title + ': ', '')),
-    noteFor = t => kids.find(k => db.notes[k].topic === clean(t)) || findNote(clean(t));
-  const linked = [...new Set([...linksIn(note.text).map(findNote), ...backlinks(title)])]
-    .filter(t => t && t !== title && !kids.includes(t) && t !== note.parent && db.notes[t].folder !== 'Daily')
-    .slice(0, isWide() ? 7 : 4);
-  const kid = note.folder === 'College' ? 'lecture' : 'note',
-    add = () => {
-      const n = prompt(`Name of the ${kid}`);
-      if (n) say(makeNote(n, note.folder, title));
-    };
-  const tasks = open.slice(0, isWide() ? 5 : 3).map((t, i) => ({
-    key: 'task ' + t.title + t.line,
-    title: clean(t),
-    task: t,
-    kind: 'task',
-    first: i === 0,
-    size: i === 0 ? 9 : 7,
-    dive: false,
-    // A topic with notes opens straight away
-    open: () => (noteFor(t) ? go('note', noteFor(t)) : pick(t))
-  }));
-  // Topics still to do are already dots on the inner ring
-  const shown = open.slice(0, tasks.length).map(noteFor);
-  const notes = kids
-    .filter(t => !shown.includes(t))
-    .sort((a, b) => !!db.notes[a].summary - !!db.notes[b].summary)
-    .slice(0, 7)
-    .map(t => ({ title: t, kind: note.folder.toLowerCase(), open: () => go('note', t) }));
-  notes.push({ key: 'add', title: `Add a ${kid}`, kind: 'add', size: 6, dive: false, open: add });
-  const detail = h('div', { className: 'corner first detail' }),
-    up = note.parent || note.folder;
-  function pick(t) {
-    const old = t && noteFor(t);
-    detail.replaceChildren(
-      ...(t
-        ? [
-            h('b', null, clean(t)),
-            h('span', null, t.due ? `Due ${dueText(t.due)}` : 'No date'),
-            h(
-              'div',
-              { className: 'acts' },
-              h(
-                'button',
-                {
-                  onclick: () => {
-                    remember();
-                    toggleTask(t.title, t.line);
-                    draw();
-                    say(`Ticked off "${clean(t)}". Say undo if that was a slip.`);
-                  }
-                },
-                'Done'
-              ),
-              h(
-                'button',
-                { onclick: () => (old ? go('note', old) : say(makeNote(clean(t), note.folder, title))) },
-                old ? 'Read notes' : 'Write notes'
-              )
-            )
-          ]
-        : [h('b', null, 'No tasks left'), h('span', null, 'Say "add" and a task to make one')])
-    );
-  }
-  pick(open[0]);
-  const questions = [title, ...kids].flatMap(questionsIn).length;
-  const side = h(
-    'nav',
-    { className: 'areas' },
-    note.app ? h('button', { onclick: () => go('app', title) }, 'Open it') : null,
-    title === 'Internships' ? h('button', { onclick: () => go('match') }, 'Job match') : null,
-    hasDemo(title) ? h('button', { onclick: () => go('demo', title) }, 'Demo') : null,
-    h('button', { onclick: () => go('note', title) }, 'Read'),
-    questions
-      ? h(
-          'button',
-          {
-            onclick: () => {
-              const q = quiz(title);
-              say(q);
-              speak(q);
-            }
-          },
-          'Quiz me'
+  const link = (text, open) => h('button', { className: 'quiet', onclick: open }, text),
+    task = first && openTasksOf(first.title)[0],
+    start = () => {
+      const t = task && noteAbout(first.title, task);
+      t ? go('note', t) : first.open();
+    },
+    card = first
+      ? nextCard(
+          first.due ? (area === 'Projects' ? `Next, due ${dueText(first.due)}` : dueWord(first.due)) : 'Do this first',
+          firstUpper(first.next),
+          first.title,
+          area === 'College' ? 'Start' : 'Open',
+          start
         )
-      : null,
-    note.folder === 'College' ? h('button', { onclick: () => askHelper('Tutor', title) }, 'Tutor') : null,
-    note.folder !== 'Life' && note.folder !== 'Daily'
-      ? h('button', { onclick: () => askHelper('Tester', title) }, 'Tester')
-      : null,
-    note.folder === 'Projects'
-      ? h(
-          'button',
-          {
-            onclick: () => {
-              note.stage = STAGES[(STAGES.indexOf(note.stage) + 1) % 3];
-              save();
-              stageMoved(title);
-              draw();
-            }
-          },
-          note.stage || 'Idea'
-        )
-      : null,
-    isProject(title) ? h('button', { onclick: () => startInterview(title) }, 'Interview') : null,
-    title === 'AI team room' ? h('button', { onclick: () => go('office') }, 'Open it') : null
-  );
-  const done = all.length - open.length,
-    box = shell(
+      : null;
+  if (area === 'Projects')
+    return bandPage(
       view,
-      corner(
-        'tl',
-        `‹ ${up}`,
-        all.length ? `${done} of ${plural(all.length, 'task')} done` : 'No tasks yet',
-        () =>
-          note.parent
-            ? go('orbit', note.parent)
-            : note.folder === 'Daily'
-              ? go('find')
-              : go('area', note.folder)
-      ),
-      side,
-      detail
-    );
-  sky = new Orbit(box, {
-    centre: { title, progress: all.length ? done / all.length : 0, open: () => go('note', title) },
-    margin: homeMargin(),
-    avoid: homeAvoid,
-    rings: [
-      { name: 'To do', items: tasks },
-      { name: note.folder === 'College' ? 'Topics and lectures' : 'Notes', items: notes },
-      {
-        name: linked.length ? 'Linked' : '',
-        items: linked.map(t => ({
-          title: t,
-          kind: db.notes[t].folder.toLowerCase(),
-          open: () => go('orbit', t)
-        }))
-      }
-    ]
-  });
-}
-
-// Reading view. The note's neighbours sit along the edge of a ring on the left.
-function drawNote(view, title) {
-  const note = db.notes[title];
-  if (!note) {
-    view.append(
+      { picture: tilePicture('laptop'), at: '50% 14%', back, title: 'Projects', cls: 'projects-page' },
+      card,
       h(
         'div',
-        { className: 'read' },
-        h(
-          'div',
-          { className: 'page' },
-          h('h1', null, title || 'No note chosen'),
-          soft('This note does not exist yet.'),
-          title &&
-            h('button', { className: 'solid', onclick: () => say(makeNote(title, 'Life')) }, 'Create it')
+        { className: 'project-table' },
+        h('div', { className: 'heads', 'aria-hidden': 'true' }, ...['Project', 'Next step', 'Stage', 'Due'].map(t => h('span', null, t))),
+        ...items.map(i =>
+          h(
+            'button',
+            { className: (i === first ? 'now' : '') + (db.notes[i.title].stage === 'Done' ? ' over' : ''), onclick: i.open },
+            h('b', null, i.title),
+            h('span', null, i.next ? firstUpper(i.next) : 'Nothing left to do'),
+            h('span', null, db.notes[i.title].stage || 'Idea'),
+            h('em', null, i.due ? dueWord(i.due) : '')
+          )
         )
+      ),
+      h('div', { className: 'page-links' }, link('New project', add), link('Job match', () => go('match')), link('Show a visitor', () => go('demo')))
+    );
+  splitPage(
+    view,
+    { picture: tilePicture(area === 'College' ? 'book' : 'life'), at: area === 'College' ? '38% 50%' : '30% 50%', back, title: area, under: plural(items.length, kind) },
+    card,
+    h(
+      'div',
+      { className: 'list-rows' },
+      ...items.map(i =>
+        listRow({
+          name: i.title,
+          under: i.title === 'Gym' ? SPLIT[db.gym.next] : i.next ? firstUpper(i.next) : area === 'College' ? 'Nothing left to do' : '',
+          when: i.due ? dueWord(i.due) : '',
+          now: i === first,
+          onclick: i.open
+        })
+      )
+    ),
+    h('div', { className: 'page-links' }, ...(area === 'College' ? helperItems().map(x => link(x.title, x.open)) : []), link(`Add a ${kind}`, add))
+  );
+}
+
+/* ----- A note, with everything that belongs to it down the left ----- */
+// The same page for a module and for one of its topics. Inside a topic, the left side is still the whole module
+const drawInside = (view, title) => drawNote(view, title, true);
+function drawNote(view, title, overview = false) {
+  const note = db.notes[title];
+  if (!note)
+    return view.append(
+      h(
+        'div',
+        { className: 'page' },
+        backButton('Home', () => go('home')),
+        h('h1', null, title || 'No note chosen'),
+        soft('This note does not exist yet.'),
+        title && h('button', { className: 'solid', onclick: () => say(makeNote(title, 'Life')) }, 'Create it')
       )
     );
-    return;
-  }
+  if (title === 'Gym' && !editing) return drawGym(view, note);
+  document.body.classList.add('paper');
   const up = note.parent,
-    family = up ? childrenOf(up) : inFolder(note.folder).filter(t => !db.notes[t].parent),
-    at = family.indexOf(title),
-    from = Math.max(0, Math.min(at - 3, family.length - 7));
-  const arc = h(
-    'nav',
-    { className: 'arc' },
+    goUp = () => (up ? go('orbit', up) : note.folder === 'Daily' ? go('find') : go('area', note.folder)),
+    page = h('article', { className: 'page note-page' + (editing ? ' edit' : '') }),
+    act = (text, onclick, cls = '') => h('button', { className: cls, onclick }, text),
+    questions = [title, ...childrenOf(title)].flatMap(questionsIn).length;
+  view.append(
     h(
-      'button',
-      {
-        className: 'up',
-        onclick: () => (up ? go('orbit', up) : note.folder === 'Daily' ? go('find') : go('area', note.folder))
-      },
-      `‹ ${up || note.folder}`
+      'div',
+      { className: 'read-page' + (overview ? ' overview' : '') },
+      h(
+        'nav',
+        { className: 'read-bar' },
+        backButton(up || note.folder, goUp),
+        h(
+          'div',
+          null,
+          questions && !editing
+            ? act('Quiz me', () => {
+                const q = quiz(title);
+                say(q);
+                speak(q);
+              })
+            : null,
+          act(editing ? 'Done' : 'Edit', () => {
+            editing = !editing;
+            draw();
+          })
+        )
+      ),
+      noteSteps(title),
+      page
     )
   );
-  family.slice(from, from + 7).forEach((t, i, list) => {
-    const k = list.length > 1 ? (i / (list.length - 1)) * 2 - 1 : 0,
-      b = h(
-        'button',
-        { className: t === title ? 'on' : '', onclick: () => go('note', t) },
-        h('i'),
-        h('span', null, t)
-      );
-    b.style.top = 50 + k * 34 + '%';
-    b.style.left = 143 - 320 * (1 - Math.sqrt(1 - (k * 0.453) ** 2)) + 'px';
-    b.style.setProperty('--c', `var(--${note.folder.toLowerCase()})`);
-    arc.append(b);
-  });
-  const name = h('input', { className: 'title', value: title });
+  const name = h('textarea', { className: 'title', value: title, rows: 1 });
   name.setAttribute('aria-label', 'Note title');
+  const fit = () => {
+    name.style.height = 'auto';
+    name.style.height = name.scrollHeight + 'px';
+  };
+  name.oninput = fit;
+  name.onkeydown = e => {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    name.blur();
+  };
   name.onchange = () => {
     const to = cleanTitle(name.value),
       clash = findNote(to);
     if (!to || to === title) {
       name.value = title;
-      return;
+      return fit();
     }
     if (clash && clash !== title) {
       say(`You already have a note called "${clash}".`);
       name.value = title;
-      return;
+      return fit();
     }
     renameNote(title, to);
     history.replaceState(null, '', '#note/' + encodeURIComponent(to));
     draw();
   };
+  page.append(name);
+  fit();
+  if (editing) {
+    page.append(h('div', { className: 'suggest', id: 'tips' }));
+    return drawEditor(page, note);
+  }
+  const acts = [
+    note.app && act('Open it', () => go('app', title)),
+    title === 'AI team room' && act('Open it', () => go('office')),
+    title === 'Internships' && act('Job match', () => go('match')),
+    hasDemo(title) && act('Demo', () => go('demo', title)),
+    note.folder === 'College' && !up && act('Tutor', () => askHelper('Tutor', title)),
+    !up && ['College', 'Projects'].includes(note.folder) && act('Tester', () => askHelper('Tester', title)),
+    isProject(title) && act('Interview me', () => startInterview(title)),
+    note.interviews && cvLines(note.text).length > 0 && act('Copy CV lines', () => copyCvLines(title)),
+    note.folder === 'Projects' &&
+      !up &&
+      act(`Stage: ${note.stage || 'Idea'}`, () => {
+        note.stage = STAGES[(STAGES.indexOf(note.stage) + 1) % 3];
+        save();
+        stageMoved(title);
+        draw(true);
+      })
+  ].filter(Boolean);
+  if (acts.length) page.append(h('div', { className: 'note-acts' }, ...acts));
+  if (title === 'Horse app') page.append(...horsePanel());
+  if (note.app) {
+    page.append(h('div', { className: 'preview' }, runPage(note.app, note)));
+    const box = keyBox(note.app, note, () => draw(true));
+    if (box) page.append(box);
+  }
+  if (note.summary) page.append(soft('A general summary. Your lecturer may cover it differently.'));
+  page.append(noteText(title, note));
+  // The line for this topic in the study plan, if it has one
+  const task = note.topic && up && moduleTasks(up).find(t => topicOf(up, t) === note.topic);
+  const addLecture = () => {
+    if (!/^## From the lecture$/m.test(note.text)) note.text = note.text.trim() + '\n\n## From the lecture\n';
+    save();
+    editing = true;
+    draw();
+    const area = document.querySelector('.note-page textarea:not(.title)');
+    if (area) {
+      area.focus();
+      area.setSelectionRange(area.value.length, area.value.length);
+      area.scrollTop = area.scrollHeight;
+    }
+  };
+  if (note.topic)
+    page.append(
+      h(
+        'div',
+        { className: 'row' },
+        task &&
+          h(
+            'button',
+            {
+              className: task.done ? 'quiet' : 'solid',
+              onclick: () => {
+                remember();
+                toggleTask(task.title, task.line);
+                draw(true);
+                say(task.done ? `"${title}" is back on your study plan.` : `"${title}" is done. Say undo if that was a slip.`);
+              }
+            },
+            task.done ? 'Studied, tap to undo' : 'I’ve done this one'
+          ),
+        h('button', { className: 'quiet', onclick: addLecture }, 'Add lecture notes')
+      )
+    );
+  page.append(noteFoot(title, note));
+}
+// The words of a note. Links open, and boxes tick
+function noteText(title, note) {
+  const body = h('div', { className: 'md' });
+  body.innerHTML = markdown(note.text) || '<p class="soft">Empty note. Tap Edit to start writing.</p>';
+  drawCharts(body);
+  body.querySelectorAll('[data-note]').forEach(a => {
+    if (!findNote(a.dataset.note)) a.classList.add('missing');
+  });
+  body.onclick = e => {
+    const a = e.target.closest('[data-note]'),
+      b = e.target.closest('[data-line]');
+    if (a) {
+      e.preventDefault();
+      go('note', findNote(a.dataset.note) || a.dataset.note);
+    } else if (b) {
+      toggleTask(title, +b.dataset.line);
+      draw(true);
+    }
+  };
+  return body;
+}
+function noteFoot(title, note) {
+  const up = note.parent,
+    move = h(
+      'select',
+      {
+        onchange: () => {
+          note.folder = move.value;
+          delete note.parent;
+          save();
+          draw(true);
+        }
+      },
+      ...FOLDERS.map(f => h('option', { value: f, selected: f === note.folder }, f))
+    );
+  move.setAttribute('aria-label', 'Folder');
   let sure = false;
   const del = h(
     'button',
@@ -508,138 +386,86 @@ function drawNote(view, title) {
     },
     'Delete'
   );
-  const page = h(
-    'div',
-    { className: 'page' + (editing ? ' edit' : '') },
-    h(
-      'div',
-      { className: 'bar' },
-      name,
-      h(
-        'button',
-        {
-          className: 'quiet',
-          onclick: () => {
-            editing = !editing;
-            draw();
-          }
-        },
-        editing ? 'Done' : 'Edit'
-      )
-    )
-  );
-  view.append(h('div', { className: 'read' }, arc, page));
-  if (editing) {
-    page.append(h('div', { className: 'suggest', id: 'tips' }));
-    return drawEditor(page, note);
-  }
-  if (title === 'Gym') page.append(...gymPanel(), ...workoutPanel());
-  if (title === 'Horse app') page.append(...horsePanel());
-  if (note.app) {
-    page.append(
-      h('button', { className: 'solid', onclick: () => go('app', title) }, 'Open it'),
-      h('div', { className: 'preview' }, runPage(note.app, note))
-    );
-    const box = keyBox(note.app, note, () => draw(true));
-    if (box) page.append(box);
-  }
-  if (note.summary) page.append(soft('A general summary. Your lecturer may cover it differently.'));
-  const body = h('div', { className: 'md' });
-  body.innerHTML = markdown(note.text) || '<p class="soft">Empty note. Tap Edit to start writing.</p>';
-  drawCharts(body);
-  body.querySelectorAll('[data-note]').forEach(a => {
-    if (!findNote(a.dataset.note)) a.classList.add('missing');
-  });
-  body.onclick = e => {
-    const a = e.target.closest('[data-note]'),
-      b = e.target.closest('[data-line]');
-    if (a) {
-      e.preventDefault();
-      const t = findNote(a.dataset.note);
-      t ? go('note', t) : go('note', a.dataset.note);
-    } else if (b) {
-      toggleTask(title, +b.dataset.line);
-      draw(true);
-    }
-  };
-  const move = h(
-    'select',
-    {
-      onchange: () => {
-        note.folder = move.value;
-        delete note.parent;
-        save();
-        draw(true);
-      }
-    },
-    ...FOLDERS.map(f => h('option', { value: f, selected: f === note.folder }, f))
-  );
-  move.setAttribute('aria-label', 'Folder');
-  // The line for this topic in the study plan, if it has one
-  const task =
-    note.topic && moduleTasks(up).find(t => firstUpper(t.text.replace(up + ': ', '')) === note.topic);
-  const addLecture = () => {
-    if (!/^## From the lecture$/m.test(note.text)) note.text = note.text.trim() + '\n\n## From the lecture\n';
-    save();
-    editing = true;
-    draw();
-    const area = page.ownerDocument.querySelector('.page textarea');
-    if (area) {
-      area.focus();
-      area.setSelectionRange(area.value.length, area.value.length);
-      area.scrollTop = area.scrollHeight;
-    }
-  };
-  const topicButtons = note.topic
-    ? h(
+  return h('div', { className: 'foot' }, h('label', null, 'Kept in ', move), del);
+}
+// The left side: what's left to do, the notes, and what it links to
+function noteSteps(title) {
+  const note = db.notes[title],
+    kids = childrenOf(title),
+    owner = note.parent && db.notes[note.parent] && !kids.length ? note.parent : title,
+    from = db.notes[owner],
+    open = openTasksOf(owner),
+    all = from.folder === 'College' ? moduleTasks(owner) : tasksIn(owner),
+    family = childrenOf(owner),
+    kid = from.folder === 'College' ? 'lecture' : 'note';
+  const step = (name, under, at, onclick, first) =>
+    h('button', { className: (at ? 'on' : '') + (first ? ' now' : ''), 'aria-current': at ? 'page' : 'false', onclick }, h('b', null, name), under ? h('span', null, under) : null);
+  const tasks = open.map((t, i) => {
+    const about = noteAbout(owner, t),
+      name = topicOf(owner, t),
+      when = t.due ? dueWord(t.due) : '';
+    if (about && about !== owner) return step(name, when, about === title, () => go('note', about), i === 0);
+    const box = h(
         'div',
-        { className: 'row' },
-        task &&
-          h(
+        { className: 'step-acts', hidden: true },
+        h(
+          'button',
+          {
+            onclick: () => {
+              remember();
+              toggleTask(t.title, t.line);
+              draw(true);
+              say(`Ticked off "${name}". Say undo if that was a slip.`);
+            }
+          },
+          'Done'
+        ),
+        h('button', { onclick: () => say(makeNote(name, from.folder, owner)) }, 'Write notes')
+      ),
+      b = step(name, when, false, () => (box.hidden = !box.hidden), i === 0);
+    return h('div', null, b, box);
+  });
+  const shown = open.map(t => noteAbout(owner, t)),
+    rest = family.filter(t => !shown.includes(t)).sort((a, b) => !!db.notes[a].summary - !!db.notes[b].summary),
+    linked = [...new Set([...linksIn(from.text).map(findNote), ...backlinks(owner)])].filter(
+      t => t && t !== owner && !family.includes(t) && !shown.includes(t) && t !== from.parent && db.notes[t].folder !== 'Daily'
+    );
+  // A page on its own, such as a day, has the others like it instead
+  const alone = !tasks.length && !rest.length && !linked.length,
+    others = alone ? inFolder(from.folder).filter(t => !db.notes[t].parent) : [],
+    at = others.indexOf(owner),
+    near = others.slice(Math.max(0, Math.min(at - 4, others.length - 9))).slice(0, 9),
+    part = (name, list) => (list.length ? [h('h2', null, name), ...list] : []);
+  const done = all.length - open.length,
+    el = h(
+      'aside',
+      { className: 'steps' },
+      alone ? null : h('button', { className: 'owner', onclick: () => go('orbit', owner), 'aria-current': owner === title ? 'page' : 'false' }, owner),
+      all.length ? h('p', null, `${done} of ${plural(all.length, 'task')} done`) : null,
+      ...tasks,
+      ...part(tasks.length ? (from.folder === 'College' ? 'Topics and lectures' : 'Notes') : '', rest.map(t => step(t, '', t === title, () => go('note', t)))),
+      ...part('Linked', linked.map(t => step(t, '', false, () => go('orbit', t)))),
+      ...part(alone ? from.folder : '', near.map(t => step(t, '', t === title, () => go('note', t)))),
+      from.folder === 'Daily'
+        ? null
+        : h(
             'button',
             {
-              className: task.done ? 'quiet' : 'solid',
+              className: 'add-kid',
               onclick: () => {
-                remember();
-                toggleTask(task.title, task.line);
-                draw(true);
-                say(
-                  task.done
-                    ? `"${title}" is back on your study plan.`
-                    : `"${title}" is done. Say undo if that was a slip.`
-                );
+                const n = prompt(`Name of the ${kid}`);
+                if (n) say(makeNote(n, from.folder, owner));
               }
             },
-            task.done ? 'Studied, tap to undo' : 'Mark as studied'
-          ),
-        h('button', { className: 'quiet', onclick: addLecture }, 'Add lecture notes')
-      )
-    : '';
-  page.append(
-    body,
-    topicButtons,
-    h(
-      'div',
-      { className: 'foot' },
-      h('button', { onclick: () => go('orbit', title) }, 'See its orbit'),
-      isProject(title) && h('button', { onclick: () => startInterview(title) }, 'Interview me'),
-      note.interviews && cvLines(note.text).length > 0 && h('button', { onclick: () => copyCvLines(title) }, 'Copy CV lines'),
-      h(
-        'button',
-        {
-          onclick: () => {
-            const q = quiz(title);
-            say(q);
-            speak(q);
-          },
-          hidden: !questionsIn(title).length
-        },
-        'Quiz me'
-      ),
-      move,
-      del
-    )
-  );
+            `Add a ${kid}`
+          )
+    );
+  // Starts with the one that's open in sight
+  requestAnimationFrame(() => {
+    const on = el.querySelector('button.on');
+    if (on && on.offsetTop > el.clientHeight - 80) el.scrollTop = on.offsetTop - el.clientHeight / 2;
+  });
+  return el;
 }
 function drawEditor(page, note) {
   const area = h('textarea', { value: note.text, placeholder: 'Start writing' }),
@@ -715,7 +541,7 @@ function drawFind(view) {
     h(
       'div',
       { className: 'page wide' },
-      h('button', { className: 'quiet', onclick: () => go('home') }, '‹ Home'),
+      backButton('Home', () => go('home')),
       box,
       list
     )

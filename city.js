@@ -1021,7 +1021,7 @@ function cityFillTick() {
     d = new Date();
   c.clock.textContent = clockNow();
   c.date.textContent = `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-  const job = todayRows(homeScene().first)[0];
+  const job = todayRows(homeFirst())[0];
   c.next.textContent = job ? `Next: ${job.top}${job.under ? ', ' + job.under : ''}` : '';
   // Mostly the whole city, with a closer look at the big build and today's new thing now and then
   const plan = cityPlan(year),

@@ -4,10 +4,10 @@
 // brains.js adds the messages, because those weren't saved anywhere.
 'use strict';
 
-const DATA_BLUE = '#3f97ea',
-  DATA_AMBER = '#d28e05',
-  DATA_PURPLE = '#9b84f0',
-  DATA_GREEN = '#22a878';
+const DATA_BLUE = '#7f9fb8',
+  DATA_AMBER = '#e2a65e',
+  DATA_PURPLE = '#ab93b8',
+  DATA_GREEN = '#93ad7c';
 const DATA_RANGES = [
   ['7', 'A week', 'in the last 7 days'],
   ['28', '4 weeks', 'in the last 4 weeks'],

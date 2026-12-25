@@ -347,7 +347,7 @@ function drawFloor(view) {
   const fit = () => {
     const w = page.clientWidth,
       tall = w < page.clientHeight * 1.12,
-      size = tall ? w / FLOOR.w : Math.min(w / FLOOR.w, page.clientHeight / FLOOR.h);
+      size = tall ? w / FLOOR.w : Math.min(w / FLOOR.w, (page.clientHeight - 48) / FLOOR.h);
     page.classList.toggle('tall', tall);
     page.classList.toggle('tiny', size < 0.7);
     page.style.setProperty('--size', size);
@@ -585,25 +585,21 @@ function drawPerson(view, role) {
     h(
       'div',
       { className: 'page person-page' },
-      h('div', { className: 'their-desk', style: `background-image:url(hq/desk-${seat}.jpg)` }, h('button', { className: 'hq-button', onclick: () => go('office') }, '‹ Office')),
+      pictureHead(
+        'side-picture',
+        `hq/desk-${seat}.jpg`,
+        '50% 60%',
+        backButton('Office', () => go('office')),
+        name,
+        a === VISUALISER ? (canDraw() ? 'Draws the ideas in meetings' : 'Draws the ideas in meetings. Needs a Gemini key.') : `${a.name}, ${departmentOf(a.name)}. Runs on ${ai}`
+      ),
       h(
         'div',
         { className: 'about' },
         h(
           'header',
           null,
-          h(
-            'div',
-            null,
-            h('h1', null, name),
-            soft(
-              a === VISUALISER
-                ? canDraw()
-                  ? 'Draws the ideas in meetings.'
-                  : 'Draws the ideas in meetings. Needs a Gemini key.'
-                : `${a.name}, ${departmentOf(a.name)}. Runs on ${ai}, ${doesItself(ai) ? 'and answers without you.' : 'so you copy the question and paste the answer.'}`
-            )
-          ),
+          soft(a === VISUALISER ? '' : doesItself(ai) ? 'Answers without you.' : 'You copy the question and paste the answer.'),
           a === VISUALISER
             ? null
             : h(
