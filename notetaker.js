@@ -40,7 +40,7 @@ function putAway() {
 }
 // Conversations a call can carry on, from this call or any before it, newest first
 const openTopics = () => (db.meetings || []).filter(m => m.title && !m.kind && !m.forgotten && !(m.queue || []).length);
-function carryOn(back) {
+function carryOnTopic(back) {
   db.meetings = db.meetings.filter(x => x !== back);
   Object.assign(back, { day: dayKey(), call: true });
   if (!call.topics.includes(idOf(back))) call.topics.push(back.id);
@@ -50,12 +50,12 @@ function carryOn(back) {
 function setTopic({ heard, topic, moved }) {
   const m = db.meeting,
     back = topic && openTopics().find(x => x !== m && sameName(x.title, topic));
-  if (!m) return back ? carryOn(back) : newTopic(heard, topic);
+  if (!m) return back ? carryOnTopic(back) : newTopic(heard, topic);
   if (!call.topics.includes(idOf(m))) call.topics.push(m.id);
   if (!m.title && call.started === m.id) {
     // It opened with a hello, and this is what the call is really about
     if (back) {
-      carryOn(back);
+      carryOnTopic(back);
       back.turns.push(...m.turns);
       call.topics = call.topics.filter(id => id !== m.id);
     } else if (topic) Object.assign(m, { title: topic, topic: heard });
@@ -68,7 +68,7 @@ function setTopic({ heard, topic, moved }) {
   writeNotes(m.id); // the last of the one you're leaving
   putAway();
   // Looked up again, because the oldest may just have been dropped
-  if (back && db.meetings.includes(back)) carryOn(back);
+  if (back && db.meetings.includes(back)) carryOnTopic(back);
   else newTopic(heard, topic);
 }
 // So they still remember the rest of the call after the topic changes

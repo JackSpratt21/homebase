@@ -96,7 +96,7 @@ async function lookWikipedia(about, signal) {
     .map(p => `From Wikipedia, ${p.title}: ${(p.extract || '').slice(0, 2500)}`)
     .join('\n\n');
 }
-async function lookNews(about, signal) {
+async function lookNewsPages(about, signal) {
   const q = encodeURIComponent(about),
     r = await askGemini(
       `Open these two pages and write down what they say that helps with: ${about}\n` +
@@ -111,7 +111,7 @@ async function lookNews(about, signal) {
   return opened ? `From the web just now:\n${r.text}` : '';
 }
 async function lookWeb(about, signal) {
-  const got = await Promise.allSettled([lookNews(about, signal), lookWikipedia(about, signal)]);
+  const got = await Promise.allSettled([lookNewsPages(about, signal), lookWikipedia(about, signal)]);
   return got.map(x => (x.status === 'fulfilled' ? x.value : '')).filter(Boolean).join('\n\n');
 }
 

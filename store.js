@@ -328,10 +328,35 @@ function freshData() {
     helpers: structuredClone(HELPERS),
     chats: {},
     digs: {}, // my guesses, by the day each dig started
-    version: 7,
+    version: 8,
     job: null,
     jobs: []
   };
+}
+// Lists where each thing is synced by itself, and where the one that's open is kept
+const LISTS = { jobs: 'job', meetings: 'meeting', votes: '', memory: '' };
+// Things saved before they had an id get one made from what they are, so it's the same on every device
+function giveIds(d) {
+  for (const list in LISTS) {
+    const open = LISTS[list] && d[LISTS[list]],
+      seen = new Set();
+    const named = x => {
+      let id = x.id;
+      if (!id) {
+        const text = `${x.day}|${x.topic || x.goal || x.question || x.title || ''}`;
+        let n = 5381;
+        for (let i = 0; i < text.length; i++) n = ((n * 33) ^ text.charCodeAt(i)) >>> 0;
+        id = 'o' + n.toString(36);
+        // Two meetings can have the same subject on the same day. A job is only ever kept once
+        if (list !== 'jobs') for (let i = 2, first = id; seen.has(id); i++) id = first + '-' + i;
+        x.id = id;
+      }
+      return !seen.has(id) && seen.add(id);
+    };
+    if (open) named(open);
+    d[list] = (d[list] || []).filter(named);
+  }
+  return d;
 }
 // Brings data saved by an older version up to date
 function upgrade(saved) {
@@ -414,7 +439,8 @@ function upgrade(saved) {
     }
     d.version = 7;
   }
-  return d;
+  d.version = Math.max(d.version, 8); // meetings, jobs and votes have ids
+  return giveIds(d);
 }
 let db = freshData();
 try {
