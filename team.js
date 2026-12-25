@@ -309,7 +309,7 @@ function newJob() {
   ];
 }
 // Saves an answer and moves on. Returns false if the boss's plan could not be read.
-function accept(step, text, by, links) {
+function accept(step, text, by, links, took) {
   const job = db.job,
     { steps } = job;
   // Syncing can swap the job for a new copy while somebody is writing, so the turn is found again
@@ -339,6 +339,7 @@ function accept(step, text, by, links) {
   delete step.trouble;
   if (by) step.by = by;
   if (links) step.links = links;
+  if (took) step.took = took; // how long it really took, for guessing how long is left
   logJob(job, step.kind === 'plan' ? `${step.agent} made the plan` : `${step.agent} finished: ${step.task || step.ask || 'putting it together'}`);
   askTeammate(job, step);
   save();
@@ -366,12 +367,13 @@ async function doTurn(step, signal) {
     ways = waysFor(step.ai);
   let why = '';
   for (const [i, ai] of ways.entries()) {
+    const began = Date.now();
     try {
       const got = await answerFor(step, signal, ai);
       if (!got.text) throw new Error(`${ai} sent back nothing.`);
       const by = answeredBy(ai);
       if (i) logJob(db.job && db.job.id === job.id ? db.job : job, `${step.ai} couldn't do the ${step.agent}'s turn, so ${by} did it. ${short(why, 160)}`);
-      return { ...got, by: byLine(by, step.ai) };
+      return { ...got, by: byLine(by, step.ai), took: Date.now() - began };
     } catch (e) {
       if (signal.aborted) throw e;
       why = e instanceof TypeError ? 'The AI could not be reached. Check the Wi-Fi.' : e.message;
@@ -403,9 +405,9 @@ async function runTeam() {
       say(now.length > 1 ? `${names(now)} are working at the same time.` : `${now[0].agent} is working.`);
       const results = await Promise.allSettled(
         now.map(async step => {
-          const { text, links, by } = await doTurn(step, me.signal);
+          const { text, links, by, took } = await doTurn(step, me.signal);
           if (!here()) return;
-          if (!accept(step, text, by, links) && ++tries > 1)
+          if (!accept(step, text, by, links, took) && ++tries > 1)
             throw new Error("I couldn't read the boss's plan, even after asking twice. What came back is on the project's page.");
         })
       );

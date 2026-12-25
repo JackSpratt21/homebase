@@ -37,7 +37,9 @@ const OWN_SEAT = {
   'Second coder': 'w2',
   Tester: 'w3',
   Reviewer: 'w4',
-  'Security checker': 'w5'
+  'Security checker': 'w5',
+  'Systems architect': 'w6',
+  'Data analyst': 's4'
 };
 const everyone = () => [db.boss, ...db.agents, VISUALISER];
 // People you add get a free desk near the ones who do the same sort of work
@@ -64,6 +66,8 @@ function seating() {
 const LINE = ['Plan', 'Research', 'Build', 'Check', 'Finish'];
 const LINE_OF = {
   Planner: 1,
+  'Systems architect': 1,
+  'Data analyst': 1,
   Researcher: 1,
   'Fact checker': 1,
   Designer: 2,
@@ -230,6 +234,7 @@ function officeTop(at) {
       { 'aria-label': 'The office' },
       OWN_APP ? null : h('button', { onclick: () => go('home') }, '‹ Home'),
       tab('Office', ''),
+      tab('Command', 'command'),
       tab('Projects', 'projects'),
       tab('Portfolio', 'portfolio'),
       tab('Diary', 'diary')
@@ -289,7 +294,7 @@ function drawFloor(view) {
     ...lights,
     h(
       'button',
-      { className: 'wall', onclick: () => (first ? openProject(first.id) : newProject()) },
+      { className: 'wall', 'aria-label': 'Command centre', onclick: () => go('office', first ? 'command' : 'projects') },
       first ? h('b', null, projectName(first, 32)) : h('b', null, 'No open projects'),
       first ? h('span', null, short(stateOf(first), 44)) : h('span', null, 'Tell Gemma what you want made'),
       first ? progress(first) : null
@@ -415,7 +420,7 @@ function diaryEntries() {
   for (const j of [db.job, ...(db.jobs || [])].filter(Boolean))
     for (const x of j.log || []) {
       const role = roles.find(r => x.text.startsWith(r + ' '));
-      list.push({ at: x.at, day: dayKey(new Date(x.at)), who: role ? nameOfRole(role) : '', text: role ? x.text.slice(role.length + 1) : x.text, job: j });
+      list.push({ at: x.at, day: dayKey(new Date(x.at)), role, who: role ? nameOfRole(role) : '', text: role ? x.text.slice(role.length + 1) : x.text, job: j });
     }
   for (const m of [db.meeting, ...(db.meetings || [])].filter(Boolean))
     if (m.day && !m.forgotten) list.push({ at: 0, day: m.day, text: `${m.kind === 'debrief' ? 'The weekly debrief' : `${m.call ? 'A call' : 'A meeting'} about ${titleOf(m)}`}`, open: () => openMeeting(m) });
@@ -424,10 +429,45 @@ function diaryEntries() {
 }
 const clockOf = at => new Date(at).toTimeString().slice(0, 5);
 let diaryDays = 3; // how many days are open
+let diaryShow = { who: '', job: '', kind: '' }; // what the feed is cut down to
+const DIARY_KINDS = {
+  'Work handed in': /finished|made the plan|asked the|added something/,
+  Tests: /tried it|sent it back/,
+  Problems: /stopped|couldn't do|sent it back|problem/,
+  'What you decided': /^You /
+};
+function diaryFilters(all) {
+  const pick = (key, first, options) =>
+    h(
+      'select',
+      {
+        'aria-label': first,
+        onchange: e => {
+          diaryShow[key] = e.target.value;
+          draw(true);
+        }
+      },
+      h('option', { value: '' }, first),
+      ...options.map(([v, t]) => h('option', { value: v, selected: diaryShow[key] === v }, t))
+    );
+  const jobs = [...new Map(all.filter(x => x.job).map(x => [x.job.id, x.job])).values()];
+  return h(
+    'div',
+    { className: 'row filters' },
+    pick('who', 'Everyone', [...Object.keys(DEPARTMENTS).map(d => ['#' + d, d]), ...everyone().map(a => [a.name, callName(a)])]),
+    pick('job', 'Every project', jobs.map(j => [j.id, projectName(j, 34)])),
+    pick('kind', 'Everything', Object.keys(DIARY_KINDS).map(k => [k, k]))
+  );
+}
+const diaryFits = x =>
+  (!diaryShow.who || (x.role && (diaryShow.who[0] === '#' ? departmentOf(x.role) === diaryShow.who.slice(1) : x.role === diaryShow.who))) &&
+  (!diaryShow.job || (x.job && x.job.id === diaryShow.job)) &&
+  (!diaryShow.kind || DIARY_KINDS[diaryShow.kind].test(x.text));
 function drawDiary(view) {
   wasInOffice = true;
   const asks = needsMe(),
-    all = diaryEntries(),
+    every = diaryEntries(),
+    all = every.filter(diaryFits),
     since = leftAt || 0,
     fresh = since ? all.filter(x => x.at > since) : [],
     rest = all.filter(x => !fresh.includes(x)),
@@ -464,6 +504,7 @@ function drawDiary(view) {
         h(
           'div',
           null,
+          every.length > 5 ? diaryFilters(every) : null,
           ...(asks.length
             ? [
                 h('h2', { className: 'asks' }, 'Waiting for you'),
@@ -476,7 +517,7 @@ function drawDiary(view) {
             ? [h('h2', null, `Since you left ${dayKey(new Date(since)) === dayKey() ? 'at' : `on ${shortDate(dayKey(new Date(since)))} at`} ${clockOf(since)}`), ...(fresh.length ? fresh.map(row) : [soft('Nothing new.')])]
             : []),
           ...days.slice(0, diaryDays).flatMap(d => [h('h2', null, dayName(d)), ...rest.filter(x => x.day === d).map(row)]),
-          all.length ? null : soft('Nothing has happened yet. What the team does on your projects gets written down here by itself.'),
+          all.length ? null : every.length ? soft('Nothing like that.') : soft('Nothing has happened yet. What the team does on your projects gets written down here by itself.'),
           days.length > diaryDays
             ? h(
                 'button',
@@ -504,6 +545,17 @@ function drawDiary(view) {
 }
 
 /* ----- One person ----- */
+// Counted from saved work, so it's only as old as the projects that are kept
+function personFacts(a) {
+  const turns = turnsBy(a.name),
+    tests = a.name === 'Tester' ? allJobs().flatMap(j => j.tests || []) : [],
+    say = (n, text) => (n ? `${n} ${text}` : '');
+  const jobs = new Set(allJobs().filter(j => j.steps.some(s => turns.includes(s)))).size,
+    bits = tests.length
+      ? [plural(tests.length, 'test') + ' run', say(tests.filter(t => t.problems.length).length, 'found something wrong')]
+      : [turns.length ? `${plural(turns.length, 'turn')} on ${plural(jobs, 'project')}` : '', say(turns.filter(s => s.by && /, for /.test(s.by)).length, 'by a stand-in')];
+  return bits.some(Boolean) ? soft(bits.filter(Boolean).join(', ') + '.') : null;
+}
 let cameFrom = ''; // so the settings form comes back to the same person
 function drawPerson(view, role) {
   wasInOffice = true;
@@ -546,7 +598,7 @@ function drawPerson(view, role) {
                 ? canDraw()
                   ? 'Draws the ideas in meetings.'
                   : 'Draws the ideas in meetings. Needs a Gemini key.'
-                : `${a.name}. Runs on ${ai}, ${doesItself(ai) ? 'and answers without you.' : 'so you copy the question and paste the answer.'}`
+                : `${a.name}, ${departmentOf(a.name)}. Runs on ${ai}, ${doesItself(ai) ? 'and answers without you.' : 'so you copy the question and paste the answer.'}`
             )
           ),
           a === VISUALISER
@@ -572,7 +624,8 @@ function drawPerson(view, role) {
               h('b', null, now.meeting ? 'The meeting' : short(taskOf(now.step), 110)),
               h('i', null, now.meeting ? titleOf(db.meeting) : projectName(now.job))
             )
-          : h('p', { className: 'doing' }, h('b', null, 'Free right now')),
+          : h('p', { className: 'doing' }, h('b', null, { booked: 'Next up', out: 'Out of messages today' }[availability(a).is] || 'Free right now'), availability(a).about ? h('i', null, availability(a).about) : null),
+        a === VISUALISER ? null : personFacts(a),
         a === VISUALISER ? null : h('h2', null, 'Past work'),
         a === VISUALISER
           ? null
