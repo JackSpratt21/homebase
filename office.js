@@ -13,6 +13,7 @@ const PEOPLE = {
   'Second coder': 'Dev',
   Reviewer: 'Rory',
   'Security checker': 'Sam',
+  Tester: 'Pixel', // opens and presses what the team makes, see quality.js
   Writer: 'Wren',
   Visualiser: 'Iris' // she draws the ideas, see pictures.js
 };
@@ -461,7 +462,7 @@ function drawOffice(view, part) {
   if (part !== 'room') return drawFloor(view);
   const m = db.meeting;
   wasInOffice = true;
-  if (!picked_people) picked_people = new Set([...db.agents.map(a => a.name), VISUALISER.name]);
+  if (!picked_people) picked_people = new Set([...regulars().map(a => a.name), VISUALISER.name]);
   const pick = picked_people,
     main = h('div', { className: 'room-main' }),
     side = h('aside');
@@ -817,7 +818,7 @@ ${jobs.join('\n') || '- none'}`;
 }
 
 function startDebrief() {
-  const people = db.agents.map(a => a.name);
+  const people = regulars().map(a => a.name);
   db.meeting = {
     kind: 'debrief',
     topic: 'Weekly debrief: look back at my week and help me plan the next one.\n\n' + weekFacts(),

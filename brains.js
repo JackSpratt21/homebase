@@ -285,7 +285,7 @@ async function askPC(prompt, signal) {
 
 // Gives up after a few minutes, so a stuck answer can't hold up the whole job
 const TOO_LONG = 4 * 60000;
-async function ask(prompt, signal, ai, limitMs = TOO_LONG) {
+async function ask(prompt, signal, ai, limitMs = TOO_LONG, opts) {
   const limit = new AbortController(),
     stop = () => limit.abort();
   let late = false;
@@ -300,7 +300,7 @@ async function ask(prompt, signal, ai, limitMs = TOO_LONG) {
       limit.signal.addEventListener('abort', () => fail(new DOMException('Stopped', 'AbortError')))
     );
     return await Promise.race([
-      orCan(ai) ? askOpenRouter(ai, prompt, limit.signal) : askNow(prompt, limit.signal),
+      orCan(ai) ? askOpenRouter(ai, prompt, limit.signal) : askNow(prompt, limit.signal, opts),
       stopped
     ]);
   } catch (e) {
@@ -314,15 +314,15 @@ async function ask(prompt, signal, ai, limitMs = TOO_LONG) {
     signal.removeEventListener('abort', stop);
   }
 }
-async function askNow(prompt, signal) {
+async function askNow(prompt, signal, opts) {
   if (keys.use === 'My PC') return askPC(prompt, signal);
   try {
-    return await askGemini(prompt, signal);
+    return await askGemini(prompt, signal, opts);
   } catch (e) {
     if (!e.busy) throw e;
     say('Gemini is busy. Trying again in a minute.');
     await wait(60000, signal);
-    return askGemini(prompt, signal);
+    return askGemini(prompt, signal, opts);
   }
 }
 

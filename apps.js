@@ -145,8 +145,10 @@ const verdictOf = text => {
     ? p.verdict
         .replace(/```(\w+)?/g, '')
         .replace(KEY_LINE, '')
+        .replace(MARK_LINE, '')
+        .replace(/\n{3,}/g, '\n\n')
         .trim()
-    : text;
+    : withoutMarks(text);
 };
 /* The newest complete page in a job, and whether a newer one was cut off */
 function jobPage(job) {

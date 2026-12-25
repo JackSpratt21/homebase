@@ -19,13 +19,14 @@ const CAST = {
   'Second coder': { speaker: 26, sex: 'm', way: 'keen and fast, likes proving the Coder wrong' },
   Reviewer: { speaker: 106, sex: 'm', way: 'a friendly critic who finds the hole in every plan' },
   'Security checker': { speaker: 61, sex: 'm', way: 'careful and a little paranoid, with a sense of humour about it' },
+  Tester: { speaker: 103, sex: 'f', way: 'cheerful, and delighted when something breaks' },
   Writer: { speaker: 88, sex: 'f', way: 'cheeky, cuts waffle, good with a phrase' },
   Visualiser: { speaker: 94, sex: 'f', way: 'quiet and quick, happiest with a pencil in her hand' }
 };
 // For anyone you add yourself, and to pick from if you don't like a voice
 const SPARE = [
   [8, 'f'], [92, 'm'], [41, 'f'], [71, 'm'], [30, 'f'], [75, 'm'], [58, 'f'],
-  [28, 'm'], [103, 'f'], [102, 'm'], [42, 'f'], [82, 'm'], [95, 'm']
+  [28, 'm'], [102, 'm'], [42, 'f'], [82, 'm'], [95, 'm']
 ];
 const VOICES = [...Object.values(CAST).map(c => [c.speaker, c.sex]), ...SPARE];
 function voiceOf(agent) {
@@ -215,7 +216,7 @@ async function startCall() {
   stopRadio();
   const id = ++talkId,
     m = db.meeting,
-    people = (m ? m.people : db.agents.map(a => a.name).filter(n => !picked_people || picked_people.has(n))).filter(inCall);
+    people = (m ? m.people : (picked_people ? db.agents : regulars()).map(a => a.name).filter(n => !picked_people || picked_people.has(n))).filter(inCall);
   // Iris comes too, to draw what you talk about, unless you left her out
   if (canDraw() && (m || !picked_people || picked_people.has(VISUALISER.name))) people.push(VISUALISER.name);
   recording = hangUp; // keeps the screen on, and lets the wave button end it

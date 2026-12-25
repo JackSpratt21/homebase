@@ -102,6 +102,7 @@ const isWorkingOn = j => !!running && j === db.job;
 
 /* ----- What everyone is doing ----- */
 function doingNow(a) {
+  if (a.name === 'Tester' && testing && db.job && db.job.id === testing) return { on: true, text: 'Testing', job: db.job, step: { task: 'Opening it and pressing everything' } };
   const m = db.meeting;
   if (m && meetingBusy && !busyNote && nextUp(m) === a) return { on: true, text: a === VISUALISER ? 'Drawing' : 'Talking', meeting: true };
   for (const j of openProjects()) {
@@ -131,7 +132,7 @@ function needsMe() {
     if (hand.length < turns.length && !isWorkingOn(j))
       add(`Let ${turns.filter(s => !hand.includes(s)).map(s => nameOfRole(s.agent)).join(' and ')} carry on`, projectName(j), open, 'Open it', j.id);
   }
-  if (db.job && !openStep(db.job) && !db.job.stage) add('Look at what the team made', projectName(db.job), () => openProject(db.job.id), 'See it');
+  if (db.job && !openStep(db.job) && !db.job.stage && !running) add('Look at what the team made', projectName(db.job), () => openProject(db.job.id), 'See it');
   const m = db.meeting,
     next = m && !meetingBusy && nextUp(m);
   if (next) add(`${callName(next)} is next in the meeting`, titleOf(m), () => go('office', 'room'), 'Open it');

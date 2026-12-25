@@ -66,16 +66,17 @@ function projectList() {
 }
 
 /* ----- The launch brief: it comes with the plan, so it costs no extra message ----- */
-const BRIEF_PARTS = { Result: 'What you get', Approach: 'How', Risks: 'What could go wrong', Needs: 'What I need from you' };
-const BRIEF_RULES = `Start with these four lines, one short sentence each:
+const BRIEF_PARTS = { Result: 'What you get', Approach: 'How', Risks: 'What could go wrong', Unknown: "What we don't know yet", Needs: 'What I need from you' };
+const BRIEF_RULES = `Start with these five lines, one short sentence each:
 Result: what I will have at the end
 Approach: how the team will get there
 Risks: what is most likely to go wrong
+Unknown: what you would have to find out first, or "nothing"
 Needs: anything you need from me first, or "nothing"`;
 function readBrief(text) {
   const brief = {};
   for (const line of text.split('\n')) {
-    const m = line.replace(/[*_#`]/g, '').match(/^\s*(?:[-•]\s*)?(Result|Approach|Risks?|Needs)\s*:\s*(.+)$/i);
+    const m = line.replace(/[*_#`]/g, '').match(/^\s*(?:[-•]\s*)?(Result|Approach|Risks?|Unknown|Needs)\s*:\s*(.+)$/i);
     if (!m) continue;
     const key = firstUpper(m[1].toLowerCase()).replace(/^Risk$/, 'Risks');
     if (!brief[key]) brief[key] = m[2].trim();
@@ -110,8 +111,8 @@ function launchPanel() {
     soft(job.goal),
     ...briefLines(job),
     h('h2', null, 'Who does what'),
-    ...turns.map(s => h('p', { className: 'soft' }, h('b', null, s.agent), ' ' + s.task)),
-    soft(`That is ${plural(turns.length + 1, 'more message')}, counting the boss at the end.`),
+    ...turns.map(s => h('p', { className: 'soft' }, h('b', null, s.agent), s.temp ? ' (just for this project)' : null, ' ' + s.task)),
+    soft(`That is ${plural(turns.length + 1, 'more message')}, counting the boss at the end.${job.type === 'answer' ? '' : ` Pixel's test is free. If something breaks, the team fixes it by itself, which is up to ${FIXES} more.`}${turns.some(canLook) ? ' Looking for web pages is one small extra each time.' : ''}`),
     h('button', { className: 'solid', onclick: approvePlan }, 'Start the work'),
     change,
     h(
@@ -196,6 +197,8 @@ function handoverOf(job) {
     part('Done', done.map(s => `${line(s)} (${s.by || s.ai})`)) +
     part('Still to do', left.map(line)) +
     part('Skipped, so nobody checked these', skipped.map(line)) +
+    part('Tested by opening it', testOf(job) ? [`${testOf(job).did.join(', ')}.`, ...testOf(job).problems] : []) +
+    part('Worth knowing', warningsOf(job)) +
     (jobPage(job).html ? '\n\nThere is a page that opens. It is saved with the project.' : '')
   );
 }

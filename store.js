@@ -267,6 +267,24 @@ const AGENTS = [
     brief: 'Write the README and a short LinkedIn post. Plain words, no waffle.'
   }
 ];
+// People who came after the first ten. They join once, unless I've let them go.
+const JOINED = [
+  {
+    name: 'Tester',
+    ai: 'Gemini',
+    brief: 'You test what the team makes by using it, and say what breaks and how to make it happen. You are not another coder.'
+  }
+];
+function joinTeam(d) {
+  const missing = JOINED.filter(a => !(d.letGo || []).includes(a.name) && !d.agents.some(b => b.name.toLowerCase() === a.name.toLowerCase()));
+  if (!missing.length) return d;
+  d.agents = [...d.agents, ...missing.map(a => ({ ...a }))];
+  // Counted as just after the last change to the team, so it never wins over a newer one from another device
+  if (d.mods && d.mods.agents) d.mods = { ...d.mods, agents: d.mods.agents + 1 };
+  return d;
+}
+// Only in a meeting if I pick them, so meetings don't cost more messages than before
+const regulars = () => db.agents.filter(a => !JOINED.some(b => b.name === a.name));
 const HELPERS = [
   {
     name: 'Tutor',
@@ -324,7 +342,7 @@ function freshData() {
     weather: null,
     lastMorning: '',
     boss: { ...BOSS },
-    agents: structuredClone(AGENTS),
+    agents: structuredClone([...AGENTS, ...JOINED]),
     helpers: structuredClone(HELPERS),
     chats: {},
     digs: {}, // my guesses, by the day each dig started
@@ -440,7 +458,7 @@ function upgrade(saved) {
     d.version = 7;
   }
   d.version = Math.max(d.version, 8); // meetings, jobs and votes have ids
-  return giveIds(d);
+  return giveIds(joinTeam(d));
 }
 let db = freshData();
 try {

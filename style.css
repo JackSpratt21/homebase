@@ -6279,3 +6279,74 @@ body.night .hv-shade {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* ----- What was checked on a project (quality.js) ----- */
+.test-frame {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: -1;
+  width: 390px;
+  height: 700px;
+  border: 0;
+  opacity: 0.01;
+  pointer-events: none;
+}
+.test-box,
+.checks,
+.warnings {
+  margin: 18px 0;
+  padding: 2px 16px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.test-box.good {
+  border-color: var(--green);
+}
+.test-box.bad,
+.warnings {
+  border-color: var(--first);
+}
+.test-box h2,
+.checks h2,
+.warnings h2 {
+  margin: 12px 0 6px;
+}
+.test-box p,
+.checks p,
+.warnings p {
+  margin: 6px 0;
+}
+.checks p b {
+  color: var(--green);
+}
+.checks .partly b,
+.checks .no b {
+  color: var(--first);
+}
+.checks i {
+  color: var(--soft);
+  font-style: normal;
+}
+.sure {
+  margin-left: 8px;
+  font-size: 0.85em;
+  color: var(--green);
+}
+.sure.medium {
+  color: var(--soft);
+}
+.sure.low {
+  color: var(--first);
+}
+.pages-read ul {
+  margin: 0;
+  padding-left: 18px;
+}
+.pages-read li {
+  overflow-wrap: anywhere;
+}
+.pages-read i {
+  color: var(--soft);
+  font-style: normal;
+}
