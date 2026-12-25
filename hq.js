@@ -1,0 +1,613 @@
+// The team's headquarters, which is the front page of the office. The floor is a still picture (made in
+// Blender), once with everything off and once with everything on. Desks light up by showing a small piece
+// of the second picture over the first, so an old iPad has nothing to work out.
+// Projects, the diary and each person's page are here too. Everything shown comes from what's saved.
+'use strict';
+
+/* ----- The floor. Places are in pixels on a picture 1024 wide and 692 high ----- */
+const FLOOR = { w: 1024, h: 692, picture: 1500 };
+const SEATS = {
+  boss: [221, 295],
+  r1: [118, 372],
+  r2: [222, 372],
+  r3: [83, 413],
+  r4: [196, 413],
+  s1: [401, 335],
+  s2: [475, 335],
+  s3: [549, 335],
+  s4: [623, 335],
+  w1: [760, 372],
+  w2: [844, 372],
+  w3: [928, 372],
+  w4: [783, 413],
+  w5: [874, 413],
+  w6: [965, 413]
+};
+const ROOM = [802, 294];
+const OWN_SEAT = {
+  Boss: 'boss',
+  Researcher: 'r1',
+  'Fact checker': 'r2',
+  Planner: 'r3',
+  Writer: 'r4',
+  Designer: 's1',
+  Artist: 's2',
+  Visualiser: 's3',
+  Coder: 'w1',
+  'Second coder': 'w2',
+  Tester: 'w3',
+  Reviewer: 'w4',
+  'Security checker': 'w5'
+};
+const everyone = () => [db.boss, ...db.agents, VISUALISER];
+// People you add get a free desk near the ones who do the same sort of work
+function seating() {
+  const seats = new Map(),
+    free = new Set(Object.keys(SEATS));
+  for (const a of everyone())
+    if (free.has(OWN_SEAT[a.name])) {
+      seats.set(a.name, OWN_SEAT[a.name]);
+      free.delete(OWN_SEAT[a.name]);
+    }
+  for (const a of everyone())
+    if (!seats.has(a.name)) {
+      const near = stageOf(a.name) === 1 ? 'r' : 'w',
+        seat = [...free].find(s => s[0] === near) || [...free][0];
+      if (!seat) continue; // more people than desks. They're still in the list on small screens
+      seats.set(a.name, seat);
+      free.delete(seat);
+    }
+  return seats;
+}
+
+/* ----- Where a project is ----- */
+const LINE = ['Plan', 'Research', 'Build', 'Check', 'Finish'];
+const LINE_OF = {
+  Planner: 1,
+  Researcher: 1,
+  'Fact checker': 1,
+  Designer: 2,
+  Artist: 2,
+  Coder: 2,
+  Writer: 2,
+  'Second coder': 3,
+  Reviewer: 3,
+  'Security checker': 3,
+  Tester: 3
+};
+function stageOf(name) {
+  if (LINE_OF[name]) return LINE_OF[name];
+  const a = db.agents.find(x => x.name === name),
+    about = `${name} ${a ? a.brief : ''}`;
+  return /\b(test|check|review|debug)/i.test(about) ? 3 : /\b(research|find|facts?)\b/i.test(about) ? 1 : 2;
+}
+// Like currentSteps, but for any project
+function turnsNow(j) {
+  const round = s => s.round ?? j.steps.indexOf(s),
+    first = openStep(j);
+  return first ? j.steps.filter(s => !s.out && !s.skipped && round(s) === round(first)) : [];
+}
+function placeOf(j) {
+  const s = openStep(j);
+  return !s ? 4 : s.kind === 'plan' ? 0 : waitsForMe(j) ? 0 : s.kind ? 4 : stageOf(s.agent);
+}
+// a long name is cut between words, not in the middle of one
+const projectName = (j, n = 42) => {
+  const name = j.goal.split('\n')[0].trim();
+  return name.length > n ? name.slice(0, n).replace(/\s+\S*$/, '') + '…' : name;
+};
+const nameOfRole = role => callName(memberOf(role) || { name: role });
+const taskOf = s => s.task || s.ask || (s.kind === 'plan' ? 'The plan' : 'Putting it all together');
+const isWorkingOn = j => !!running && j === db.job;
+
+/* ----- What everyone is doing ----- */
+function doingNow(a) {
+  const m = db.meeting;
+  if (m && meetingBusy && !busyNote && nextUp(m) === a) return { on: true, text: a === VISUALISER ? 'Drawing' : 'Talking', meeting: true };
+  for (const j of openProjects()) {
+    if (isHeld(j)) continue;
+    const step = turnsNow(j).find(s => (s.kind ? 'Boss' : s.agent) === a.name);
+    if (!step) continue;
+    if (isWorkingOn(j) && doesItself(step.ai)) return { on: true, text: step.kind === 'plan' ? 'Planning' : step.kind ? 'Finishing it' : 'Working', job: j, step };
+    return { text: 'Waiting for you', job: j, step };
+  }
+  if (m && !meetingBusy && nextUp(m) === a) return { text: 'Waiting for you', meeting: true };
+  return null;
+}
+// Everything that can't move until I do something
+function needsMe() {
+  const list = [],
+    add = (text, about, open, button, id) => list.push({ text, about, open, button, id });
+  for (const j of openProjects()) {
+    if (j.stage) continue; // paused, so it can wait
+    const open = () => openProject(j.id);
+    if (waitsForMe(j)) {
+      add('Say yes to the plan', projectName(j), open, 'See the plan', j.id);
+      continue;
+    }
+    const turns = turnsNow(j),
+      hand = turns.filter(s => !doesItself(s.ai));
+    for (const s of hand) add(`Get ${nameOfRole(s.agent)}'s answer from ${s.ai}`, projectName(j), open, 'Do it now', j.id);
+    if (hand.length < turns.length && !isWorkingOn(j))
+      add(`Let ${turns.filter(s => !hand.includes(s)).map(s => nameOfRole(s.agent)).join(' and ')} carry on`, projectName(j), open, 'Open it', j.id);
+  }
+  if (db.job && !openStep(db.job) && !db.job.stage) add('Look at what the team made', projectName(db.job), () => openProject(db.job.id), 'See it');
+  const m = db.meeting,
+    next = m && !meetingBusy && nextUp(m);
+  if (next) add(`${callName(next)} is next in the meeting`, titleOf(m), () => go('office', 'room'), 'Open it');
+  return list;
+}
+
+/* ----- Getting around ----- */
+function openProject(id) {
+  if (db.job && db.job.id === id) return go('team');
+  if (running) return say('They are still working on another project. Stop that one first, or wait for it.');
+  openJob(id);
+  go('team');
+}
+function newProject() {
+  if (running) {
+    go('team');
+    return say('They are still working on this one. Stop it here first, then start another.');
+  }
+  parkJob();
+  go('team');
+}
+function openMeeting(old) {
+  if (old === db.meeting) return go('office', 'room');
+  if (meetingBusy) return say('Someone is still writing in the other meeting. Pause it first.');
+  if (db.meeting) putAway();
+  db.meetings = db.meetings.filter(x => x !== old);
+  db.meeting = { ...old, queue: old.queue || [] };
+  save();
+  go('office', 'room');
+  runMeeting(); // anyone who hadn't spoken yet carries on
+}
+const inOffice = () => ['office', 'person'].includes(route().page);
+// Something changed while the team was working
+function officeMoved() {
+  if (inOffice() && ![...document.querySelectorAll('#view textarea')].some(x => x.value)) draw(true);
+}
+// When I was last in here, on this device
+const SEEN = KEY + '-office-seen';
+let leftAt = 0;
+try {
+  leftAt = +localStorage.getItem(SEEN) || 0;
+} catch (e) {
+  /* private window */
+}
+let wasInOffice = false;
+function leftOffice() {
+  if (!wasInOffice) return;
+  wasInOffice = false;
+  leftAt = Date.now();
+  try {
+    localStorage.setItem(SEEN, leftAt);
+  } catch (e) {
+    /* no room, so it's only known until the page closes */
+  }
+}
+window.addEventListener('hashchange', () => !inOffice() && leftOffice());
+window.addEventListener('pagehide', leftOffice);
+
+/* ----- Small pieces ----- */
+const kindOf = a => (a === db.boss ? 'boss' : ['', 'finds', 'makes', 'checks'][a === VISUALISER ? 2 : stageOf(a.name)]);
+function badge(role, on) {
+  const a = memberOf(role) || { name: role, brief: '' };
+  return h('span', { className: `badge ${kindOf(a)}${on ? ' on' : ''}`, title: whoIs(a) }, callName(a).slice(0, 2));
+}
+function progress(j) {
+  const at = placeOf(j),
+    over = !openStep(j);
+  return h('span', { className: 'steps-bar' }, ...LINE.map((_, i) => h('i', { className: over || i < at ? 'done' : i === at ? 'here' : '' })));
+}
+// The real page, small. It can't run anything, so it costs the iPad very little
+function thumb(j) {
+  const html = jobPage(j).html;
+  if (!html) return null;
+  const frame = h('iframe', { srcdoc: html, tabIndex: -1, title: '' });
+  frame.setAttribute('sandbox', '');
+  frame.setAttribute('loading', 'lazy');
+  frame.setAttribute('scrolling', 'no');
+  return h('span', { className: 'thumb', 'aria-hidden': 'true' }, frame);
+}
+function officeTop(at) {
+  const tab = (name, to) =>
+    h('button', { className: at === to ? 'on' : '', onclick: () => go('office', to), 'aria-current': at === to ? 'page' : 'false' }, name);
+  const vote = voteButton(),
+    bets = betsButton(),
+    ring = callButton('Call');
+  vote.textContent = 'Vote';
+  bets.textContent = 'Bets';
+  for (const b of [vote, bets, ring]) b.className = 'hq-button';
+  ring.classList.add('ring');
+  return h(
+    'header',
+    { className: 'hq-top' },
+    h(
+      'nav',
+      { 'aria-label': 'The office' },
+      OWN_APP ? null : h('button', { onclick: () => go('home') }, '‹ Home'),
+      tab('Office', ''),
+      tab('Projects', 'projects'),
+      tab('Diary', 'diary')
+    ),
+    h(
+      'div',
+      null,
+      meetingBusy ? null : ring,
+      h('button', { className: 'hq-button', onclick: () => go('office', 'room') }, 'Meeting'),
+      vote,
+      bets,
+      h('button', { className: 'hq-button main', onclick: newProject }, 'New project')
+    )
+  );
+}
+
+/* ----- The front page ----- */
+let fitting = null;
+function drawFloor(view) {
+  wasInOffice = true;
+  const seats = seating(),
+    m = db.meeting,
+    asks = needsMe(),
+    open = openProjects().sort((a, b) => lastMoved(b) - lastMoved(a)),
+    first = open.find(isWorkingOn) || open[0],
+    lights = [],
+    lit = (x, y, w, height) =>
+      lights.push(
+        h('span', {
+          className: 'lit',
+          style: `left:${x - w / 2}px;top:${y - height / 2}px;width:${w}px;height:${height}px;background-position:${-(x - w / 2 + (FLOOR.picture - FLOOR.w) / 2)}px ${-(y - height / 2)}px`
+        })
+      );
+  const people = everyone()
+    .filter(a => seats.has(a.name))
+    .map(a => {
+      const seat = seats.get(a.name),
+        [x, y] = SEATS[seat],
+        now = doingNow(a);
+      if (now) seat === 'boss' ? lit(x, y + 4, 180, 120) : lit(x, y + 8, 112, 74);
+      return h(
+        'button',
+        {
+          className: 'seat' + (now ? (now.on ? ' busy' : ' waits') : ''),
+          style: `left:${x}px;top:${y}px`,
+          onclick: () => go('person', a.name),
+          'aria-label': `${whoIs(a)}${now ? `, ${now.text.toLowerCase()}` : ''}`
+        },
+        h('span', null, callName(a), now ? h('i', null, now.text) : null)
+      );
+    });
+  if (m) lit(ROOM[0] + 4, ROOM[1] + 6, 230, 120);
+  const stage = h(
+    'div',
+    { className: 'floor' },
+    h('span', { className: 'floor-off' }),
+    ...lights,
+    h(
+      'button',
+      { className: 'wall', onclick: () => (first ? openProject(first.id) : newProject()) },
+      first ? h('b', null, projectName(first, 32)) : h('b', null, 'No open projects'),
+      first ? h('span', null, short(stateOf(first), 44)) : h('span', null, 'Tell Gemma what you want made'),
+      first ? progress(first) : null
+    ),
+    ...people,
+    h(
+      'button',
+      { className: 'seat meeting-room' + (m ? ' busy' : ''), style: `left:${ROOM[0]}px;top:${ROOM[1]}px`, onclick: () => go('office', 'room') },
+      h('span', null, m ? (meetingBusy ? 'Meeting on now' : 'Meeting open') : 'Meeting room', h('i', null, m ? short(titleOf(m), 30) : 'Call everyone in'))
+    ),
+    h(
+      'button',
+      {
+        className: 'my-desk' + (asks.length ? ' asks' : ''),
+        id: 'needsMe',
+        onclick: () => (asks.length === 1 ? asks[0].open() : asks.length ? go('office', 'diary') : newProject())
+      },
+      asks.length > 1 ? `${asks.length} things need you` : asks.length ? '1 thing needs you' : 'Nothing needs you'
+    )
+  );
+  const strip = h(
+    'div',
+    { className: 'hq-strip' },
+    ...open
+      .slice(0, 3)
+      .map(j =>
+        h(
+          'button',
+          { onclick: () => openProject(j.id) },
+          h('b', null, projectName(j, 34)),
+          h('span', { className: !j.stage && (waitsForMe(j) || (!isWorkingOn(j) && turnsNow(j).length)) ? 'asks' : '' }, j.stage ? 'Paused' : isWorkingOn(j) ? 'Working' : 'Needs you'),
+          progress(j)
+        )
+      )
+  );
+  // On a phone the desks are too small to read, so everyone is listed under the picture
+  const list = h(
+    'div',
+    { className: 'hq-people' },
+    ...everyone().map(a => {
+      const now = doingNow(a);
+      return h('button', { onclick: () => go('person', a.name) }, badge(a.name, !!now), h('span', null, h('b', null, callName(a)), h('i', null, now ? now.text : a === db.boss ? 'Boss' : a.name)));
+    })
+  );
+  const page = h('div', { className: 'page hq' }, officeTop(''), h('div', { className: 'floor-box' }, stage), strip, list);
+  view.append(page);
+  const fit = () => {
+    const w = page.clientWidth,
+      tall = w < page.clientHeight * 1.12,
+      size = tall ? w / FLOOR.w : Math.min(w / FLOOR.w, page.clientHeight / FLOOR.h);
+    page.classList.toggle('tall', tall);
+    page.classList.toggle('tiny', size < 0.7);
+    page.style.setProperty('--size', size);
+  };
+  fit();
+  if (fitting) fitting.disconnect();
+  fitting = window.ResizeObserver ? new ResizeObserver(fit) : null;
+  if (fitting) fitting.observe(page);
+}
+
+/* ----- Projects: each one is a line from the plan to the finish ----- */
+function projectLine(j, picture) {
+  const at = placeOf(j),
+    over = !openStep(j),
+    ask = !over && needsMe().find(x => x.id && x.id === j.id),
+    turns = waitsForMe(j) ? [] : turnsNow(j),
+    what = j.stage === 'paused' ? 'Paused' : over ? `Finished ${shortDate(dayKey(new Date(lastMoved(j) || Date.now())))}` : turns.length ? short(taskOf(turns[0]), 60) : '';
+  return h(
+    'div',
+    { className: 'line' + (over ? ' over' : ask ? ' asks' : '') },
+    h(
+      'button',
+      { className: 'line-name', onclick: () => openProject(j.id) },
+      picture ? thumb(j) : null,
+      h('span', null, h('b', null, projectName(j)), h('i', null, over ? 'Open it ›' : `Step ${at + 1} of 5, ${LINE[at].toLowerCase()}`))
+    ),
+    h(
+      'div',
+      { className: 'line-stops' },
+      ...LINE.map((name, i) =>
+        h(
+          'span',
+          { className: over || i < at ? 'done' : i === at ? 'done here' : '', title: name },
+          i === at && !over ? h('span', { className: 'badges' }, ...(turns.length ? turns.slice(0, 3).map(s => badge(s.agent, true)) : [badge('Boss', true)])) : h('i')
+        )
+      ),
+      h(
+        'div',
+        { className: 'line-now', style: `grid-column:${at === 0 ? '1 / 4' : at === 4 ? '3 / 6' : `${at} / ${at + 3}`};text-align:${at === 0 ? 'left' : at === 4 ? 'right' : 'center'}` },
+        ask ? h('button', { className: 'hq-button asks', onclick: ask.open }, ask.text) : h('p', { className: 'soft' }, what)
+      )
+    )
+  );
+}
+function drawProjects(view) {
+  wasInOffice = true;
+  const all = [db.job, ...(db.jobs || [])].filter(Boolean).sort((a, b) => lastMoved(b) - lastMoved(a)),
+    open = all.filter(j => !isOver(j)),
+    done = all.filter(j => isOver(j) && j.stage !== 'dropped'),
+    dropped = all.filter(j => j.stage === 'dropped'),
+    row = j => h('button', { className: 'past', onclick: () => openProject(j.id) }, projectName(j, 90), h('span', { className: 'soft' }, ` · ${stateOf(j)}`));
+  view.append(
+    h(
+      'div',
+      { className: 'page hq-page' },
+      officeTop('projects'),
+      all.length ? h('div', { className: 'line-names', 'aria-hidden': 'true' }, ...LINE.map(x => h('span', null, x))) : null,
+      ...(all.length ? [] : [h('h1', null, 'No projects yet'), soft('Tell Gemma what you want made. She splits it up and picks who does what.'), h('button', { className: 'solid', onclick: newProject }, 'Start one')]),
+      ...open.map((j, i) => projectLine(j, i < 4)),
+      ...done.slice(0, 4).map((j, i) => projectLine(j, open.length + i < 5)),
+      ...(done.length > 4 ? [h('h2', null, 'Finished earlier'), ...done.slice(4).map(row)] : []),
+      ...(dropped.length ? [h('h2', null, 'Abandoned'), ...dropped.map(row)] : [])
+    )
+  );
+}
+
+/* ----- The diary: what happened, newest first ----- */
+function diaryEntries() {
+  const roles = everyone()
+    .map(a => a.name)
+    .sort((a, b) => b.length - a.length);
+  const list = [];
+  for (const j of [db.job, ...(db.jobs || [])].filter(Boolean))
+    for (const x of j.log || []) {
+      const role = roles.find(r => x.text.startsWith(r + ' '));
+      list.push({ at: x.at, day: dayKey(new Date(x.at)), who: role ? nameOfRole(role) : '', text: role ? x.text.slice(role.length + 1) : x.text, job: j });
+    }
+  for (const m of [db.meeting, ...(db.meetings || [])].filter(Boolean))
+    if (m.day && !m.forgotten) list.push({ at: 0, day: m.day, text: `${m.kind === 'debrief' ? 'The weekly debrief' : `${m.call ? 'A call' : 'A meeting'} about ${titleOf(m)}`}`, open: () => openMeeting(m) });
+  for (const v of db.votes || []) if (v.day) list.push({ at: 0, day: v.day, text: `A vote on ${short(v.question, 90)}`, open: () => go('vote', v.id) });
+  return list.sort((a, b) => b.day.localeCompare(a.day) || b.at - a.at);
+}
+const clockOf = at => new Date(at).toTimeString().slice(0, 5);
+let diaryDays = 3; // how many days are open
+function drawDiary(view) {
+  wasInOffice = true;
+  const asks = needsMe(),
+    all = diaryEntries(),
+    since = leftAt || 0,
+    fresh = since ? all.filter(x => x.at > since) : [],
+    rest = all.filter(x => !fresh.includes(x)),
+    days = [...new Set(rest.map(x => x.day))],
+    shown = new Set(); // one picture for each project is enough
+  const row = x =>
+    h(
+      'button',
+      { className: 'entry', onclick: x.open || (() => openProject(x.job.id)) },
+      h('time', null, x.at ? clockOf(x.at) : ''),
+      h('span', null, h('span', null, x.who ? h('b', null, x.who + ' ') : null, short(x.text, 220)), x.job ? h('i', null, projectName(x.job)) : null),
+      x.job && /^(finished|You finished)/.test(x.text) && !shown.has(x.job) && shown.size < 3 && shown.add(x.job) ? thumb(x.job) : null
+    );
+  const dayName = d => (d === dayKey() ? (fresh.length ? 'Earlier today' : 'Today') : daysUntil(d) === -1 ? 'Yesterday' : `${DAYS[fromKey(d).getDay()]} ${shortDate(d)}`);
+  const working = everyone()
+    .map(a => [a, doingNow(a)])
+    .filter(x => x[1] && x[1].on);
+  const next = [];
+  for (const j of openProjects()) {
+    if (isHeld(j)) continue;
+    const now = turnsNow(j),
+      later = j.steps.find(s => !s.out && !s.skipped && !now.includes(s));
+    if (later) next.push([j, later]);
+  }
+  const person = (role, text) => h('button', { className: 'side-person', onclick: () => go('person', role) }, badge(role, false), h('span', null, h('b', null, nameOfRole(role)), h('i', null, text)));
+  view.append(
+    h(
+      'div',
+      { className: 'page hq-page' },
+      officeTop('diary'),
+      h(
+        'div',
+        { className: 'diary' },
+        h(
+          'div',
+          null,
+          ...(asks.length
+            ? [
+                h('h2', { className: 'asks' }, 'Waiting for you'),
+                ...asks.map(x =>
+                  h('div', { className: 'ask' }, h('span', null, h('b', null, x.text), h('i', null, x.about)), h('button', { className: 'hq-button asks', onclick: x.open }, x.button))
+                )
+              ]
+            : []),
+          ...(since
+            ? [h('h2', null, `Since you left ${dayKey(new Date(since)) === dayKey() ? 'at' : `on ${shortDate(dayKey(new Date(since)))} at`} ${clockOf(since)}`), ...(fresh.length ? fresh.map(row) : [soft('Nothing new.')])]
+            : []),
+          ...days.slice(0, diaryDays).flatMap(d => [h('h2', null, dayName(d)), ...rest.filter(x => x.day === d).map(row)]),
+          all.length ? null : soft('Nothing has happened yet. What the team does on your projects gets written down here by itself.'),
+          days.length > diaryDays
+            ? h(
+                'button',
+                {
+                  className: 'quiet',
+                  onclick: () => {
+                    diaryDays += 7;
+                    draw(true);
+                  }
+                },
+                'Show older days'
+              )
+            : null
+        ),
+        h(
+          'aside',
+          null,
+          h('h2', null, 'On now'),
+          ...(working.length ? working.map(([a, now]) => person(a.name, now.step ? short(taskOf(now.step), 50) : now.text)) : [soft(asks.length ? 'Nobody. They are waiting for you.' : 'Everyone is free.')]),
+          ...(next.length ? [h('h2', null, 'Up next'), ...next.map(([, s]) => person(s.kind ? 'Boss' : s.agent, short(taskOf(s), 50)))] : [])
+        )
+      )
+    )
+  );
+}
+
+/* ----- One person ----- */
+let cameFrom = ''; // so the settings form comes back to the same person
+function drawPerson(view, role) {
+  wasInOffice = true;
+  const a = memberOf(role);
+  if (!a)
+    return view.append(h('div', { className: 'page' }, h('h1', null, 'Nobody has that job'), h('button', { className: 'solid', onclick: () => go('office') }, 'Back to the office')));
+  const name = callName(a),
+    seat = seating().get(a.name) || 'w6',
+    now = doingNow(a),
+    mine = a === db.boss ? s => !!s.kind : s => !s.kind && s.agent === a.name,
+    work = [db.job, ...(db.jobs || [])]
+      .filter(Boolean)
+      .sort((x, y) => lastMoved(y) - lastMoved(x))
+      .map(j => ({ j, steps: j.steps.filter(s => s.out && mine(s)) }))
+      .filter(x => x.steps.length),
+    ai = aiFor(a),
+    said = [db.meeting, ...(db.meetings || [])]
+      .filter(m => m && !m.forgotten)
+      .map(m => ({ m, t: [...m.turns].reverse().find(t => t.name === a.name && !t.ideas) }))
+      .filter(x => x.t)
+      .slice(0, 2);
+  let pictures = 0;
+  view.append(
+    h(
+      'div',
+      { className: 'page person-page' },
+      h('div', { className: 'their-desk', style: `background-image:url(hq/desk-${seat}.jpg)` }, h('button', { className: 'hq-button', onclick: () => go('office') }, '‹ Office')),
+      h(
+        'div',
+        { className: 'about' },
+        h(
+          'header',
+          null,
+          h(
+            'div',
+            null,
+            h('h1', null, name),
+            soft(
+              a === VISUALISER
+                ? canDraw()
+                  ? 'Draws the ideas in meetings.'
+                  : 'Draws the ideas in meetings. Needs a Gemini key.'
+                : `${a.name}. Runs on ${ai}, ${doesItself(ai) ? 'and answers without you.' : 'so you copy the question and paste the answer.'}`
+            )
+          ),
+          a === VISUALISER
+            ? null
+            : h(
+                'button',
+                {
+                  className: 'hq-button main',
+                  onclick: () => {
+                    if (!db.meeting) picked_people = new Set([a.name]);
+                    go('office', 'room');
+                    if (db.meeting) say('There is a meeting open. End it first to ask one person.');
+                  }
+                },
+                `Ask ${name}`
+              )
+        ),
+        now
+          ? h(
+              'button',
+              { className: 'doing' + (now.on ? '' : ' waits'), onclick: () => (now.meeting ? go('office', 'room') : openProject(now.job.id)) },
+              h('span', null, now.on ? 'On now' : 'Waiting for you'),
+              h('b', null, now.meeting ? 'The meeting' : short(taskOf(now.step), 110)),
+              h('i', null, now.meeting ? titleOf(db.meeting) : projectName(now.job))
+            )
+          : h('p', { className: 'doing' }, h('b', null, 'Free right now')),
+        a === VISUALISER ? null : h('h2', null, 'Past work'),
+        a === VISUALISER
+          ? null
+          : work.length
+            ? h(
+                'div',
+                { className: 'past-work' },
+                ...work.slice(0, 6).map(({ j, steps }) =>
+                  h(
+                    'button',
+                    { onclick: () => openProject(j.id) },
+                    pictures < 3 && jobPage(j).html && ++pictures ? thumb(j) : null,
+                    h('b', null, projectName(j)),
+                    h('i', null, short(taskOf(steps[steps.length - 1]), 80))
+                  )
+                )
+              )
+            : soft('Nothing yet. It shows here once a project uses them.'),
+        said.length ? h('h2', null, 'Last said in a meeting') : null,
+        ...said.map(({ m, t }) => h('button', { className: 'said-last', onclick: () => openMeeting(m) }, h('span', null, short(plain(t.text), 200)), h('i', null, `${titleOf(m)}, ${shortDate(m.day)}`))),
+        h('h2', null, `What ${name} is told to do`),
+        h('p', null, a.brief),
+        a === VISUALISER
+          ? null
+          : h(
+              'button',
+              {
+                className: 'hq-button',
+                onclick: () => {
+                  editingAgent = a;
+                  cameFrom = a.name;
+                  go('team');
+                }
+              },
+              'Change this'
+            )
+      )
+    )
+  );
+}

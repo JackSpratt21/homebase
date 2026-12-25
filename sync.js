@@ -267,7 +267,7 @@ function showSynced() {
   const page = route().page,
     typed = [...document.querySelectorAll('#view textarea')].some(x => x.value);
   if (page === 'home') refreshHome();
-  else if (page === 'office' || page === 'team') {
+  else if (page === 'office' || page === 'person' || page === 'team') {
     if (!meetingBusy && !running && !editingAgent && !typed) draw(true);
   } else if (!['settings', 'vote', 'helper', 'city'].includes(page)) draw(true);
 }

@@ -300,6 +300,7 @@ const PAGES = {
   note: drawNote,
   team: drawTeam,
   office: drawOffice,
+  person: drawPerson,
   vote: drawVote,
   bets: drawBets,
   find: drawFind,
@@ -339,7 +340,7 @@ function draw(keep) {
 }
 window.onhashchange = () => {
   if (!location.hash.startsWith('#note')) editing = false;
-  if (!location.hash.startsWith('#team')) editingAgent = null;
+  if (!location.hash.startsWith('#team')) editingAgent = cameFrom = null;
   draw();
 };
 let wide = innerWidth > 700;
@@ -358,7 +359,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'games', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'person', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'games', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
   }
   return answer;
 }

@@ -276,8 +276,7 @@ async function runTeam() {
   running = me;
   const show = () => {
     if (route().page === 'team' && !editingAgent) draw();
-    // Only the button changes in the office, so anything half typed there stays
-    if ($('bossJob')) $('bossJob').textContent = jobButtonText();
+    officeMoved();
   };
   try {
     for (let now = myTurns(), tries = 0; now.length; now = myTurns()) {
@@ -716,6 +715,10 @@ function agentForm(agent) {
   const close = () => {
     editingAgent = null;
     if (helper) go('helper', agent.name);
+    else if (cameFrom) {
+      cameFrom = '';
+      go('person', agent.name);
+    }
     else draw();
   };
   const store = () => {

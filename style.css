@@ -1179,12 +1179,6 @@ summary {
 .horse-live a {
   color: inherit;
 }
-.boss-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  margin-top: 14px;
-}
 .to-boss {
   border: 1px solid var(--blue);
   border-radius: 6px;
@@ -1193,60 +1187,10 @@ summary {
   font-weight: 500;
   line-height: 1.3;
 }
-.desks {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  margin: 10px 0 18px;
-}
-.person {
-  display: grid;
-  grid-template-columns: 40px 1fr;
-  column-gap: 10px;
-  align-items: center;
-  text-align: left;
-  padding: 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  opacity: 0.45;
-}
-.person.in {
-  opacity: 1;
-  border-color: var(--ring);
-}
-.person.now {
-  border-color: var(--first);
-}
-.person .face {
-  grid-row: span 3;
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  background: var(--line);
-  color: var(--purple);
-  font-weight: 600;
-}
-.person.boss .face {
-  color: var(--first);
-}
-.person b {
-  font-weight: 500;
-}
-.person span:not(.face),
-.person i {
-  font-size: 13px;
-  color: var(--soft);
-  font-style: normal;
-}
-.person.now i {
-  color: var(--first);
-}
 .office .turn b .soft {
   font-weight: 300;
 }
-.office > textarea {
+.office .room-main > textarea {
   width: 100%;
   border: 1px solid var(--ring);
   border-radius: 3px;
@@ -4942,9 +4886,6 @@ html[data-app='team'] {
 [data-app='team'] .tools .on {
   color: var(--ink);
 }
-[data-app='team'] .page.office {
-  max-width: 860px;
-}
 [data-app='team'] .page > textarea {
   width: 100%;
   border: 1px solid var(--ring);
@@ -5392,4 +5333,825 @@ body.night .daylight-sky {
 .project-tools {
   margin-top: 26px;
   border-top: 1px solid var(--line);
+}
+
+/* ----- The headquarters (hq.js): the front page of the office, projects, the diary and people ----- */
+.hq-button {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--ring);
+  border-radius: 4px;
+  font-size: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: rgba(5, 8, 15, 0.7);
+}
+.hq-button.main {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #05080f;
+}
+.hq-button.ring {
+  border-color: var(--green);
+  color: var(--green);
+}
+.hq-button.asks {
+  background: var(--first);
+  border-color: var(--first);
+  color: #05080f;
+}
+.page.hq,
+.page.hq-page,
+.page.person-page,
+.page.office {
+  max-width: none;
+  animation: none;
+}
+.hq-page > h1 {
+  margin-top: 30px;
+}
+.page.hq-page {
+  max-width: 1080px;
+  padding: 16px 28px 30px;
+}
+.hq-top {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+.hq-top nav,
+.hq-top > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.hq-top nav {
+  gap: 20px;
+}
+.hq-top nav button {
+  min-height: 44px;
+  font-size: 19px;
+  color: #a9b8c9;
+  border-bottom: 2px solid transparent;
+}
+.hq-top nav button.on {
+  color: var(--ink);
+  font-weight: 500;
+  border-color: var(--ink);
+}
+.hq i,
+.hq-page i,
+.person-page i,
+.in-room i,
+.who i {
+  font-style: normal;
+}
+
+/* The floor. Its size is worked out in hq.js, so it always fits */
+.page.hq {
+  position: absolute;
+  inset: 0;
+  padding: 16px 28px 0;
+  overflow: hidden;
+}
+.floor-box {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #071120;
+}
+.floor {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 1024px;
+  height: 692px;
+  transform-origin: 0 0;
+  transform: scale(var(--size, 1)) translateX(-50%);
+}
+.floor-off {
+  position: absolute;
+  left: -238px;
+  top: 0;
+  width: 1500px;
+  height: 692px;
+  background: url(hq/off.jpg) 0 0 / 1500px 692px;
+}
+.floor-off::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(rgba(5, 8, 15, 0.88), rgba(5, 8, 15, 0) 18%, rgba(5, 8, 15, 0) 70%, rgba(5, 8, 15, 0.95) 90%),
+    linear-gradient(90deg, #071120, rgba(7, 17, 32, 0) 12%, rgba(7, 17, 32, 0) 88%, #071120);
+}
+.lit {
+  position: absolute;
+  background-image: url(hq/on.jpg);
+  background-size: 1500px 692px;
+  -webkit-mask-image: radial-gradient(closest-side, #000 62%, transparent);
+  mask-image: radial-gradient(closest-side, #000 62%, transparent);
+  pointer-events: none;
+}
+.night .floor-off,
+.night .lit,
+.night .their-desk,
+.night .room-top {
+  filter: brightness(0.6);
+}
+.seat {
+  position: absolute;
+  width: 74px;
+  height: 44px;
+  min-height: 0;
+  margin: -20px 0 0 -37px;
+}
+.seat > span {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 17px);
+  transform: translateX(-50%);
+  font-size: 14.5px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-align: center;
+  color: #dbe5ef;
+  text-shadow:
+    0 0 5px #000,
+    0 0 3px #000,
+    0 1px 2px #000;
+}
+.seat.busy > span,
+.seat.waits > span {
+  bottom: calc(100% - 12px);
+  padding: 3px 9px;
+  border: 1px solid var(--ring);
+  border-radius: 4px;
+  background: rgba(5, 8, 15, 0.9);
+  color: #fff;
+  z-index: 1;
+}
+.seat.busy > span {
+  border-color: var(--green);
+}
+.seat.waits > span {
+  border-color: var(--first);
+}
+.seat i {
+  display: block;
+  font-size: 13.5px;
+  color: var(--green);
+}
+.seat.waits i {
+  color: var(--first);
+}
+.seat.meeting-room {
+  width: 200px;
+  height: 80px;
+  margin: -40px 0 0 -100px;
+}
+.seat.meeting-room > span {
+  bottom: 40px;
+}
+.seat.meeting-room:not(.busy) i {
+  color: var(--blue);
+}
+.wall {
+  position: absolute;
+  left: 377px;
+  top: 239px;
+  width: 266px;
+  height: 61px;
+  min-height: 0;
+  padding: 5px 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  line-height: 1.25;
+  color: #dcecff;
+}
+.wall b {
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wall > span:not(.steps-bar) {
+  font-size: 13px;
+  color: #9db4cc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.my-desk {
+  position: absolute;
+  left: 512px;
+  top: 494px;
+  transform: translateX(-50%);
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid var(--ring);
+  border-radius: 4px;
+  font-size: 17px;
+  font-weight: 500;
+  white-space: nowrap;
+  background: rgba(5, 8, 15, 0.85);
+}
+.my-desk.asks {
+  background: var(--first);
+  border-color: var(--first);
+  color: #05080f;
+}
+.steps-bar {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.steps-bar i {
+  flex: 1;
+  height: 4px;
+  background: rgba(125, 155, 190, 0.28);
+}
+.steps-bar .done {
+  background: #9fb4ca;
+}
+.steps-bar .here {
+  background: var(--first);
+}
+.hq-strip {
+  position: absolute;
+  z-index: 2;
+  left: 28px;
+  right: 28px;
+  bottom: 8px;
+  display: flex;
+  gap: 30px;
+}
+.hq-strip button {
+  flex: 1;
+  min-width: 0;
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 10px;
+  align-items: baseline;
+}
+.hq-strip b {
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hq-strip span:not(.steps-bar) {
+  font-size: 14.5px;
+  color: var(--soft);
+}
+.hq-strip .asks {
+  color: var(--first) !important;
+}
+.hq-strip .steps-bar {
+  grid-column: 1 / -1;
+}
+.hq-people {
+  display: none;
+}
+/* Upright, or on a phone: the picture sits at the top and the rest is under it */
+.hq.tall {
+  overflow-y: auto;
+}
+.hq.tall .floor-box {
+  position: relative;
+  inset: auto;
+  height: calc(600px * var(--size));
+  margin: 10px -28px 0;
+}
+.hq.tall .hq-strip {
+  position: static;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 18px;
+}
+.hq.tall .hq-strip button {
+  max-width: none;
+}
+.hq.tall .hq-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+.hq-people button,
+.side-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  line-height: 1.3;
+}
+.hq-people b,
+.side-person b {
+  display: block;
+  font-weight: 500;
+}
+.hq-people i,
+.side-person i {
+  display: block;
+  font-size: 14px;
+  color: var(--soft);
+}
+.hq.tiny .seat > span,
+.hq.tiny .wall {
+  display: none;
+}
+.hq.tiny .my-desk {
+  transform: translateX(-50%) scale(calc(0.8 / var(--size)));
+}
+.badge {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1.5px solid var(--line);
+  border-radius: 50%;
+  background: #0b1420;
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--purple);
+}
+.badge.boss {
+  color: var(--first);
+}
+.badge.finds {
+  color: var(--blue);
+}
+.badge.checks {
+  color: var(--green);
+}
+.badge.on {
+  border-color: #c9d6e4;
+}
+/* A page the team made, drawn at its real size and shrunk */
+.thumb {
+  flex: none;
+  display: block;
+  position: relative;
+  width: 118px;
+  height: 74px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #fff;
+}
+.thumb iframe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 944px;
+  height: 592px;
+  border: 0;
+  transform: scale(0.125);
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+/* Projects */
+.line,
+.line-names {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+.line-names {
+  grid-template-columns: 280px repeat(5, minmax(0, 1fr));
+  margin-top: 22px;
+  color: var(--soft);
+  font-size: 16px;
+  text-align: center;
+}
+.line-names span:first-child {
+  grid-column: 2;
+}
+.line {
+  padding: 20px 0 8px;
+  align-items: start;
+}
+.line-name {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 74px;
+  line-height: 1.25;
+}
+.line-name b {
+  font-size: 19px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.line-name i {
+  display: block;
+  margin-top: 3px;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+.line.over .line-name i {
+  color: var(--blue);
+}
+.line-stops {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  --c: #c9d6e4;
+}
+.line.asks .line-stops {
+  --c: var(--first);
+}
+.line.over .line-stops {
+  --c: var(--green);
+}
+.line-stops > span {
+  position: relative;
+  height: 60px;
+  display: grid;
+  place-items: center;
+}
+.line-stops > span + span::before {
+  content: '';
+  position: absolute;
+  right: 50%;
+  top: 29px;
+  width: 100%;
+  height: 2px;
+  background: var(--line);
+}
+.line-stops > .done::before {
+  background: var(--c) !important;
+}
+.line-stops > span > i {
+  position: relative;
+  z-index: 1;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--ring);
+  background: var(--space);
+}
+.line-stops > .done > i {
+  border-color: var(--c);
+  background: var(--c);
+}
+.badges {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  background: var(--space);
+}
+.line .badge.on {
+  border-color: var(--c);
+}
+.line-now {
+  grid-row: 2;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.line-now .hq-button {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  padding: 6px 14px;
+}
+
+/* The diary */
+.diary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px;
+  gap: 44px;
+}
+.diary h2,
+.person-page h2 {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--soft);
+  margin: 22px 0 6px;
+}
+.diary h2.asks {
+  color: var(--first);
+}
+.ask,
+.entry {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  padding: 11px 0;
+  border-top: 1px solid var(--line);
+  line-height: 1.35;
+}
+.ask > span,
+.entry > span:not(.thumb) {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.ask b {
+  display: block;
+  font-size: 19px;
+  font-weight: 500;
+}
+.entry b {
+  font-weight: 600;
+}
+.ask i,
+.entry i {
+  display: block;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+.entry time {
+  width: 42px;
+  font-size: 15px;
+  color: var(--soft);
+}
+.side-person {
+  width: 100%;
+  padding: 8px 0;
+}
+
+/* One person */
+.page.person-page {
+  display: grid;
+  grid-template-columns: 34% minmax(0, 1fr);
+  padding: 0;
+  overflow: hidden;
+}
+.their-desk {
+  padding: 14px;
+  background: #0a1422 center / cover;
+}
+.about {
+  padding: 22px 28px 30px 34px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.about > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.about h1 {
+  font-size: 40px;
+  line-height: 1.1;
+}
+.doing {
+  display: block;
+  width: 100%;
+  margin-top: 18px;
+  padding: 13px 0;
+  border: solid var(--line);
+  border-width: 1px 0;
+  line-height: 1.35;
+}
+.doing b {
+  display: block;
+  font-size: 20px;
+  font-weight: 500;
+}
+.doing span {
+  font-size: 15px;
+  color: var(--green);
+}
+.doing.waits span {
+  color: var(--first);
+}
+.doing i,
+.past-work i,
+.said-last i {
+  display: block;
+  font-size: 14.5px;
+  color: var(--soft);
+}
+.past-work {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.past-work button {
+  align-self: start;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.past-work .thumb {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  margin-bottom: 7px;
+}
+.past-work .thumb iframe {
+  width: 400%;
+  height: 400%;
+  transform: scale(0.25);
+}
+.past-work b {
+  font-weight: 500;
+}
+.said-last {
+  display: block;
+  width: 100%;
+  padding: 8px 0;
+  line-height: 1.4;
+}
+.about > .hq-button {
+  margin-top: 12px;
+}
+
+/* The meeting room */
+.page.office {
+  padding: 0 0 36px;
+}
+.room-top {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 40px;
+  min-height: 236px;
+  padding: 14px 28px 16px;
+  background:
+    linear-gradient(rgba(5, 8, 15, 0.45), rgba(5, 8, 15, 0.15) 40%, var(--space)),
+    url(hq/room.jpg) center / cover;
+}
+.room-top > div,
+.room-top > div span {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.room-top h1 {
+  font-size: 29px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-shadow: 0 1px 8px #000;
+}
+.in-room {
+  display: flex;
+  margin: 0 28px;
+  border-top: 1px solid var(--ring);
+  overflow-x: auto;
+}
+.in-room div {
+  flex: 1 0 84px;
+  margin-top: -1px;
+  padding: 9px 6px 0 0;
+  border-top: 3px solid transparent;
+  line-height: 1.3;
+}
+.in-room .spoke {
+  border-color: #9fb4ca;
+}
+.in-room .now {
+  border-color: var(--first);
+}
+.in-room b {
+  display: block;
+  font-size: 17px;
+  font-weight: 500;
+}
+.in-room .now b {
+  color: var(--first);
+}
+.in-room i {
+  font-size: 14px;
+  color: var(--soft);
+}
+.who {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 28px 0;
+}
+.who button {
+  padding: 5px 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  line-height: 1.25;
+  color: var(--soft);
+}
+.who button[aria-pressed='true'] {
+  border-color: var(--ring);
+  background: #0f1b2a;
+  color: var(--ink);
+}
+.who button[aria-pressed='false'] {
+  text-decoration: line-through;
+}
+.who i {
+  display: block;
+  font-size: 13.5px;
+  color: var(--soft);
+}
+.room-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  gap: 40px;
+  padding: 18px 28px 0;
+}
+.room-body aside {
+  overflow-wrap: anywhere;
+}
+.turn.newest {
+  border-top: 0;
+}
+.turn.newest > b {
+  color: var(--first);
+  font-weight: 500;
+}
+.turn.newest > .md {
+  font-size: 21px;
+  font-weight: 300;
+  line-height: 1.45;
+}
+.said {
+  margin: 6px 0 14px;
+}
+.said > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  color: var(--blue);
+}
+.office .office-notes {
+  margin: 12px 0;
+  padding: 0;
+  border: 0;
+}
+@media (max-width: 900px) {
+  .page.person-page {
+    display: block;
+    overflow-y: auto;
+  }
+  .their-desk {
+    height: 250px;
+    background-position: center 62%;
+  }
+  .about {
+    overflow: visible;
+  }
+  .diary,
+  .room-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .line {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .line-names {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .page.hq,
+  .page.hq-page {
+    padding: 8px 16px 24px;
+  }
+  .hq.tall .floor-box {
+    margin: 10px -16px 0;
+  }
+  .hq-top > div {
+    flex-wrap: wrap;
+  }
+  .hq-top nav {
+    gap: 16px;
+  }
+  .page.person-page,
+  .page.office {
+    padding: 0 0 24px;
+  }
+  .about,
+  .room-body {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .in-room,
+  .who {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+  .room-top {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  .ask {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .past-work {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .thumb {
+    width: 96px;
+    height: 60px;
+  }
 }

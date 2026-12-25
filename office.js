@@ -361,6 +361,8 @@ function showReading() {
   if (!page) return;
   const at = reading && db.meeting ? String(db.meeting.turns.indexOf(reading.turn)) : '';
   page.querySelectorAll('.turn').forEach(el => el.classList.toggle('aloud', !!at && el.dataset.turn === at));
+  const said = page.querySelector('.said');
+  if (said && at && said.querySelector('.aloud')) said.open = true;
   let bar = page.querySelector('.reading');
   if (!reading) return bar && bar.remove();
   if (!bar) {
@@ -369,7 +371,7 @@ function showReading() {
   }
   bar.firstChild.textContent = `Reading out: ${reading.who}`;
 }
-window.addEventListener('hashchange', () => route().page !== 'office' && stopReading());
+window.addEventListener('hashchange', () => location.hash !== '#office/room' && stopReading());
 window.addEventListener('pagehide', stopReading);
 
 function startRound(m, people) {
@@ -413,80 +415,95 @@ function endMeeting() {
   if (m && keys.gemini && m.kind !== 'debrief' && notesDue(m)) writeNotes(idOf(m));
 }
 
-function desk(agent, m, pick) {
-  const name = agent.name,
-    inRoom = agent === db.boss || (m ? (agent === VISUALISER ? !!m.pictures || m.queue.includes(name) || ideasIn(m).length > 0 : m.people.includes(name)) : pick.has(name)),
-    now = m && m.queue[0] === name,
-    spoke = m && m.turns.some(t => t.name === name);
-  const initials = (personOf(agent) || name)
-    .split(/\s+/)
-    .map(w => w[0])
-    .join('')
-    .slice(0, 2)
-    .toUpperCase();
+// Everyone in the meeting, and whose turn it is
+function whoIsIn(m) {
+  const people = [...m.people.map(memberOf), m.pictures || m.queue.includes(VISUALISER.name) || ideasIn(m).length ? VISUALISER : null, db.boss].filter(Boolean);
   return h(
-    'button',
-    {
-      className: 'person' + (inRoom ? ' in' : '') + (now ? ' now' : '') + (agent === db.boss ? ' boss' : ''),
-      onclick: () => {
-        if (m || agent === db.boss) return;
-        pick.has(name) ? pick.delete(name) : pick.add(name);
-        draw();
-      },
-      'aria-pressed': String(inRoom)
-    },
-    h('span', { className: 'face' }, initials),
-    h('b', null, personOf(agent) || name),
-    h('span', null, agent === VISUALISER ? (canDraw() ? 'Draws the ideas' : 'Needs a Gemini key') : `${agent === db.boss ? 'Boss' : name} · ${aiFor(agent)}${doesItself(aiFor(agent)) ? '' : ' · by hand'}`),
-    m && inRoom ? h('i', null, now ? (meetingBusy ? (agent === VISUALISER ? 'Drawing…' : 'Talking…') : isPaused(m, agent) ? 'Paused' : canAuto(agent, m) ? 'Up next' : 'Your turn to ask') : spoke ? 'Spoke' : 'Listening') : null
+    'div',
+    { className: 'in-room' },
+    ...people.map(a => {
+      const now = m.queue[0] === a.name,
+        spoke = m.turns.some(t => t.name === a.name);
+      return h(
+        'div',
+        { className: now ? 'now' : spoke ? 'spoke' : '' },
+        h('b', null, callName(a)),
+        h('i', null, now ? (meetingBusy ? (a === VISUALISER ? 'Drawing' : 'Talking') : isPaused(m, a) ? 'Paused' : canAuto(a, m) ? 'Up next' : 'Your turn to ask') : spoke ? 'Spoke' : 'Listening')
+      );
+    })
+  );
+}
+// What one person said
+function turnCard(m, t) {
+  const body = h('div', { className: 'md' });
+  if (t.me && m.kind === 'debrief' && t === m.turns[0])
+    return h('details', { className: 'turn me', 'data-turn': m.turns.indexOf(t) }, h('summary', null, 'What the team was given about your week'), h('div', { className: 'md' }, t.text));
+  if (t.me) body.textContent = t.text;
+  else if (t.ideas) body.append(ideaGallery(m, t));
+  else body.innerHTML = markdown(t.text);
+  const second = !t.me && !t.ideas && !t.second && !meetingBusy && secondFor(m, t),
+    asking = secondAsk && secondAsk.m === m && secondAsk.t === t ? secondAsk.who : null;
+  return h(
+    'div',
+    { className: 'turn' + (t.me ? ' me' : '') + (t.second ? ' second' : ''), 'data-turn': m.turns.indexOf(t) },
+    t.second ? soft(`Second opinion on ${t.second}`) : null,
+    t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.meant ? (t.ai !== t.meant ? ` standing in for ${t.meant}` : '') : t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
+    body,
+    asking ? secondByHand(m, t, asking) : !t.me && !t.ideas && !t.second && !meetingBusy ? secondPicker(m, t, second) : null
   );
 }
 
-// The way from the office to the page where you give the boss a project
-const jobButtonText = () =>
-  !db.job
-    ? openProjects().length
-      ? `Your projects, ${openProjects().length} open ›`
-      : 'Give the boss a project ›'
-    : isHeld(db.job)
-      ? waitsForMe(db.job) && !db.job.stage
-        ? 'The plan is waiting for your yes ›'
-        : 'Your projects ›'
-    : !currentStep()
-      ? 'See the finished project ›'
-      : running
-        ? 'The team is working on your project ›'
-        : 'Carry on with your project ›';
-
 let picked_people = null;
-function drawOffice(view) {
+let saidOpen = false; // the earlier answers stay open while the meeting carries on
+function drawOffice(view, part) {
+  if (part === 'projects') return drawProjects(view);
+  if (part === 'diary') return drawDiary(view);
+  if (part !== 'room') return drawFloor(view);
   const m = db.meeting;
+  wasInOffice = true;
   if (!picked_people) picked_people = new Set([...db.agents.map(a => a.name), VISUALISER.name]);
-  const pick = picked_people;
-  const page = h(
-    'div',
-    { className: 'page office' },
-    OWN_APP ? null : h('button', { className: 'quiet', onclick: () => go('home') }, '‹ Home'),
-    h('h1', null, 'The office'),
-    soft(
-      m
-        ? m.kind === 'debrief'
-          ? 'Weekly debrief'
-          : `${m.call ? 'Call' : 'Meeting'}: ${titleOf(m, 120)}`
-        : 'Ask the whole team what they think. Everyone gives their own view, Iris draws the ideas, then the boss sums it up. Tap someone to leave them out.'
-    ),
+  const pick = picked_people,
+    main = h('div', { className: 'room-main' }),
+    side = h('aside');
+  // Everything below goes in the main column
+  const page = { append: (...x) => main.append(...x.filter(y => y !== '' && y !== null)) };
+  const vote = voteButton(),
+    ring = callButton(m ? 'Call them about this' : 'Call the team');
+  vote.textContent = 'Vote on it';
+  vote.className = ring.className = 'hq-button';
+  view.append(
     h(
       'div',
-      { className: 'boss-row' },
-      desk(db.boss, m, pick),
-      h('button', { className: 'to-boss', id: 'bossJob', onclick: () => go('team') }, jobButtonText()),
-      meetingBusy ? null : callButton(m ? 'Call them about this ›' : 'Call the team ›'),
-      voteButton(),
-      betsButton()
-    ),
-    h('div', { className: 'desks' }, ...[...db.agents, VISUALISER].map(a => desk(a, m, pick)))
+      { className: 'page office' },
+      h(
+        'header',
+        { className: 'room-top' },
+        h('div', null, h('button', { className: 'hq-button', onclick: () => go('office') }, '‹ Office'), h('span', null, vote, meetingBusy ? null : ring, m && !meetingBusy ? h('button', { className: 'hq-button', onclick: endMeeting }, 'End and save it') : null)),
+        h('h1', null, m ? (m.kind === 'debrief' ? 'Weekly debrief' : titleOf(m, 140)) : 'What should they talk about?')
+      ),
+      m
+        ? whoIsIn(m)
+        : h(
+            'div',
+            { className: 'who', role: 'group', 'aria-label': 'Who is in the meeting' },
+            ...[...db.agents, VISUALISER].map(a =>
+              h(
+                'button',
+                {
+                  'aria-pressed': String(pick.has(a.name)),
+                  onclick: e => {
+                    pick.has(a.name) ? pick.delete(a.name) : pick.add(a.name);
+                    e.currentTarget.setAttribute('aria-pressed', String(pick.has(a.name)));
+                  }
+                },
+                callName(a),
+                h('i', null, a === VISUALISER ? (canDraw() ? 'Draws the ideas' : 'Needs a Gemini key') : a.name)
+              )
+            )
+          ),
+      h('div', { className: 'room-body' }, main, side)
+    )
   );
-  view.append(page);
 
   if (!m) {
     const topic = h('textarea', { rows: 4, placeholder: 'Such as: should my portfolio be one page or several?' }),
@@ -526,7 +543,7 @@ function drawOffice(view) {
               return topic.focus();
             }
             const people = db.agents.map(a => a.name).filter(n => pick.has(n));
-            if (!people.length) return say('Pick at least one person.');
+            if (!people.length && !pick.has('Boss')) return say('Pick at least one person.');
             db.meeting = { topic: t, day: dayKey(), people, gemini: gemini.checked, pictures: pick.has(VISUALISER.name), turns: [{ me: true, text: t }], queue: [] };
             startRound(db.meeting, people);
           }
@@ -535,7 +552,7 @@ function drawOffice(view) {
       )
     );
     if ((db.meetings || []).length)
-      page.append(
+      side.append(
         h('h2', null, 'Earlier meetings'),
         soft('Tap one to carry on right where you left it.'),
         ...db.meetings.map(old =>
@@ -543,44 +560,41 @@ function drawOffice(view) {
             'button',
             {
               className: 'past',
-              onclick: () => {
-                db.meetings = db.meetings.filter(x => x !== old);
-                db.meeting = { ...old, queue: old.queue || [] };
-                save();
-                draw();
-                runMeeting(); // anyone who hadn't spoken yet carries on
-              }
+              onclick: () => openMeeting(old)
             },
             `Continue: ${titleOf(old)} (${shortDate(old.day)}, ${plural(old.turns.filter(t => !t.me).length, 'answer')})`
           )
         )
       );
-    page.append(memoryList());
+    side.append(memoryList());
     return;
   }
 
-  page.append(
-    inMind(m) || '',
-    notesInOffice(m),
-    ...m.turns.map(t => {
-      const body = h('div', { className: 'md' });
-      if (t.me && m.kind === 'debrief' && t === m.turns[0])
-        return h('details', { className: 'turn me', 'data-turn': m.turns.indexOf(t) }, h('summary', null, 'What the team was given about your week'), h('div', { className: 'md' }, t.text));
-      if (t.me) body.textContent = t.text;
-      else if (t.ideas) body.append(ideaGallery(m, t));
-      else body.innerHTML = markdown(t.text);
-      const second = !t.me && !t.ideas && !t.second && !meetingBusy && secondFor(m, t),
-        asking = secondAsk && secondAsk.m === m && secondAsk.t === t ? secondAsk.who : null;
-      return h(
-        'div',
-        { className: 'turn' + (t.me ? ' me' : '') + (t.second ? ' second' : ''), 'data-turn': m.turns.indexOf(t) },
-        t.second ? soft(`Second opinion on ${t.second}`) : null,
-        t.me ? h('b', null, 'You') : h('b', null, `${t.who}`, h('span', { className: 'soft' }, ` · ${t.ai}${t.meant ? (t.ai !== t.meant ? ` standing in for ${t.meant}` : '') : t.ai === 'Gemini' && memberOf(t.name)?.ai !== 'Gemini' ? ' standing in' : ''}`)),
-        body,
-        asking ? secondByHand(m, t, asking) : !t.me && !t.ideas && !t.second && !meetingBusy ? secondPicker(m, t, second) : null
-      );
-    })
-  );
+  // The newest answer is the big one. New ideas and second opinions stay beside it, the rest folds away
+  const top = [...m.turns].reverse().find(t => !t.me && !t.ideas && !t.second),
+    ideas = [...m.turns].reverse().find(t => t.ideas),
+    mine = [...m.turns].reverse().find(t => t.me),
+    seconds = top ? m.turns.filter((t, i) => t.second === top.who && i > m.turns.indexOf(top)) : [],
+    shown = [top, ideas, ...seconds].filter(Boolean),
+    rest = m.turns.filter(t => !shown.includes(t));
+  if (mine && mine !== m.turns[0]) page.append(h('p', { className: 'soft' }, `You said: ${short(mine.text, 200)}`));
+  if (top) {
+    const card = turnCard(m, top);
+    card.classList.add('newest');
+    page.append(card, ...seconds.map(t => turnCard(m, t)));
+  }
+  if (ideas) page.append(turnCard(m, ideas));
+  const answers = rest.filter(t => !t.me).length;
+  if (answers || m.kind === 'debrief' || rest.length > 1)
+    page.append(
+      h(
+        'details',
+        { className: 'said', open: saidOpen, ontoggle: e => (saidOpen = e.target.open) },
+        h('summary', null, answers ? `Read what was said before (${plural(answers, 'answer')})` : 'Read what you said'),
+        ...rest.map(t => turnCard(m, t))
+      )
+    );
+  side.append(notesInOffice(m) || '', inMind(m) || '');
 
   if ((m.skipped || []).length)
     page.append(soft('Skipped because their AI was too slow or busy: ' + m.skipped.map(x => x.split(':')[0]).join(', ') + '.'));
@@ -820,6 +834,6 @@ function startDebrief() {
     .filter(t => t.done)
     .map(taskKey);
   save();
-  go('office');
+  go('office', 'room');
   startRound(db.meeting, people);
 }

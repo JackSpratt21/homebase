@@ -57,6 +57,7 @@ function route() {
 }
 const PAGES = {
   office: drawOffice,
+  person: drawPerson,
   vote: drawVote,
   bets: drawBets,
   team: drawTeam,
@@ -78,7 +79,7 @@ function draw(keep) {
   PAGES[r.page](view, r.title);
   const page = view.querySelector('.page');
   if (page) page.scrollTop = top;
-  const on = { app: 'team', note: 'saved' }[r.page] || r.page;
+  const on = { app: 'team', note: 'saved', person: 'office' }[r.page] || r.page;
   document.querySelectorAll('.tools [data-to]').forEach(b => {
     b.classList.toggle('on', b.dataset.to === on);
     if (b.dataset.to === on) b.setAttribute('aria-current', 'page');
@@ -226,7 +227,7 @@ function askTeam(text) {
   if (meetingBusy) return say('Someone is still writing. Pause the meeting first, or wait for them.');
   const m = db.meeting;
   if (m && m.queue.length) {
-    go('office');
+    go('office', 'room');
     return say(`${personOf(nextUp(m)) || 'Someone'} still has a turn. Finish or skip it first, then ask.`);
   }
   const people = m ? m.people : db.agents.map(a => a.name).filter(n => !picked_people || picked_people.has(n));
@@ -242,7 +243,7 @@ function askTeam(text) {
       turns: [{ me: true, text }],
       queue: []
     };
-  go('office');
+  go('office', 'room');
   startRound(db.meeting, people);
 }
 $('ask').onsubmit = e => {
@@ -264,12 +265,12 @@ $('ring').onclick = startCall;
 // Called by sync.js when another device changed something. Never over something half typed.
 function teamSynced() {
   const typed = [...document.querySelectorAll('#view textarea')].some(x => x.value);
-  if (!meetingBusy && !running && !voting && !typed && !editingAgent && ['office', 'team', 'saved', 'note'].includes(route().page)) draw(true);
+  if (!meetingBusy && !running && !voting && !typed && !editingAgent && ['office', 'person', 'team', 'saved', 'note'].includes(route().page)) draw(true);
 }
 
 window.onhashchange = () => {
   if (!location.hash.startsWith('#note')) editing = false;
-  if (!location.hash.startsWith('#team')) editingAgent = null;
+  if (!location.hash.startsWith('#team')) editingAgent = cameFrom = null;
   draw();
 };
 draw();
