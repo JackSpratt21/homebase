@@ -639,7 +639,7 @@ function drawVote(view, id) {
 }
 
 function drawVoteStart(page) {
-  if (!picked_people) picked_people = new Set([...db.agents.map(a => a.name), VISUALISER.name]);
+  if (!picked_people) picked_people = new Set([...regulars().map(a => a.name), VISUALISER.name]);
   const stand = voteStandIn(),
     box = h('textarea', { rows: 3, value: voteDraft, placeholder: 'Such as: what should I build next?', oninput: () => (voteDraft = box.value) }),
     able = db.agents.filter(voteSource),

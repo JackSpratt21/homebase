@@ -198,7 +198,7 @@ function finishRound(book, r) {
 }
 
 /* ----- What the AIs are asked ----- */
-const peopleHere = () => db.agents.filter(voteSource);
+const peopleHere = () => regulars().filter(voteSource);
 function picksPrompt(bets, agents) {
   const many = agents.length > 1,
     pick = '{"yes": true, "points": 2, "why": "..."}';

@@ -78,7 +78,8 @@ function backupRow(step) {
     step.was ? null : h('label', { className: 'tick' }, allDay, ` ${step.ai} is out for today, so use backups for all its turns`)
   );
 }
-const agentOf = step => (step.kind ? db.boss : db.agents.find(a => a.name === step.agent));
+// A specialist brought in for one project isn't in the team, so the turn itself says who they are
+const agentOf = step => (step.kind ? db.boss : step.temp ? { name: step.agent, ai: step.ai, brief: step.brief, temp: true } : db.agents.find(a => a.name === step.agent));
 const roundOf = step => step.round ?? db.job.steps.indexOf(step);
 const currentStep = () => db.job && db.job.steps.find(s => !s.out && !s.skipped);
 // Everyone whose turn it is right now
@@ -94,22 +95,24 @@ const TEXT_ONLY =
 function workBefore(step) {
   const done = db.job.steps.filter(s => s.out && s.kind !== 'plan' && roundOf(s) < roundOf(step));
   return done.length
-    ? `\n\nWork so far:\n\n${done.map(s => `--- ${s.agent} (${s.ai}) ---\n${s.out}`).join('\n\n')}`
+    ? `\n\nWork so far:\n\n${done.map(s => `--- ${s.agent} (${s.ai}) ---\n${s.out}${linkNote(s)}`).join('\n\n')}`
     : '';
 }
 function messageFor(step) {
   const { goal } = db.job,
     past = rememberedFor(goal);
+  if (step.fix) return fixMessage(step);
   if (step.kind === 'plan') {
-    const list = db.agents.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''} (${a.ai}): ${a.brief}`).join('\n');
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
+    const team = db.agents.filter(a => a.name !== 'Tester' || db.job.type === 'answer');
+    const list = team.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''} (${a.ai}): ${a.brief}`).join('\n');
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed: one or two turns for something small, and more than six only for something big.${db.job.type === 'answer' ? '' : ' Pixel opens and tests the finished page for free after your last turn, so give nobody that task.'}\n\n- If facts matter and we don't have them, send someone to find them before anything is built on them.\n- If a lot rests on one decision, have two people answer it separately under the same number, or have one argue against it before it is built.\n- If nobody on the team knows the subject, you can bring in a specialist for one task. Say what they know in brackets, like this: New Accessibility expert (screen readers and colour contrast): check the page\n- Stay inside what I asked for. If something extra would help, put it in Approach as a question for me.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
   }
   if (step.kind === 'review') {
     const page = step.ask && jobPage(db.job).html; // the keys are never in here
     const work = page ? `\n\nThe page as it is now:\n\n\`\`\`html\n${page}\n\`\`\`` : workBefore(step);
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${step.ask ? '' : past}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'}\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. Then, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}\n\nThe job: ${goal}${step.ask ? '' : past}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'} Stay inside what I asked for.\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. ${CHECK_RULES}\n\nThen, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
   }
-  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}\n\nThe whole job: ${goal}${past}\n\nThe boss wants you to: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
+  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}\n\nThe whole job: ${goal}${past}\n\n${step.from ? 'Your job now' : 'The boss wants you to'}: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${LINE_RULES}\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
 }
 
 // Reads the boss's plan. The usual line is "2. Coder: make the page", but it also takes people's names
@@ -135,6 +138,16 @@ function readPlan(text) {
       first = rest.match(start);
     let found = [],
       after = '';
+    // Somebody brought in for this project only: "New Horse expert (what they know): the task"
+    const extra = rest.match(/^new\s*:?\s+([^(:]{3,40}?)\s*\(([^)]+)\)\s*[:–—-]\s*(.*)$/i);
+    if (extra && !who.has(extra[1].toLowerCase())) {
+      const n = (mark && mark[1]) || null;
+      if (!n || n !== number || !steps.length) round++;
+      number = n;
+      open = [{ agent: firstUpper(extra[1]), ai: aiFor(db.boss), temp: true, brief: `You know a lot about ${extra[2]}.`, task: extra[3], out: '', round }];
+      steps.push(...open);
+      continue;
+    }
     if (first) {
       found = [who.get(first[1].toLowerCase())];
       after = rest.slice(first[0].length);
@@ -147,7 +160,7 @@ function readPlan(text) {
     if (!found.length) {
       // More about the task above, but not the brief or a closing remark
       const more = mark || /^\s/.test(raw) || open.some(s => !s.task);
-      if (more && !/^(?:result|approach|risks?|needs)\s*:/i.test(rest)) for (const s of open) s.task = `${s.task} ${rest}`.trim();
+      if (more && !/^(?:result|approach|risks?|unknown|needs)\s*:/i.test(rest)) for (const s of open) s.task = `${s.task} ${rest}`.trim();
       continue;
     }
     const people = [...new Set(found)].filter(a => a !== db.boss); // the boss always gets the last turn
@@ -160,7 +173,8 @@ function readPlan(text) {
     open = people.map(a => ({ agent: a.name, ai: aiFor(a), task: after, out: '', round }));
     steps.push(...open);
   }
-  return steps.filter(s => s.task);
+  // Pixel tests what's built by really running it, so there's no message to spend on that
+  return steps.filter(s => s.task && (s.agent !== 'Tester' || (db.job && db.job.type === 'answer') || !steps.some(x => x.agent !== 'Tester')));
 }
 
 function drawTeam(view) {
@@ -191,7 +205,7 @@ function drawTeam(view) {
       open: () => edit(a)
     };
   });
-  if (db.agents.length < 12)
+  if (db.agents.length < 16)
     items.push({
       key: 'add',
       title: 'Add an agent',
@@ -270,7 +284,7 @@ function newJob() {
   ];
 }
 // Saves an answer and moves on. Returns false if the boss's plan could not be read.
-function accept(step, text, by) {
+function accept(step, text, by, links) {
   const job = db.job,
     { steps } = job;
   // Syncing can swap the job for a new copy while somebody is writing, so the turn is found again
@@ -297,7 +311,9 @@ function accept(step, text, by) {
   }
   step.out = text;
   if (by) step.by = by;
+  if (links) step.links = links;
   logJob(job, step.kind === 'plan' ? `${step.agent} made the plan` : `${step.agent} finished: ${step.task || step.ask || 'putting it together'}`);
+  askTeammate(job, step);
   save();
   return true;
 }
@@ -316,15 +332,16 @@ async function runTeam() {
     officeMoved();
   };
   try {
+    for (let more = true; more; more = here() && running === me && !currentStep() && (await checkWork(me.signal)))
     for (let now = myTurns(), tries = 0; now.length; now = myTurns()) {
       show();
       say(now.length > 1 ? `${names(now)} are working at the same time.` : `${now[0].agent} is working.`);
       const results = await Promise.allSettled(
         now.map(async step => {
-          const text = await ask(messageFor(step), me.signal, step.ai);
+          const { text, links } = await answerFor(step, me.signal);
           if (!here()) return;
           if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
-          if (!accept(step, text, answeredBy(step.ai)) && ++tries > 1)
+          if (!accept(step, text, answeredBy(step.ai), links) && ++tries > 1)
             throw new Error("I couldn't read the boss's plan, even after asking twice. What came back is on the project's page.");
         })
       );
@@ -332,6 +349,7 @@ async function runTeam() {
       const failed = results.find(r => r.status === 'rejected');
       if (failed) throw failed.reason;
     }
+    if (!here() || running !== me) return;
     running = null;
     show();
     if (waitsForMe(db.job)) {
@@ -346,11 +364,12 @@ async function runTeam() {
       if (route().page !== 'team') speak(text);
       return;
     }
-    say('The job is finished.');
-    if (route().page !== 'team') speak('Your team has finished the job.');
+    const wrong = problemsWith(db.job).length;
+    say(wrong ? 'The job is finished, but it still has a problem.' : 'The job is finished.');
+    if (route().page !== 'team') speak(wrong ? 'Your team has finished, but it still has a problem.' : 'Your team has finished the job.');
   } catch (e) {
     if (running === me) running = null;
-    if (!here() || !currentStep()) return; // deleted or finished while it was working
+    if (!here() || (!currentStep() && !needsTest(db.job))) return; // deleted or finished while it was working
     show();
     say(
       e.name === 'AbortError'
@@ -382,13 +401,14 @@ function answerBox(s, open) {
     },
     'Copy this'
   );
-  const body = h('div', { className: 'md', innerHTML: markdown(s.out) });
+  const body = h('div', { className: 'md', innerHTML: markdown(s.kind === 'plan' ? s.out : s.out.replace(/^[^\w\n]*SURE\s*:.*$/gim, '')) });
   drawCharts(body);
   return h(
     'details',
     { open: !!open },
-    h('summary', null, s.agent, h('span', { className: 'soft' }, ` ${s.by || s.ai}`)),
+    h('summary', null, s.agent, h('span', { className: 'soft' }, ` ${s.by || s.ai}`), sureTag(s.out)),
     body,
+    linkList(s),
     copy
   );
 }
@@ -401,7 +421,7 @@ function carryOn() {
   const now = currentSteps();
   if (db.job && isHeld(db.job)) return say('The plan is ready. Have a look, then start the work.');
   say(now.length ? whoIsNext(now) : 'The job is finished.');
-  if (!running && myTurns().length) runTeam();
+  if (!running && (myTurns().length || needsTest(db.job))) runTeam();
 }
 const drafts = new Map(); // keeps what you pasted if the page is redrawn
 
@@ -578,6 +598,7 @@ function finishNow() {
   save();
   draw();
   say('Finished with the answers so far. Save it, or start a new job.');
+  if (needsTest(db.job)) runTeam();
 }
 function dropJob() {
   if (confirm('Delete this job and all its answers?')) {
@@ -590,6 +611,7 @@ function dropJob() {
 // Gives the finished work back to the boss, to fix something or change it
 function askBoss(ask) {
   const last = Math.max(...db.job.steps.map(roundOf));
+  db.job.fixes = 0; // a new version gets its own tries
   db.job.steps.push({ agent: 'Boss', ai: aiFor(db.boss), kind: 'review', ask, out: '', round: last + 1 });
   logJob(db.job, `You asked for a change: ${ask}`);
   save();
@@ -693,29 +715,35 @@ function finished() {
         : null,
       buttons,
       ...(boss ? [answerBox(boss, true)] : []),
+      checkBox(job),
+      warningBox(job),
       ...changes,
       ...others
     ].filter(Boolean);
   }
-  const check = h('p', { className: 'soft' }, 'Checking that it opens.'),
+  const check = h('p', { className: 'soft' }, testOf(job) ? '' : 'Checking that it opens.'),
     fix = h('button', { className: 'quiet', hidden: true }, 'Ask the boss to fix it');
   const preview = runPage(page.html, job, (text, errors) => {
-    check.textContent = text;
-    fix.hidden = !errors.length;
+    // Pixel's own report is above, so this only speaks up when something goes wrong here
+    check.textContent = testOf(job) && !errors.length ? '' : text;
+    fix.hidden = !errors.length || problemsWith(job).length > 0;
     fix.onclick = () =>
       askBoss(
         `It does not work properly. The browser says: ${errors.join(' | ')}. Find the cause and give me the whole fixed page.`
       );
   });
   return [
-    h('h1', null, 'Ready to use'),
+    h('h1', null, testing === job.id ? 'Being tested' : problemsWith(job).length ? 'Finished, with a problem' : 'Ready to use'),
     soft(job.goal),
     page.cut ? soft('The newest version was cut off, so this is the one before it.') : null,
     buttons,
     keyBox(page.html, job, draw),
+    testBox(job),
     check,
     fix,
     h('div', { className: 'preview' }, preview),
+    checkBox(job),
+    warningBox(job),
     ...(boss
       ? [
           h('h2', null, "The boss's verdict"),
@@ -756,7 +784,7 @@ function agentForm(agent) {
       null,
       ...Object.keys(AIS).map(x => h('option', { value: x, selected: x === backupOf(agent) }, x))
     ),
-    busy = db.job && db.job.steps.some(s => s.agent === agent.name),
+    busy = db.job && db.job.steps.some(s => s.agent === agent.name && !s.temp),
     voice = helper ? null : voicePicker(agent); // the helpers aren't on calls
   const close = () => {
     editingAgent = null;
@@ -801,6 +829,7 @@ function agentForm(agent) {
   };
   const remove = () => {
     db.agents = db.agents.filter(a => a !== agent);
+    if (JOINED.some(a => a.name === agent.name)) db.letGo = [...(db.letGo || []), agent.name]; // so they don't come back by themselves
     save();
     edit(null);
   };

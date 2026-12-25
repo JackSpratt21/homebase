@@ -230,7 +230,7 @@ function askTeam(text) {
     go('office', 'room');
     return say(`${personOf(nextUp(m)) || 'Someone'} still has a turn. Finish or skip it first, then ask.`);
   }
-  const people = m ? m.people : db.agents.map(a => a.name).filter(n => !picked_people || picked_people.has(n));
+  const people = m ? m.people : (picked_people ? db.agents : regulars()).map(a => a.name).filter(n => !picked_people || picked_people.has(n));
   if (!people.length) return say('Pick at least one person in the office first.');
   if (m) m.turns.push({ me: true, text });
   else

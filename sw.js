@@ -25,6 +25,7 @@ const FILES = [
   'dig.js',
   'team.js',
   'projects.js',
+  'quality.js',
   'team.html',
   'teamapp.js',
   'teamlink.js',
