@@ -2,7 +2,7 @@
 // line charts beside it. It only counts things that really happened, and all of it comes from db.facts (data.js).
 'use strict';
 
-const STAT_GREY = '#8ba0b6';
+const STAT_GREY = '#a0978a';
 // The points around the radar: [key, name, what it counts]
 const STATS = [
   ['turns', 'Turns', 'turns finished'],

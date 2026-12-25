@@ -51,7 +51,7 @@ function bests(list) {
 }
 
 function liftGraph(points) {
-  const W = innerWidth > 700 ? 620 : 350,
+  const W = 350,
     H = 200,
     L = 46,
     R = 14,
@@ -127,7 +127,7 @@ function workoutPanel() {
     day = h('input', { type: 'date', value: draftDay(draft), max: dayKey(), onchange: () => ((draft.day = day.value), save()) }),
     last = draft.editing || draft.sets[draft.sets.length - 1],
     ex = h('input', { value: last ? last.ex : '', placeholder: 'Such as Bench press', autocomplete: 'off' }),
-    kg = h('input', { inputMode: 'decimal', value: last ? last.kg : '', placeholder: '0 for body weight', autocomplete: 'off' }),
+    kg = h('input', { inputMode: 'decimal', value: last ? last.kg : '', placeholder: 'Or 0', autocomplete: 'off' }),
     reps = h('input', { inputMode: 'numeric', value: last ? last.reps : '', placeholder: 'Such as 8', autocomplete: 'off' });
   ex.setAttribute('list', 'lifts');
   // Shows what you did last time for the exercise in the box
@@ -163,11 +163,13 @@ function workoutPanel() {
     say(`Set ${draft.sets.filter(s => s.ex === name).length} of ${name}: ${setText(draft.sets[draft.sets.length - 1])}.`);
   };
   const lastSame = [...list].reverse().find(w => w.split === draft.split) || list[list.length - 1];
-  const now = byLift(draft.sets);
-  const out = [
-    h('h2', null, 'Log a workout'),
+  const today = [
     lifts,
-    h('div', { className: 'form' }, h('label', null, 'Session', split), h('label', null, 'Date', day)),
+    setTable(draft, list, name => {
+      ex.value = name;
+      showLast();
+      kg.focus();
+    }),
     h(
       'form',
       { className: 'weigh sets', onsubmit: add },
@@ -177,59 +179,7 @@ function workoutPanel() {
       h('button', { className: 'solid' }, 'Add set')
     ),
     hint,
-    draft.sets.length
-      ? h(
-          'div',
-          { className: 'draft' },
-          ...Object.entries(now).map(([name, sets]) =>
-            h(
-              'div',
-              { className: 'lift' },
-              h('b', null, name),
-              h(
-                'div',
-                { className: 'set-chips' },
-                ...sets.map(s =>
-                  h(
-                    'span',
-                    { className: 'set-chip' },
-                    h(
-                      'button',
-                      {
-                        className: 'quiet',
-                        'aria-label': `Change ${name} ${setText(s)}`,
-                        onclick: () => {
-                          // Takes the set back into the boxes to change it
-                          draft.sets.splice(draft.sets.indexOf(s), 1);
-                          draft.editing = s;
-                          save();
-                          draw(true);
-                          say(`Change it and tap Add set. ${setText(s)} is in the boxes.`);
-                        }
-                      },
-                      setText(s)
-                    ),
-                    h(
-                      'button',
-                      {
-                        className: 'quiet x',
-                        'aria-label': `Delete ${name} ${setText(s)}`,
-                        onclick: () => {
-                          draft.sets.splice(draft.sets.indexOf(s), 1);
-                          save();
-                          draw(true);
-                        }
-                      },
-                      '×'
-                    )
-                  )
-                )
-              )
-            )
-          ),
-          soft('Tap a set to change it, or × to delete it.')
-        )
-      : soft('Add each set as you go, or tap the wave and say “bench press, 80 kilos for 8”. It keeps your place if you close the app.'),
+    soft(draft.sets.length ? 'Tap a set to change it or take it out.' : 'Or tap the wave and say “bench press, 80 kilos for 8”. It keeps your place if you close the app.'),
     h(
       'div',
       { className: 'row' },
@@ -284,10 +234,13 @@ function workoutPanel() {
           )
         : null
     ),
+    h('div', { className: 'form' }, h('label', null, 'Session', split), h('label', null, 'Date', day)),
     draft.editId ? soft('You are changing a saved workout. Save changes updates it.') : null,
     list.length ? h('p', { className: 'tiny' }, `Last saved ${savedTime(list.reduce((a, w) => (w.at > a.at ? w : a)).at)}`) : null
   ];
 
+  const chart = [],
+    past = [];
   if (list.length) {
     const week = list.filter(w => weekOf(w.day) === weekOf(dayKey())).length,
       best = bests(list),
@@ -307,8 +260,15 @@ function workoutPanel() {
     const points = list
       .filter(w => w.sets.some(s => s.ex === chartLift))
       .map(w => ({ day: w.day, kg: Math.max(...w.sets.filter(s => s.ex === chartLift).map(s => +s.kg)) }));
-    out.push(
-      h('h2', null, 'Progress'),
+    const top = best[chartLift];
+    chart.push(
+      h('div', { className: 'form one' }, h('label', null, 'Heaviest set each workout', pickLift)),
+      h('p', { className: 'big-number' }, ...(top.kg ? [String(oneDp(top.kg)), h('small', null, ' kg')] : [String(top.reps), h('small', null, ' reps')])),
+      liftGraph(points),
+      soft(points.length > 1 ? `From ${points[0].kg} kg to ${points[points.length - 1].kg} kg.` : 'Log this one again to start the line.')
+    );
+    past.push(
+      h('h2', null, 'Workouts'),
       h(
         'div',
         { className: 'facts' },
@@ -316,9 +276,6 @@ function workoutPanel() {
         fact('Week streak', plural(weekStreak(list), 'week'), 'In a row with a workout'),
         fact('All time', plural(list.length, 'workout'), `Since ${longDate(list[0].day)}`)
       ),
-      h('div', { className: 'form one' }, h('label', null, 'Heaviest set each workout', pickLift)),
-      liftGraph(points),
-      soft(points.length > 1 ? `From ${points[0].kg} kg to ${points[points.length - 1].kg} kg.` : 'Log this one again to start the line.'),
       h('h2', null, 'Personal bests'),
       h(
         'div',
@@ -376,5 +333,51 @@ function workoutPanel() {
       )
     );
   }
-  return out.filter(Boolean);
+  if (!chart.length) chart.push(h('h2', null, 'Your lifts'), soft('Save a workout, and the heaviest set of each exercise is drawn here.'));
+  return { today: today.filter(Boolean), chart, past };
+}
+// Today's exercises down the side and the sets across, starting with what you did in the last session like this one
+function setTable(draft, list, use) {
+  const last = [...list].reverse().find(w => w.split === draft.split && w.id !== draft.editId),
+    now = byLift(draft.sets),
+    best = bests(list),
+    names = [...new Set([...(last ? last.sets.map(s => s.ex) : (LIFTS[draft.split] || []).slice(0, 4)), ...Object.keys(now)])],
+    columns = Math.max(3, ...Object.values(now).map(s => s.length)),
+    going = draft.sets.length ? draft.sets[draft.sets.length - 1].ex : names[0],
+    set = s => (+s.kg ? `${oneDp(s.kg)} × ${s.reps}` : `${s.reps} reps`);
+  const table = h(
+    'div',
+    { className: 'set-table' },
+    h('div', { className: 'heads' }, h('span', null, 'Exercise'), ...Array.from({ length: columns }, (_, i) => h('span', null, i + 1)), h('span', null, 'Best')),
+    ...names.map(name =>
+      h(
+        'div',
+        { className: name === going ? 'now' : '' },
+        h('button', { onclick: () => use(name), 'aria-label': `Log ${name}` }, name),
+        ...Array.from({ length: columns }, (_, i) => {
+          const s = (now[name] || [])[i];
+          return s
+            ? h(
+                'button',
+                {
+                  'aria-label': `Change ${name} ${setText(s)}`,
+                  onclick: () => {
+                    // Takes the set back into the boxes to change it
+                    draft.sets.splice(draft.sets.indexOf(s), 1);
+                    draft.editing = s;
+                    save();
+                    draw(true);
+                    say(`${name}, ${setText(s)}, is out of the list and in the boxes. Change it and tap Add set, or leave it out.`);
+                  }
+                },
+                set(s)
+              )
+            : h('span', null, '–');
+        }),
+        h('em', null, best[name] ? set(best[name]) : '')
+      )
+    )
+  );
+  table.style.setProperty('--sets', columns);
+  return table;
 }

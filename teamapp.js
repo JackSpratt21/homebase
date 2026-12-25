@@ -72,8 +72,6 @@ function draw(keep) {
     r = route(),
     old = view.querySelector('.page'),
     top = keep === true && old ? old.scrollTop : 0;
-  if (sky) sky.stop();
-  sky = null;
   view.textContent = '';
   document.body.classList.toggle('in-app', r.page === 'app' || r.page === 'solo');
   PAGES[r.page](view, r.title);

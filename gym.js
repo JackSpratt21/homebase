@@ -91,24 +91,14 @@ function weightGraph(rows, goal) {
   return h('div', null, box, tip);
 }
 
-function gymPanel() {
-  const rows = weightRows(),
-    first = rows[0],
-    last = rows[rows.length - 1],
-    goal = db.settings.goal;
-  const session = h(
-    'section',
-    { className: 'split' },
-    h(
-      'div',
-      null,
-      h('h2', null, SPLIT[db.gym.next]),
-      soft(db.gym.last ? `Last session ${dueAgo(db.gym.last)}` : 'No sessions logged yet')
-    ),
-    h(
+// The Gym page: today's sets, how the lifts are going, and the scales
+function drawGym(view, note) {
+  const next = SPLIT[db.gym.next],
+    log = workoutPanel(),
+    done = h(
       'button',
       {
-        className: 'quiet',
+        className: 'band-button',
         onclick: () => {
           remember();
           say(gymDone());
@@ -116,9 +106,28 @@ function gymPanel() {
         }
       },
       'Mark session done'
-    )
+    );
+  bandPage(
+    view,
+    {
+      picture: tilePicture('gym'),
+      at: '50% 62%',
+      back: backButton('Home', () => go('home')),
+      title: next,
+      under: `${db.gym.last ? `Last session ${dueAgo(db.gym.last)}` : 'No sessions logged yet'}. ${SPLIT[(db.gym.next + 1) % SPLIT.length]} is after this.`,
+      cls: 'gym-page'
+    },
+    done,
+    h('div', { className: 'gym-grid' }, h('section', null, ...log.today), h('section', null, ...log.chart)),
+    h('div', { className: 'gym-grid even' }, h('section', null, ...log.past), h('section', null, ...gymPanel())),
+    h('div', { className: 'gym-notes' }, noteText('Gym', note), h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: () => ((editing = true), draw()) }, 'Edit these notes')), noteFoot('Gym', note))
   );
-
+}
+function gymPanel() {
+  const rows = weightRows(),
+    first = rows[0],
+    last = rows[rows.length - 1],
+    goal = db.settings.goal;
   const kg = h('input', { inputMode: 'decimal', autocomplete: 'off', placeholder: 'Such as 73.4' }),
     day = h('input', { type: 'date', value: dayKey(), max: dayKey() }),
     note = soft('');
@@ -150,7 +159,7 @@ function gymPanel() {
     h('button', { className: 'solid' }, 'Save')
   );
 
-  const out = [session, form, note];
+  const out = [h('h2', null, 'Weigh-in'), form, note];
   if (last) {
     const total = oneDp(last.kg - first.kg),
       fact = (name, value, under) => h('div', null, soft(name), h('b', null, value), soft(under)),
@@ -176,7 +185,7 @@ function gymPanel() {
     }
     out.push(h('div', { className: 'facts' }, ...facts), weightGraph(rows, goal));
     if (!goal)
-      out.push(h('button', { className: 'quiet', onclick: () => go('settings') }, 'Set a goal weight'));
+      out.push(h('button', { className: 'quiet', onclick: () => go('settings', 'You') }, 'Set a goal weight'));
   } else out.push(soft('Save your first weigh-in to start the graph.'));
   if (removedWeight)
     out.push(

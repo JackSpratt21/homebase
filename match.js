@@ -480,7 +480,7 @@ function drawMatch(view, id) {
       match.error ? h('p', { className: 'match-error' }, match.error) : soft('Homebase reads what they ask for, and looks for proof in your projects.'),
       matchForm()
     );
-    if (!keys.gemini) left.append(h('button', { className: 'quiet', onclick: () => go('settings') }, 'Open Settings'));
+    if (!keys.gemini) left.append(h('button', { className: 'quiet', onclick: () => go('settings', 'AI team') }, 'Open Settings'));
     right.append(
       soft('Company careers pages work best. LinkedIn and Indeed often block this, so use a screenshot of the advert for those.'),
       soft('The advert goes to Gemini, then what it asks for goes with your project notes, your Experience note and your module names. Nothing else is sent.')

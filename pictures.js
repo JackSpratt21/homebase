@@ -94,7 +94,7 @@ const ideasText = ideas =>
   `The ideas, by number:\n\n${ideas.map(i => `${i.n}. ${i.title}${i.by ? ` (${i.by})` : ''}: ${i.what}${i.other ? ` Or: ${i.other}` : ''}`).join('\n')}`;
 
 /* ----- Drawing them ----- */
-const HOMEBASE_LOOK = `This is for Homebase, my dashboard on an iPad, so make it look like one of its screens: a near-black background (#05080f), light text (#e3edf7), softer text (#8ba0b6), blue (#7cc4ff), purple (#c3a2ff), green (#8fe0b0) and orange (#ffb454), thin lines and lots of empty space. Along the bottom is a dark bar with "Tap and talk, or type" on the left and small links on the right: My day, AI team, Find, Settings.`;
+const HOMEBASE_LOOK = `This is for Homebase, my dashboard on an iPad, so make it look like one of its screens: a warm near-black background (#1a1815), bone text (#ece6da), softer text (#b0a797), thin lines (#38332c), corners of 4px, and one thing in amber (#e2a65e) with dark writing on it, which is what to do next. There's a real-looking picture down the left or along the top, and the writing is beside it or under it, with lots of empty space. "‹ Home" is at the top left, and a round bone microphone button and the word "More" are at the top right. There's no bar along the bottom.`;
 function drawPrompt(m, idea, other) {
   return `You are a designer who draws in SVG. Draw one picture that shows me what this idea would look like, finished and in use.
 

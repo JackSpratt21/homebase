@@ -654,7 +654,7 @@ function drawVoteStart(page) {
   if (!able.length)
     page.append(
       soft('Add your free Gemini key in Settings on this device first, so the team can answer.'),
-      h('button', { className: 'solid', onclick: () => go('settings') }, 'Open Settings')
+      h('button', { className: 'solid', onclick: () => go('settings', 'AI team') }, 'Open Settings')
     );
   else
     page.append(

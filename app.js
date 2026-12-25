@@ -42,15 +42,12 @@ function todayNote() {
 }
 
 const field = (label, props) => h('label', null, label, h('input', props));
-function drawSettings(view) {
-  const s = db.settings;
-  view.append(
-    h(
-      'div',
-      { className: 'page' },
-      h('button', { className: 'quiet', onclick: () => go('home') }, '‹ Home'),
-      h('h1', null, 'Settings'),
-      soft('Saved on this device only.'),
+// Settings, in groups. The name of the group is in the address, like #settings/AI team
+const SETTINGS = {
+  You: () => {
+    const s = db.settings;
+    return [
+      h('h2', null, 'You'),
       h(
         'form',
         { onsubmit: saveSettings },
@@ -65,34 +62,42 @@ function drawSettings(view) {
         ),
         h('button', { className: 'solid' }, 'Save settings')
       ),
-      brainSettings(),
-      opinionSettings(),
-      syncSettings(),
-      siteSettings(),
-      assistantSettings(),
-      teamAppSettings(),
-      interviewSettings(),
-      nightSettings(),
-      ghostSettings(),
-      rareSettings(),
-      citySettings(),
-      lookSettings(),
-      daylightSettings(),
-      h('h2', null, 'Backup'),
-      soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
+      soft('Saved on this device only.')
+    ];
+  },
+  Voice: () => [assistantSettings()],
+  'Night and morning': () => [nightSettings()],
+  'AI team': () => [brainSettings(), opinionSettings(), interviewSettings(), teamAppSettings()],
+  Publishing: () => [siteSettings()],
+  'Sync and backup': () => [
+    syncSettings(),
+    h('h2', null, 'Backup'),
+    soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
+    h(
+      'div',
+      { className: 'row' },
+      h('button', { className: 'solid', onclick: backup }, 'Save a backup'),
+      h('button', { className: 'quiet', onclick: () => $('restore').click() }, 'Restore a backup'),
+      h('input', { type: 'file', id: 'restore', accept: '.json,application/json', hidden: true, onchange: restore })
+    )
+  ],
+  'For fun': () => [ghostSettings(), rareSettings(), citySettings(), lookSettings()]
+};
+function drawSettings(view, group) {
+  if (document.readyState === 'loading') return addEventListener('DOMContentLoaded', () => draw(), { once: true }); // some of these load after this file
+  const now = Object.hasOwn(SETTINGS, group) ? group : 'You';
+  view.append(
+    h(
+      'div',
+      { className: 'settings-page' },
       h(
-        'div',
-        { className: 'row' },
-        h('button', { className: 'solid', onclick: backup }, 'Save a backup'),
-        h('button', { className: 'quiet', onclick: () => $('restore').click() }, 'Restore a backup'),
-        h('input', {
-          type: 'file',
-          id: 'restore',
-          accept: '.json,application/json',
-          hidden: true,
-          onchange: restore
-        })
-      )
+        'nav',
+        { 'aria-label': 'Settings' },
+        backButton('Home', () => go('home')),
+        h('h1', null, 'Settings'),
+        ...Object.keys(SETTINGS).map(x => h('button', { className: x === now ? 'on' : '', 'aria-current': x === now ? 'page' : 'false', onclick: () => go('settings', x) }, x))
+      ),
+      h('div', { className: 'page' }, ...SETTINGS[now]())
     )
   );
 }
@@ -205,7 +210,8 @@ function drawClock() {
     $('clock').textContent = now;
     $('date').textContent = `${DAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
   }
-  $('smallClock').textContent = $('clock') ? '' : now;
+  $('smallClock').textContent = now;
+  $('photoCredit').hidden = route().page !== 'home';
 }
 const skyName = c =>
   c === 0
@@ -268,10 +274,12 @@ function drawTimer() {
     say('Time is up. Take five minutes.');
     speak('Time is up. Take five minutes.');
   }
-  $('timer').textContent = timerEnd ? `Stop ${Math.floor(left / 60)}:${pad(left % 60)}` : 'Focus 25';
+  const time = `${Math.floor(left / 60)}:${pad(left % 60)}`;
+  $('timer').textContent = timerEnd ? `Stop ${time}` : 'Focus 25';
+  $('more').textContent = timerEnd ? time : 'More'; // always in sight while it's counting
 }
 
-// Lights the dots up from the middle out while the day is read aloud
+// Reads the day out
 function morning() {
   const text = briefing();
   speak(text); // straight away, while it still counts as your tap, or the iPad stays silent
@@ -279,20 +287,7 @@ function morning() {
   db.lastMorning = dayKey();
   save();
   if (route().page !== 'home') go('home');
-  if (lookReady() || isWide()) return setTimeout(() => say(text), 60); // only the orbit has dots to light up
-  const light = () => {
-    if (!sky || route().page !== 'home') return setTimeout(light, 50);
-    say(text);
-    sky.items
-      .slice()
-      .sort((a, b) => !!b.first - !!a.first || a.ring - b.ring)
-      .forEach((item, i) => {
-        const dot = sky.dots.get(item.key || item.title);
-        dot.classList.add('asleep');
-        setTimeout(() => dot.classList.remove('asleep'), 500 + i * 320);
-      });
-  };
-  setTimeout(light, 60);
+  setTimeout(() => say(text), 60);
 }
 
 const PAGES = {
@@ -325,11 +320,9 @@ function draw(keep) {
     r = route(),
     old = view.querySelector('.page'),
     top = keep === true && old ? old.scrollTop : 0;
-  if (sky) sky.stop();
-  sky = null;
   view.textContent = '';
   document.body.className = document.body.className.replace(/\blook\S*/g, '').trim();
-  document.body.classList.remove('daylight', 'bright');
+  document.body.classList.remove('paper');
   document.body.classList.toggle(
     'in-app',
     r.page === 'app' || r.page === 'solo' || (r.page === 'demo' && !!db.notes[r.title])
@@ -379,8 +372,6 @@ $('ask').onsubmit = e => {
 };
 $('timer').onclick = () => (timerEnd ? stopTimer() : startTimer(25));
 $('day').onclick = morning;
-$('toTeam').onclick = () => go('office');
-$('toGames').onclick = () => go('games');
 $('toFind').onclick = () => go('find');
 $('hoover').onclick = () => say(runHoover());
 $('toSettings').onclick = () => go('settings');
@@ -403,7 +394,7 @@ loadWeather();
 tidyKeys();
 say(
   greeting() +
-    (db.lastMorning !== dayKey() && new Date().getHours() < 12 ? '. Tap My day to hear what is on.' : '.')
+    (db.lastMorning !== dayKey() && new Date().getHours() < 12 ? '. Tap More, then My day, to hear what is on.' : '.')
 );
 if ('serviceWorker' in navigator && location.protocol === 'https:')
   navigator.serviceWorker.register('sw.js').catch(() => {});

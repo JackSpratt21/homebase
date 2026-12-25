@@ -106,11 +106,11 @@ const ASK = '\n\n## Explain it out loud\n';
 const STARTER = {
   'Start here': [
     'Life',
-    `Everything here is a note, and every note can have its own orbit.
+    `Everything here is a note, and every note can have notes of its own.
 
 ## How it works
-- Closer to the middle means it is due sooner.
-- Tap a dot to go inside it. A module holds its tasks, lectures and links.
+- The picture in orange on the home screen is what needs you first.
+- Tap a module or a project to see what is left to do, its notes and its links.
 - A line starting with \`- [ ]\` is a task. Add \`@2027-01-11\` to give it a due date.
 - Put a title in double square brackets to link to it, like [[Study plan]].
 
@@ -468,6 +468,12 @@ function upgrade(saved) {
     }
     d.version = 7;
   }
+  // The home screen used to be dots on rings
+  if (d.notes['Start here'])
+    d.notes['Start here'].text = d.notes['Start here'].text
+      .replace('every note can have its own orbit', 'every note can have notes of its own')
+      .replace('Closer to the middle means it is due sooner.', 'The picture in orange on the home screen is what needs you first.')
+      .replace('Tap a dot to go inside it. A module holds its tasks, lectures and links.', 'Tap a module or a project to see what is left to do, its notes and its links.');
   d.version = Math.max(d.version, 8); // meetings, jobs and votes have ids
   return giveIds(joinTeam(d));
 }

@@ -7,109 +7,111 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Homebase" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#05080f" />
+    <meta name="theme-color" content="#1a1815" />
     <title>Homebase</title>
     <link rel="manifest" href="manifest.json" />
     <link rel="apple-touch-icon" href="icon.png" />
     <link rel="icon" href="icon.png" />
-    <link rel="stylesheet" href="style.css?v=81" />
+    <link rel="stylesheet" href="style.css?v=82" />
+    <link rel="stylesheet" href="house.css?v=82" />
   </head>
   <body>
     <main id="view"></main>
     <section id="strip" aria-label="House radio" hidden></section>
-    <footer class="dock">
-      <div class="talk">
-        <p id="reply" aria-live="polite"></p>
-        <div id="offer"></div>
-        <form id="ask">
-          <button type="button" id="mic" aria-label="Talk">
-            <svg viewBox="0 0 34 26" aria-hidden="true">
-              <path d="M2 11v4M8 7v12M14 2v22M20 6v14M26 9v8M32 12v2" />
-            </svg>
-          </button>
-          <input
-            id="command"
-            aria-label="Tell Homebase what to do"
-            placeholder="Tap and talk, or type"
-            autocomplete="off"
-            autocapitalize="off"
-          />
-          <button type="button" id="wake"></button>
-        </form>
-      </div>
+    <div class="helm">
+      <button type="button" id="mic" aria-label="Talk">
+        <svg viewBox="0 0 34 26" aria-hidden="true">
+          <path d="M2 11v4M8 7v12M14 2v22M20 6v14M26 9v8M32 12v2" />
+        </svg>
+      </button>
+      <button type="button" id="more" aria-expanded="false" aria-controls="panel">More</button>
+    </div>
+    <section id="panel" aria-label="More" hidden>
+      <form id="ask">
+        <input
+          id="command"
+          aria-label="Tell Homebase what to do"
+          placeholder="Tell Homebase what to do"
+          autocomplete="off"
+          autocapitalize="off"
+        />
+        <button class="solid">Go</button>
+      </form>
+      <button type="button" id="wake"></button>
       <div class="tools">
         <button id="day">My day</button>
-        <button id="toTeam">AI team</button>
         <button id="toFind">Find</button>
         <button id="timer">Focus 25</button>
-        <button id="toGames">Games</button>
         <button id="hoover">Hoover</button>
         <button id="toSettings">Settings</button>
-        <span id="smallClock"></span>
       </div>
-    </footer>
+      <p><span id="smallClock"></span> <a id="photoCredit" target="_blank" rel="noopener"></a></p>
+    </section>
+    <div id="words" hidden>
+      <p id="reply" aria-live="polite"></p>
+      <div id="offer"></div>
+    </div>
     <!-- Change the number when the files change, so browsers load the new ones -->
-    <script src="summaries.js?v=81"></script>
-    <script src="store.js?v=81"></script>
-    <script src="notes.js?v=81"></script>
-    <script src="router.js?v=81"></script>
-    <script src="assistant.js?v=81"></script>
-    <script src="orbit.js?v=81"></script>
-    <script src="pages.js?v=81"></script>
-    <script src="brains.js?v=81"></script>
-    <script src="teamlink.js?v=81"></script>
-    <script src="gym.js?v=81"></script>
-    <script src="workout.js?v=81"></script>
-    <script src="sets.js?v=81"></script>
-    <script src="horse.js?v=81"></script>
-    <script src="apps.js?v=81"></script>
-    <script src="demo.js?v=81"></script>
-    <script src="sick.js?v=81"></script>
-    <script src="match.js?v=81"></script>
-    <script src="redesign.js?v=81"></script>
-    <script src="bones.js?v=81"></script>
-    <script src="dig.js?v=81"></script>
-    <script src="team.js?v=81"></script>
-    <script src="projects.js?v=81"></script>
-    <script src="quality.js?v=81"></script>
-    <script src="delivery.js?v=81"></script>
-    <script src="gallery.js?v=81"></script>
-    <script src="folder.js?v=81"></script>
-    <script src="learn.js?v=81"></script>
-    <script src="discover.js?v=81"></script>
-    <script src="helpers.js?v=81"></script>
-    <script src="pictures.js?v=81"></script>
-    <script src="office.js?v=81"></script>
-    <script src="hq.js?v=81"></script>
-    <script src="command.js?v=81"></script>
-    <script src="call.js?v=81"></script>
-    <script src="interview.js?v=81"></script>
-    <script src="stranger.js?v=81"></script>
-    <script src="notetaker.js?v=81"></script>
-    <script src="memory.js?v=81"></script>
-    <script src="vote.js?v=81"></script>
-    <script src="bets.js?v=81"></script>
-    <script src="data.js?v=81"></script>
-    <script src="stats.js?v=81"></script>
-    <script src="numbers.js?v=81"></script>
-    <script src="sync.js?v=81"></script>
-    <script src="radio.js?v=81"></script>
-    <script src="tour.js?v=81"></script>
-    <script src="jar.js?v=81"></script>
-    <script src="daylight.js?v=81"></script>
-    <script src="views.js?v=81"></script>
-    <script src="homeview.js?v=81"></script>
-    <script src="window.js?v=81"></script>
-    <script src="games.js?v=81"></script>
-    <script src="lookup.js?v=81"></script>
-    <script src="voice.js?v=81"></script>
-    <script src="app.js?v=81"></script>
-    <script src="night.js?v=81"></script>
-    <script src="ghost.js?v=81"></script>
-    <script src="rare.js?v=81"></script>
-    <script src="cityart.js?v=81"></script>
-    <script src="creatures.js?v=81"></script>
-    <script src="city.js?v=81"></script>
-    <script src="iceberg.js?v=81"></script>
+    <script src="summaries.js?v=82"></script>
+    <script src="store.js?v=82"></script>
+    <script src="notes.js?v=82"></script>
+    <script src="router.js?v=82"></script>
+    <script src="assistant.js?v=82"></script>
+    <script src="house.js?v=82"></script>
+    <script src="pages.js?v=82"></script>
+    <script src="brains.js?v=82"></script>
+    <script src="teamlink.js?v=82"></script>
+    <script src="gym.js?v=82"></script>
+    <script src="workout.js?v=82"></script>
+    <script src="sets.js?v=82"></script>
+    <script src="horse.js?v=82"></script>
+    <script src="apps.js?v=82"></script>
+    <script src="demo.js?v=82"></script>
+    <script src="sick.js?v=82"></script>
+    <script src="match.js?v=82"></script>
+    <script src="redesign.js?v=82"></script>
+    <script src="bones.js?v=82"></script>
+    <script src="dig.js?v=82"></script>
+    <script src="team.js?v=82"></script>
+    <script src="projects.js?v=82"></script>
+    <script src="quality.js?v=82"></script>
+    <script src="delivery.js?v=82"></script>
+    <script src="gallery.js?v=82"></script>
+    <script src="folder.js?v=82"></script>
+    <script src="learn.js?v=82"></script>
+    <script src="discover.js?v=82"></script>
+    <script src="helpers.js?v=82"></script>
+    <script src="pictures.js?v=82"></script>
+    <script src="office.js?v=82"></script>
+    <script src="hq.js?v=82"></script>
+    <script src="command.js?v=82"></script>
+    <script src="call.js?v=82"></script>
+    <script src="interview.js?v=82"></script>
+    <script src="stranger.js?v=82"></script>
+    <script src="notetaker.js?v=82"></script>
+    <script src="memory.js?v=82"></script>
+    <script src="vote.js?v=82"></script>
+    <script src="bets.js?v=82"></script>
+    <script src="data.js?v=82"></script>
+    <script src="stats.js?v=82"></script>
+    <script src="numbers.js?v=82"></script>
+    <script src="sync.js?v=82"></script>
+    <script src="radio.js?v=82"></script>
+    <script src="tour.js?v=82"></script>
+    <script src="jar.js?v=82"></script>
+    <script src="views.js?v=82"></script>
+    <script src="homeview.js?v=82"></script>
+    <script src="window.js?v=82"></script>
+    <script src="games.js?v=82"></script>
+    <script src="lookup.js?v=82"></script>
+    <script src="voice.js?v=82"></script>
+    <script src="app.js?v=82"></script>
+    <script src="night.js?v=82"></script>
+    <script src="ghost.js?v=82"></script>
+    <script src="rare.js?v=82"></script>
+    <script src="cityart.js?v=82"></script>
+    <script src="creatures.js?v=82"></script>
+    <script src="city.js?v=82"></script>
+    <script src="iceberg.js?v=82"></script>
   </body>
 </html>

@@ -95,7 +95,7 @@ function drawWake() {
           : { hear: 'Listening to you', think: 'Thinking', talk: 'Talking' }[mode] || 'Say Hey Homebase';
 }
 function noMic(why) {
-  say(why || "I couldn't use the microphone. Tap the box and use the keyboard's mic key instead.");
+  say(why || "I couldn't use the microphone. Tap More, then the box, and use the keyboard's mic key instead.");
 }
 
 /* ----- The microphone ----- */
