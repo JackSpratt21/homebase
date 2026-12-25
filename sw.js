@@ -60,6 +60,7 @@ const FILES = [
   'jar.js',
   'views.js',
   'homeview.js',
+  'home/room.webp',
   'window.js',
   'games.js',
   'app.js',

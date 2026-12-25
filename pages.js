@@ -214,7 +214,7 @@ function drawHome(view) {
   if (lookReady()) return drawLook(view);
   const { first, scene } = homeScene(),
     done = db.gym.last === dayKey();
-  if (isWide()) return drawHomeView(view, first);
+  if (isWide()) return drawHomeView(view);
   const box = shell(
     view,
     h('div', { className: 'corner tl' }, h('b', { id: 'date' }), h('span', { id: 'weather' })),
