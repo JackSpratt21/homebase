@@ -38,20 +38,31 @@ function jobFact(j, old) {
     day: j.day,
     end: over ? dayOfTime(lastMoved(j) || fromKey(j.day)) : '',
     state: j.stage === 'dropped' ? 'dropped' : over ? 'done' : 'open',
-    // [day, who really wrote it, how, seconds]. How: 0 the AI it was meant for, 1 a stand-in, 2 copied over by hand
+    // [day, which AI wrote it, how, seconds, who on the team, words, 1 if it was a fix].
+    // How: 0 the AI it was meant for, 1 a stand-in, 2 copied over by hand
     turns: j.steps
       .filter(s => s.out && !s.outside)
-      .map(s => [turnDay(j, s), (s.by || s.ai).split(', for ')[0], !s.by ? 2 : s.by.includes(', for ') ? 1 : 0, Math.round((s.took || 0) / 1000)]),
+      .map(s => [turnDay(j, s), (s.by || s.ai).split(', for ')[0], !s.by ? 2 : s.by.includes(', for ') ? 1 : 0, Math.round((s.took || 0) / 1000), s.temp ? '' : s.kind ? 'Boss' : s.agent, countWords(s.out), s.fix ? 1 : 0]),
     tests: keepRows(old && old.tests, (j.tests || []).filter(t => t.at).map(t => [t.at, t.problems.length])),
     fixes: keepRows(old && old.fixes, (j.log || []).filter(l => l.text.startsWith('Tester sent it back')).map(l => [l.at]))
   };
 }
+const countWords = text => (String(text).match(/\S+/g) || []).length;
 function meetingFact(m, old) {
+  // Who spoke: { role: [times, how many of those were second opinions] }
+  const who = {};
+  for (const t of m.turns) {
+    if (t.me || t.ideas || !t.name) continue;
+    const n = (who[t.name] = who[t.name] || [0, 0]);
+    n[0]++;
+    if (t.second) n[1]++;
+  }
   return {
     id: 'm' + idOf(m),
     kind: m.kind === 'debrief' ? 'debrief' : m.call ? 'call' : 'meeting',
     day: m.day,
-    drew: Math.max((old && old.drew) || 0, m.turns.flatMap(t => t.ideas || []).length)
+    drew: Math.max((old && old.drew) || 0, m.turns.flatMap(t => t.ideas || []).length),
+    who
   };
 }
 // Safe to run any time: the same thing always makes the same fact, on every device
@@ -69,7 +80,7 @@ function keepFacts() {
   for (const m of everyMeeting()) if (worthKeeping(m)) keep(meetingFact(m, had.get('m' + idOf(m))));
   // Only a short memory is left of older ones, and it doesn't say if it was a call
   for (const x of db.memory || []) if (!had.has('m' + x.id)) keep({ id: 'm' + x.id, kind: x.debrief ? 'debrief' : 'meeting', day: x.day, drew: 0 });
-  for (const v of db.votes || []) if (v.id && Object.keys(v.answers || {}).length) keep({ id: 'v' + v.id, kind: 'vote', day: v.day });
+  for (const v of db.votes || []) if (v.id && Object.keys(v.answers || {}).length) keep({ id: 'v' + v.id, kind: 'vote', day: v.day, got: v.counted ? countUp(v).count : {} });
   for (const r of (db.bets && db.bets.rounds) || []) if (r.done) keep({ id: 'b' + r.week, kind: 'bet', day: r.done, score: Object.fromEntries(r.people.map(p => [p.name, scoreOf(r, p)])) });
   if (!changed) return;
   db.facts = [...had.values()].sort((a, b) => b.day.localeCompare(a.day) || b.id.localeCompare(a.id)).slice(0, FACTS_KEPT);
@@ -328,6 +339,7 @@ function drawData(view, key) {
     all = dataMeasures().map(m => ({ m, now: measureNow(m, spans) })),
     one = all.find(x => x.m.key === key),
     paint = [];
+  if (key.startsWith('who/')) return drawPersonData(view, key.slice(4));
   if (one) return drawBigChart(view, one, all, spans);
   const live = all.filter(x => x.now.any),
     quiet = all.filter(x => !x.now.any);
@@ -343,6 +355,7 @@ function drawData(view, key) {
     { className: 'page hq-page dc' },
     officeTop('data'),
     h('div', { className: 'dc-head' }, h('h1', null, 'Data centre'), rangeButtons()),
+    peopleRow(),
     live.length ? h('div', { className: 'dc-wall' }, ...live.map(tile)) : soft('Nothing to chart in these dates yet.'),
     quiet.length
       ? h('div', { className: 'dc-quiet' }, h('h2', null, live.length ? 'Nothing in these dates' : 'What will be here'), ...quiet.map(({ m, now }) => h('p', null, h('b', null, m.name), ' ', h('span', { className: 'soft' }, now.ever ? 'Pick more dates to see it' : m.empty))))
@@ -445,7 +458,7 @@ function drawBigChart(view, { m, now }, all, spans) {
 
 // "open the data centre", "team charts"
 function dataCommand(l) {
-  if (!/^(?:(?:open|show|go to|see)(?: me)? )?(?:the |my )?(?:(?:ai )?team(?:'s|s)? )?(?:data ?cent(?:re|er)|charts|graphs)$/.test(l)) return null;
+  if (!/^(?:(?:open|show|go to|see)(?: me)? )?(?:the |my )?(?:(?:ai )?team(?:'s|s)? )?(?:data ?cent(?:re|er)|charts|graphs)$/.test(l)) return statsCommand(l);
   goData('');
   return '';
 }

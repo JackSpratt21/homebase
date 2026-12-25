@@ -629,6 +629,7 @@ function drawPerson(view, role) {
             )
           : h('p', { className: 'doing' }, h('b', null, { booked: 'Next up', out: 'Out of messages today' }[availability(a).is] || 'Free right now'), availability(a).about ? h('i', null, availability(a).about) : null),
         a === VISUALISER ? null : personFacts(a),
+        personStats(a),
         a === VISUALISER ? null : h('h2', null, 'Past work'),
         a === VISUALISER
           ? null
