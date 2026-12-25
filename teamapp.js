@@ -1,6 +1,6 @@
 // The AI team as an app of its own (team.html). It does what app.js does for Homebase:
-// draws each page and handles taps. Meetings, votes, projects and settings are kept apart from
-// Homebase's, so nothing done here changes anything there.
+// draws each page and handles taps. It's the same team as in Homebase: the people, meetings, votes,
+// memory and projects are shared (sync.js). Settings and saved notes are its own.
 'use strict';
 
 let editing = false; // the note you're writing in
@@ -179,7 +179,7 @@ function drawSettings(view) {
       'div',
       { className: 'page' },
       h('h1', null, 'Settings'),
-      soft("The team's own app. Nothing here changes Homebase."),
+      soft("The team's own app. It's the same team, meetings, votes and projects as in Homebase. Saved notes and these settings are only here."),
       h(
         'form',
         {
@@ -264,7 +264,7 @@ $('ring').onclick = startCall;
 // Called by sync.js when another device changed something. Never over something half typed.
 function teamSynced() {
   const typed = [...document.querySelectorAll('#view textarea')].some(x => x.value);
-  if (!meetingBusy && !running && !voting && !typed && ['office', 'saved', 'note'].includes(route().page)) draw(true);
+  if (!meetingBusy && !running && !voting && !typed && !editingAgent && ['office', 'team', 'saved', 'note'].includes(route().page)) draw(true);
 }
 
 window.onhashchange = () => {

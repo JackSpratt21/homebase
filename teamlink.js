@@ -68,7 +68,7 @@ function teamAppSettings() {
     null,
     h('h2', null, "The AI team's own app"),
     soft(
-      'The same people in an app by themselves, with their own meetings, votes and projects. Open the link in Safari and add it to the home screen, then paste the setup code in its Settings.'
+      'The same team in an app by itself, with the same meetings, votes and projects. On an iPad they reach each other through sync, so turn that on first. Open the link in Safari and add it to the home screen, then paste the setup code in its Settings.'
     ),
     h(
       'div',

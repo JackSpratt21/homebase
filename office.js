@@ -392,16 +392,11 @@ function startRound(m, people) {
 function toJob(m) {
   const sum = [...m.turns].reverse().find(t => t.name === 'Boss' && !t.second),
     mine = m.turns.filter(t => t.me).slice(1).map(t => '- ' + t.text);
-  db.jobDraft =
+  draftJob(
     `${m.kind === 'debrief' ? 'Next week, from our debrief' : m.topic}\n\nWhat we agreed in the team meeting:\n${sum ? sum.text : m.turns.filter(t => !t.me).map(t => `${t.who}: ${t.text}`).join('\n')}` +
-    (mine.length ? `\n\nWhat I added:\n${mine.join('\n')}` : '');
-  save();
-  if (db.job) {
-    go('team');
-    return say('The plan is ready for your next job. Finish or delete the current job first, then it will be in the box.');
-  }
-  go('team');
-  say('Here is the plan from the meeting. Check it, pick what it should be, then give it to the boss.');
+    (mine.length ? `\n\nWhat I added:\n${mine.join('\n')}` : ''),
+    'Here is the plan from the meeting. Check it, pick what it should be, then give it to the boss.'
+  );
 }
 function endMeeting() {
   stopReading();
@@ -450,7 +445,13 @@ function desk(agent, m, pick) {
 // The way from the office to the page where you give the boss a project
 const jobButtonText = () =>
   !db.job
-    ? 'Give the boss a project ›'
+    ? openProjects().length
+      ? `Your projects, ${openProjects().length} open ›`
+      : 'Give the boss a project ›'
+    : isHeld(db.job)
+      ? waitsForMe(db.job) && !db.job.stage
+        ? 'The plan is waiting for your yes ›'
+        : 'Your projects ›'
     : !currentStep()
       ? 'See the finished project ›'
       : running

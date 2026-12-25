@@ -623,10 +623,10 @@ function drawVote(view, id) {
               {
                 className: 'quiet',
                 onclick: () => {
-                  db.jobDraft = `${v.question}\n\nThe answer the team voted for:\n${best.text}`;
-                  save();
-                  go('team');
-                  say(db.job ? 'The plan is ready for your next job. Finish or delete the current job first, then it will be in the box.' : 'Here is the winning answer. Check it, then give it to the boss.');
+                  draftJob(
+                    `${v.question}\n\nThe answer the team voted for:\n${best.text}`,
+                    'Here is the winning answer. Check it, then give it to the boss.'
+                  );
                 }
               },
               'Make this a team job'

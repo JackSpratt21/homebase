@@ -98,17 +98,18 @@ function workBefore(step) {
     : '';
 }
 function messageFor(step) {
-  const { goal } = db.job;
+  const { goal } = db.job,
+    past = rememberedFor(goal);
   if (step.kind === 'plan') {
     const list = db.agents.map(a => `${a.name} (${a.ai}): ${a.brief}`).join('\n');
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found.\n\n${houseRules(db.job)}\n\nReply in plain text with one numbered line per agent and nothing else, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found`;
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed.\n\n${houseRules(db.job)}\n\nReply in plain text. ${BRIEF_RULES}\n\nThen one numbered line per agent and nothing else, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found`;
   }
   if (step.kind === 'review') {
     const page = step.ask && jobPage(db.job).html; // the keys are never in here
     const work = page ? `\n\nThe page as it is now:\n\n\`\`\`html\n${page}\n\`\`\`` : workBefore(step);
-    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'}\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. Then, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
+    return `You are the boss of a team made of different AIs. ${db.boss.brief}\n\nThe job: ${goal}${step.ask ? '' : past}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'}\n\n${houseRules(db.job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. Then, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.\n\n${TEXT_ONLY}`;
   }
-  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}\n\nThe whole job: ${goal}\n\nThe boss wants you to: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
+  return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}\n\nThe whole job: ${goal}${past}\n\nThe boss wants you to: ${step.task}${workBefore(step)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${houseRules(db.job)}\n\n${TEXT_ONLY}`;
 }
 
 // Reads lines like "2. Coder: make the page" out of the boss's answer
@@ -173,7 +174,25 @@ function drawTeam(view) {
     margin: [40, 0, 0, 0]
   });
   panel.append(
-    ...(editingAgent ? agentForm(editingAgent) : !db.job ? newJob() : step ? turn(active) : finished())
+    ...(editingAgent
+      ? agentForm(editingAgent)
+      : !db.job
+        ? newJob()
+        : [
+            h(
+              'button',
+              {
+                className: 'quiet',
+                onclick: () => {
+                  parkJob();
+                  draw();
+                }
+              },
+              '‹ All projects'
+            ),
+            ...(db.job.stage ? stoppedPanel() : waitsForMe(db.job) ? launchPanel() : step ? turn(active) : finished()),
+            projectTools()
+          ])
   );
 }
 function edit(agent) {
@@ -197,6 +216,8 @@ function newJob() {
     }
     db.jobDraft = '';
     db.job = {
+      id: noteKey(),
+      at: Date.now(),
       goal: goal.value.trim(),
       type: type.value,
       day: dayKey(),
@@ -213,30 +234,17 @@ function newJob() {
     h('div', { className: 'form one' }, h('label', null, 'What should it be?', type)),
     suits,
     h('button', { className: 'solid', onclick: start }, 'Give it to the boss'),
-    ...(db.jobs.length
-      ? [
-          h('h2', null, 'Earlier jobs'),
-          ...db.jobs.slice(0, 5).map(j =>
-            h(
-              'button',
-              {
-                className: 'past',
-                onclick: () => {
-                  db.job = j;
-                  save();
-                  draw();
-                }
-              },
-              j.goal
-            )
-          )
-        ]
-      : [])
+    ...projectList()
   ];
 }
 // Saves an answer and moves on. Returns false if the boss's plan could not be read.
 function accept(step, text, by) {
-  const { steps } = db.job;
+  const job = db.job,
+    { steps } = job;
+  // Syncing can swap the job for a new copy while somebody is writing, so the turn is found again
+  if (!steps.includes(step))
+    step = steps.find(s => !s.out && s.agent === step.agent && s.kind === step.kind && s.task === step.task && s.ask === step.ask);
+  if (!step) return true; // another device has done it
   if (step.kind === 'plan') {
     const tasks = readPlan(text);
     if (!tasks.length) return false;
@@ -247,9 +255,12 @@ function accept(step, text, by) {
       out: '',
       round: tasks[tasks.length - 1].round + 1
     });
+    // A big one waits for my yes. A small one just starts
+    job.launch = { brief: readBrief(text), ok: tasks.length < ASK_FIRST };
   }
   step.out = text;
   if (by) step.by = by;
+  logJob(job, step.kind === 'plan' ? `${step.agent} made the plan` : `${step.agent} finished: ${step.task || step.ask || 'putting it together'}`);
   save();
   return true;
 }
@@ -257,9 +268,10 @@ function accept(step, text, by) {
 // Runs every turn the connected AI can do, then stops at the first one that needs another AI.
 // Agents in the same round are asked at the same time.
 let running = null;
-const myTurns = () => currentSteps().filter(s => doesItself(s.ai));
+const myTurns = () => (db.job && isHeld(db.job) ? [] : currentSteps()).filter(s => doesItself(s.ai));
 async function runTeam() {
-  const job = db.job,
+  const id = db.job.id,
+    here = () => db.job && db.job.id === id, // syncing can swap it for a new copy
     me = new AbortController();
   running = me;
   const show = () => {
@@ -274,18 +286,23 @@ async function runTeam() {
       const results = await Promise.allSettled(
         now.map(async step => {
           const text = await ask(messageFor(step), me.signal, step.ai);
-          if (db.job !== job) return;
+          if (!here()) return;
           if (!text) throw new Error(`${step.agent} sent back nothing. Try again.`);
           if (!accept(step, text, answeredBy(step.ai)) && ++tries > 1)
             throw new Error('The boss did not give a clear plan. Try wording the job differently.');
         })
       );
-      if (db.job !== job) return;
+      if (!here() || running !== me) return;
       const failed = results.find(r => r.status === 'rejected');
       if (failed) throw failed.reason;
     }
     running = null;
     show();
+    if (waitsForMe(db.job)) {
+      say('The plan is ready. Have a look, then start the work.');
+      if (route().page !== 'team') speak('The plan is ready, and waiting for your yes.');
+      return;
+    }
     const left = currentSteps();
     if (left.length) {
       const text = whoIsNext(left);
@@ -297,7 +314,7 @@ async function runTeam() {
     if (route().page !== 'team') speak('Your team has finished the job.');
   } catch (e) {
     if (running === me) running = null;
-    if (db.job !== job || !currentStep()) return; // deleted or finished while it was working
+    if (!here() || !currentStep()) return; // deleted or finished while it was working
     show();
     say(
       e.name === 'AbortError'
@@ -346,6 +363,7 @@ const whoIsNext = steps =>
 function carryOn() {
   draw();
   const now = currentSteps();
+  if (db.job && isHeld(db.job)) return say('The plan is ready. Have a look, then start the work.');
   say(now.length ? whoIsNext(now) : 'The job is finished.');
   if (!running && myTurns().length) runTeam();
 }
@@ -422,6 +440,7 @@ function agentTurn(step, several, auto) {
               className: 'quiet',
               onclick: () => {
                 step.skipped = true;
+                logJob(db.job, `You skipped ${step.agent}`);
                 save();
                 carryOn();
               }
@@ -510,6 +529,7 @@ function turn(active) {
 function finishNow() {
   for (const s of db.job.steps) if (!s.out) s.skipped = true;
   stopTeam();
+  logJob(db.job, 'You finished it early');
   save();
   draw();
   say('Finished with the answers so far. Save it, or start a new job.');
@@ -526,6 +546,7 @@ function dropJob() {
 function askBoss(ask) {
   const last = Math.max(...db.job.steps.map(roundOf));
   db.job.steps.push({ agent: 'Boss', ai: aiFor(db.boss), kind: 'review', ask, out: '', round: last + 1 });
+  logJob(db.job, `You asked for a change: ${ask}`);
   save();
   carryOn();
 }
@@ -534,18 +555,13 @@ function finished() {
     parts = job.steps.filter(s => s.out && s.kind !== 'plan').reverse(),
     page = jobPage(job),
     boss = parts.find(s => s.kind === 'review');
-  const keep = () => {
-    db.jobs = [job, ...db.jobs.filter(j => j.goal !== job.goal)].slice(0, 20);
-    db.job = null;
-    save();
-  };
   const toNote = () => {
     const name = cleanTitle(firstUpper(job.goal)).slice(0, 50).trim(),
       old = findNote(name);
     const text = page.html
       ? `${boss ? verdictOf(boss.out) : job.goal}`
       : parts.map(s => `## ${s.agent}\n${s.out}`).join('\n\n');
-    keep();
+    parkJob();
     if (old && db.notes[old].app && page.html) {
       db.notes[old].text = text;
       db.notes[old].app = page.html;
@@ -582,11 +598,11 @@ function finished() {
       {
         className: 'quiet',
         onclick: () => {
-          keep();
+          parkJob();
           draw();
         }
       },
-      'New job'
+      'New project'
     )
   );
   const change = h('textarea', { rows: 3, placeholder: 'What should be different?' });
