@@ -261,7 +261,12 @@ function drawCommand(view) {
       ...ready.slice(0, 5).map(j => h('div', { className: 'cc-row' }, h('button', { className: 'cc-name', onclick: () => openProject(j.id) }, h('b', null, projectName(j, 60)), h('span', { className: 'soft' }, 'Every turn is done')), h('div', null, healthTag(j), progress(j)), h('p', { className: 'soft' }, healthOf(j).why || 'Press Finish Project to check it and put it in the portfolio.'))),
       see.length ? h('h2', null, `What ${nameOfRole('Systems architect')} noticed`) : null,
       ...see.slice(0, 6).map(x => h('button', { className: 'noticed', onclick: () => openProject(x.job.id) }, h('span', null, x.kind), h('b', null, x.text), h('i', null, x.id.startsWith('again') ? '' : projectName(x.job, 50)))),
-      h('button', { className: 'quiet', onclick: () => go('office', 'doing') }, 'How the team is doing, and what it has learned ›'),
+      h(
+        'div',
+        { className: 'cc-links' },
+        h('button', { className: 'hq-button', onclick: () => go('office', 'doing') }, 'How the team is doing'),
+        h('button', { className: 'hq-button', onclick: () => go('office', 'ideas') }, `Ideas and research${proposalsIn('new').length ? `, ${proposalsIn('new').length} waiting` : ''}`)
+      ),
       h('h2', null, 'Who is free'),
       h(
         'div',

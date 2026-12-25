@@ -28,6 +28,7 @@ const FILES = [
   'quality.js',
   'delivery.js',
   'learn.js',
+  'discover.js',
   'team.html',
   'teamapp.js',
   'teamlink.js',

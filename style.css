@@ -7023,3 +7023,35 @@ body.night .hv-shade {
     padding: 0 12px;
   }
 }
+
+/* ----- Ideas and research (discover.js) ----- */
+.cc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 24px 0 8px;
+}
+.scouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 18px 24px;
+  margin: 14px 0;
+}
+.scouts p {
+  margin: 8px 0 0;
+}
+.proposal .thumb {
+  width: 100%;
+  max-width: 420px;
+  height: auto;
+  aspect-ratio: 8 / 5;
+  margin: 8px 0;
+}
+.proposal .thumb iframe {
+  width: 400%;
+  height: 400%;
+  transform: scale(0.25);
+}
+.proposal a {
+  overflow-wrap: anywhere;
+}
