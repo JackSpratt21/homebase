@@ -7106,6 +7106,116 @@ body.night .hv-shade {
     grid-template-columns: 120px minmax(0, 1fr) 38px;
   }
 }
+/* The numbers put to work (numbers.js) */
+.radar.mine {
+  align-items: start;
+}
+.radar.mine .stat-table {
+  margin-top: 0;
+}
+.radar.mine td {
+  padding: 4px 8px 4px 0;
+  white-space: normal;
+}
+.radar.mine td + td {
+  white-space: nowrap;
+}
+.choice aside > p {
+  margin: 14px 0;
+}
+.choice {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 32px;
+  margin: 14px 0 22px;
+}
+.choice-rows > div {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 118px;
+  gap: 16px;
+  align-items: start;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.choice-rows > div p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.choice-rows b {
+  display: block;
+  font-weight: 500;
+}
+.choice-rows i {
+  font-style: normal;
+  font-size: 14px;
+  color: var(--soft);
+}
+.choice-rows select {
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
+}
+.choosing > textarea {
+  margin-top: 18px;
+}
+.change-rows {
+  margin-bottom: 24px;
+}
+.change-rows button {
+  display: grid;
+  grid-template-columns: 110px 80px minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  text-align: left;
+  border-top: 1px solid var(--line);
+}
+.change-rows b {
+  font-weight: 500;
+}
+.change-rows span,
+.change-rows i {
+  font-style: normal;
+  color: var(--soft);
+}
+.turn.brought {
+  position: relative;
+  min-height: 128px;
+  padding-left: 128px;
+}
+.small-radar {
+  position: absolute;
+  left: 0;
+  top: 12px;
+  width: 104px;
+  height: 104px;
+}
+.nums summary {
+  color: var(--soft);
+  font-size: 15px;
+}
+.nums p {
+  white-space: pre-line;
+}
+@media (max-width: 700px) {
+  .choice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .choice-rows > div {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+  .choice-rows select {
+    grid-column: 2;
+  }
+  .turn.brought {
+    padding-left: 84px;
+  }
+  .small-radar {
+    width: 70px;
+    height: 70px;
+  }
+}
 /* Six tabs and five buttons still fit on one line on the iPad */
 @media (min-width: 1000px) and (max-width: 1100px) {
   .hq-top {
