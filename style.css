@@ -6981,12 +6981,113 @@ body.night .hv-shade {
 .night .dc-key i {
   filter: brightness(0.6);
 }
+/* One person's radar and lines (stats.js) */
+.dc-people > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 22px;
+}
+.dc-people .hq-button {
+  padding-left: 9px;
+  padding-right: 9px;
+}
+.dc-people h2 {
+  margin: 6px 0 8px;
+}
+.radar {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  margin-top: 8px;
+}
+.radar h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--soft);
+}
+.radar-lines {
+  display: grid;
+  gap: 12px;
+}
+.dc .web {
+  fill: none;
+  stroke: var(--line);
+}
+.dc .web.rim {
+  stroke: var(--ring);
+  stroke-width: 1.5;
+}
+.dc .radar-plot text {
+  fill: var(--ink);
+  font-size: 15px;
+}
+.radar-said {
+  min-height: 2.9em;
+  line-height: 1.45;
+  color: var(--soft);
+}
+.dc-against {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  color: var(--soft);
+}
+.dc-against select {
+  width: auto;
+  max-width: 100%;
+}
+.stat-table {
+  margin-top: 12px;
+  overflow-x: auto;
+}
+.stat-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.stat-table th,
+.stat-table td {
+  padding: 7px 8px 7px 0;
+  text-align: left;
+  font-weight: 400;
+  border-bottom: 1px solid var(--line);
+}
+.stat-table th {
+  vertical-align: bottom;
+  font-size: 14px;
+  line-height: 1.2;
+  color: var(--soft);
+}
+.stat-table td {
+  white-space: nowrap;
+}
+.stat-table i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 8px;
+  border-radius: 50%;
+}
+.their-stats {
+  margin: 22px 0 6px;
+}
+.about .their-stats h2 {
+  margin: 0;
+}
+.their-stats .hq-button {
+  margin-top: 12px;
+}
 @media (max-width: 900px) {
   .dc-wall {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @media (max-width: 700px) {
+  .radar,
   .dc-wall,
   .dc-one {
     grid-template-columns: minmax(0, 1fr);
