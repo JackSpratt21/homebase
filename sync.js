@@ -11,7 +11,7 @@ const SYNC_FILE = OWN_APP ? TEAM_FILE : 'homebase-sync.json';
 const OTHER_APP = OWN_APP ? 'homebase' : 'homebase-team'; // where the other one saves, in the same browser
 const TEAM_KEYS = ['boss', 'agents', 'bets', 'letGo'];
 // What's open (job and meeting) is up to each device. The things themselves are synced one by one, in their lists.
-const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt', 'sharedTeam', ...Object.entries(LISTS).flat().filter(Boolean)];
+const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt', 'sharedTeam', 'beside', ...Object.entries(LISTS).flat().filter(Boolean)];
 let syncSnap = null,
   syncTimer = null,
   syncing = null,

@@ -44,6 +44,12 @@ Say `today's a sick day` and what's wrong, and it suggests what to do, based on 
 
 The job match (Projects, then Job match) takes a link to a job advert and finds my proof for each thing they ask for. Gemini reads the advert, then looks through my project notes. It has to quote them word for word, and `match.js` throws away any quote that isn't really there. If a site blocks it, a screenshot of the advert works too. College modules only count as learning.
 
+Show it the error (College, or More) reads an error from the camera, a photo or pasted text. Gemini sends back the hints and the fix together, so the first screen can offer either one (`error.js`).
+
+Grade it (College, or More) takes documents, zips, websites, GitHub links and photos. `reading.js` opens them on the device. PDFs use pdf.js from a CDN. Gemini and a free model on OpenRouter mark the work apart from each other, with my name taken out, and web pages are first tried in a phone-sized frame so both get the same measured facts. Homebase adds up the marks, and a problem only gets a place if the words quoted are really in the work (`grade.js`). It's a guess at a grade, not a real one.
+
+Work beside me (Projects, or More) splits what I'm doing between me and one of the team. They do their half, show up as a strip along the bottom of other pages, and only take on more when I finish a part or ask, to save free messages (`beside.js`). It stays on one device.
+
 Everything that's only for fun is under Games (`games.js`): the dig, the city, the jar, the window, the radio and the team's bets. Each one still opens by name too.
 
 There's an impossible city (Games, or say `open the city`). It starts as three huts on 1 January and gets one new thing every day, on islands in the sky. Each week it also builds something big: a hole in the ground on Monday, finished with the lights on by Sunday. What it is stays secret, so I can say `I think it's a teapot` and find out on Sunday if I was right. `Add a lighthouse to the city` puts one there the next day. Now and then something small and old disappears, and something new grows in the gap. Little creatures live there (`creatures.js`). They have young that take after both parents, the ones that match their neighbourhood spread, and kinds that die out turn into fossils in the rock underneath. All of it is worked out from the date (`city.js`), so it keeps going while the iPad is off, and any day can be played back. The pictures are plain canvas shapes (`cityart.js`). When a year ends, its city freezes into the iceberg (`iceberg.js`), which turns slowly under water with every old city inside. On the iPad the city fills the home screen after ten minutes with nobody touching it, which can be turned off in Settings.
@@ -71,6 +77,9 @@ You can type or say things like:
 - `finished the GitHub pages setup`
 - `demo yardstick`
 - `job match`, or just paste a link to a job advert
+- `show it the error`
+- `grade it`, or `grade` and a link
+- `work beside me on` and whatever I'm doing
 
 You can also talk to it. Say "Hey Homebase", or tap the wave, and ask it anything. It answers out loud and keeps listening until you go quiet or say goodbye. Waiting for the phrase happens on the device, with a small speech model in `wake/`. Only what you say after it goes to Gemini, with your tasks, study plan, gym log and note titles, so it can answer about your day. For more it can look up the forecast, a note, past team meetings, the horse market, Wikipedia and the news. It also sets spoken reminders, and remembers what you ask it to. It's off until you turn it on, and Homebase has to stay open on the screen.
 

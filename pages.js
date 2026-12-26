@@ -155,7 +155,7 @@ function drawArea(view, area) {
           )
         )
       ),
-      h('div', { className: 'page-links' }, link('New project', add), link('Job match', () => go('match')), link('Show a visitor', () => go('demo')))
+      h('div', { className: 'page-links' }, link('New project', add), link('Work beside me', () => go('beside')), link('Grade it', () => go('grade')), link('Show it the error', () => go('error')), link('Job match', () => go('match')), link('Show a visitor', () => go('demo')))
     );
   splitPage(
     view,
@@ -174,7 +174,7 @@ function drawArea(view, area) {
         })
       )
     ),
-    h('div', { className: 'page-links' }, ...(area === 'College' ? helperItems().map(x => link(x.title, x.open)) : []), link(`Add a ${kind}`, add))
+    h('div', { className: 'page-links' }, ...(area === 'College' ? [link('Show it the error', () => go('error')), link('Grade it', () => go('grade')), ...helperItems().map(x => link(x.title, x.open))] : []), link(`Add a ${kind}`, add))
   );
 }
 
