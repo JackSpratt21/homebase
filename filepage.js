@@ -20,18 +20,35 @@ function projectOfFile(f) {
 }
 
 /* ----- What the team said about it ----- */
-const isReview = (f, m) => m.comb && [f.id, ...(f.was || [])].includes(m.comb);
+const hasRead = m => m.turns.some(t => t.read);
+const isReview = (f, m) => m.comb && [f.id, ...(f.was || [])].includes(m.comb) && hasRead(m);
 function talksAbout(f) {
   const words = [...new Set([...wordsIn(fileTitle(f)), ...wordsIn(projectOfFile(f))])],
     said = m => `${titleOf(m)} ${m.topic} ${m.turns.map(t => t.text).join(' ')}`.toLowerCase();
   return everyMeeting().filter(m => !m.forgotten && m.turns.some(t => !t.me) && (isReview(f, m) || (m.day >= (f.first || f.day) && words.some(w => said(m).includes(w)))));
 }
-const summaryIn = m => [...m.turns].reverse().find(t => t.name === 'Boss' && !t.second);
+// The boss's written verdict. A call or another question can come after it in the same meeting, and what
+// was said there isn't the verdict. Older ones aren't marked, but come straight after the reading, before I speak again
+function summaryIn(m) {
+  const marked = [...m.turns].reverse().find(t => t.verdict);
+  if (marked) return marked;
+  let reading = false,
+    found = null;
+  for (const t of m.turns) {
+    if (t.me) reading = false;
+    else if (t.read) reading = true;
+    else if (reading && t.name === 'Boss' && !t.second) {
+      found = t;
+      reading = false;
+    }
+  }
+  return found;
+}
 function fileState(f) {
   const talks = talksAbout(f),
     m = talks.find(x => isReview(f, x));
   if (m && m === db.meeting && m.combing) return 'The team is going through it';
-  if (m) return summaryIn(m) ? `Gone through ${shortDate(m.day)}` : 'Partly gone through';
+  if (m) return summaryIn(m) ? `Gone through ${shortDate(m.day)}` : 'Not finished, no verdict yet';
   return talks.length ? `Talked about ${shortDate(talks[0].day)}` : 'Not gone through yet';
 }
 function saidByEach(m) {
@@ -46,13 +63,32 @@ function saidByEach(m) {
     );
   });
 }
-function fixJob(f, m) {
-  if (running) return say('They are still working on another project. Stop that one first, or wait for it.');
-  draftJob(
-    `Fix what the team found in ${fileTitle(f)}\n\nWhat they said when they went through it:\n${summaryIn(m).text}`,
-    'Here is what they found. Say which part you want done, then give it to the boss.',
-    { meeting: idOf(m) }
-  );
+// A call or something else cut it off. What was read already isn't read again
+function finishReview(m) {
+  if (meetingBusy) return say('Someone is still writing in a meeting. Pause it first.');
+  if (call) return say('Finish the call first.');
+  m.queue = [];
+  m.paused = null;
+  if (m === db.meeting) go('office', 'room');
+  else openMeeting(m);
+  const now = db.meeting;
+  now.combing = true;
+  if (combLeft(now).length) return startRound(now, now.people);
+  now.queue = ['Boss'];
+  save();
+  draw();
+  runMeeting();
+}
+function unfinished(f, m) {
+  if (m === db.meeting && meetingBusy) return [soft('They are still going through it.')];
+  const left = combLeft(m),
+    turns = left.length ? combTurns(f, left, m.people.filter(n => n !== 'Boss' && memberOf(n))).length + 1 : 1;
+  return [
+    soft(`It stopped before ${callName(db.boss)} could sum up, so there is no verdict yet.${left.length ? ` Nobody has read ${plural(left.length, 'part')} of it.` : ' Everything has been read.'} What they found so far is below.`),
+    isHere(f) && fileById(m.comb)
+      ? h('button', { className: 'solid', id: 'finishReview', onclick: () => finishReview(m) }, `Finish it, about ${plural(turns, 'message')}`)
+      : soft('Finish it on the device you gave it from.')
+  ];
 }
 
 /* ----- Its page ----- */
@@ -97,14 +133,15 @@ function drawFilePage(view, id) {
       h('h1', null, fileTitle(f)),
       soft(`${fileState(f)}. Given ${shortDate(f.day)}.`),
       projectPicker(f),
+      fixState(f),
       ...(review
         ? [
-            h('h2', null, sum ? 'The verdict' : 'What they said so far'),
-            sum ? h('div', { className: 'md', innerHTML: markdown(sum.text) }) : null,
+            h('h2', null, sum ? 'The verdict' : 'Not finished'),
+            ...(sum ? [h('div', { className: 'md', innerHTML: markdown(sum.text) })] : unfinished(f, review)),
             h(
               'div',
               { className: 'row' },
-              sum ? h('button', { className: 'solid', onclick: () => fixJob(f, review) }, 'Get them to fix it') : null,
+              fixButton(f, !!sum),
               h('button', { className: 'quiet', onclick: () => openMeeting(review) }, 'Open the meeting and ask more')
             ),
             h('h2', null, 'Pros and cons from each person'),

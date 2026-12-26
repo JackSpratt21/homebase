@@ -12,7 +12,7 @@ function memoryText(m) {
   const n = m.notes,
     from = n ? n.upTo : 0,
     turns = m.turns.filter(t => !t.ideas).slice(from), // what her notes don't cover yet
-    sum = [...turns].reverse().find(t => t.name === 'Boss' && !t.second),
+    sum = (m.comb && hasRead(m) && summaryIn(m)) || [...turns].reverse().find(t => t.name === 'Boss' && !t.second),
     mine = turns.filter(t => t.me && t !== m.turns[0]).slice(-3),
     out = [];
   if (n) {
@@ -34,7 +34,7 @@ const worthKeeping = m => !m.forgotten && m.turns.some(t => !t.me && !t.ideas);
 // Used wherever a meeting is put away. The ones that don't fit any more leave a memory behind.
 function keepMeetings(list) {
   // The last time they went through a file stays as long as the file does, for its page in Projects
-  const reviews = new Set(teamFiles().map(f => list.find(m => m.comb && m.comb === f.id)).filter(Boolean)),
+  const reviews = new Set(teamFiles().map(f => list.find(m => m.comb && m.comb === f.id && hasRead(m))).filter(Boolean)),
     stays = (m, i) => i < MEETINGS_KEPT || reviews.has(m),
     old = list.filter((m, i) => !stays(m, i)).filter(worthKeeping).map(memoryOf),
     ids = new Set(old.map(x => x.id));

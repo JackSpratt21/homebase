@@ -436,6 +436,12 @@ function drawTeamFiles(view) {
   );
 }
 function filesCommand(l) {
+  const told = l.match(/^(?:tell|get|ask) (?:the |my )?(?:ai )?(?:team|them|lads) to ((?:fix|sort) .+)/),
+    fix = told && toldToFix(told[1], null);
+  if (fix) {
+    startFixing(fix);
+    return $('reply').textContent;
+  }
   if (!/^(?:(?:open|show|show me|go to) )?(?:the )?(?:team(?:'s|s)? files|files for the team)$|^(?:give|send|upload)(?: some| a| the)? files?(?: to)?(?: the)? team$|^give the team (?:a |some )?files?$/.test(l)) return null;
   go('office', 'files');
   return '';
