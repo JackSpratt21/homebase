@@ -174,14 +174,53 @@ function toSay(text) {
 }
 
 /* ----- The call ----- */
+// These match the recordings in voices/, so change both together
+const HELLO = "Hi. Everyone's on the line. What do you want to talk about?";
+const HELLO_AGAIN = "Hi. We're all here, and we've read the meeting. Go ahead.";
 let call = null; // { people, speaker, line, sound, cut, plain, note, topics } while you're on one
 let callNext = false; // asked for out loud, so it starts when Homebase stops talking. A function for an interview
 const inCall = name => memberOf(name);
 // Everyone on the line, with the stranger last if you've invited one (stranger.js)
 const callRoom = () => [db.boss, ...call.people.map(inCall), call.guest].filter(Boolean);
 
-// Opens the microphone and gets the voices ready. False if that failed or you hung up first.
+// The voices take a while to start, so they do it while you're already talking.
+// Anything they're asked to say before that waits in line.
+async function voicesReady(id) {
+  if (call.plain) return;
+  try {
+    await within(loadVoices(), 90000);
+  } catch (e) {
+    if (id !== talkId || call.plain) return;
+    unloadVoices();
+    call.plain = true;
+    call.note = "This device couldn't make the voices, so its built-in ones are standing in.";
+  }
+}
+// The boss's hello is a recording, so there's nothing to wait for. Somebody with a different
+// voice picked for the boss gets a beep instead.
+async function sayHello(clip, text, id) {
+  call.speaker = db.boss.name;
+  call.line = text;
+  setMode('talk');
+  const sound = await within(clip, 1500).catch(() => null);
+  if (id !== talkId) return;
+  if (sound && ear) {
+    call.sound = playSound(ear.ctx, { samples: sound.getChannelData(0), rate: sound.sampleRate });
+    await call.sound.over;
+    if (id !== talkId) return;
+    call.sound = null;
+  } else beep(true);
+  await new Promise(r => setTimeout(r, 300)); // the echo
+  if (id === talkId) call.speaker = '';
+}
+
+// Opens the microphone and starts the voices. False if that failed or you hung up first.
 async function connectCall(id) {
+  // Two models at once is a lot for an old iPad, and nobody needs "Hey Homebase" during a call
+  if (spotter) spotter.terminate();
+  spotter = null;
+  spotterReady = false;
+  loadVoices();
   if (!(await openEar())) {
     const why = $('reply').textContent; // it has just said what's wrong with the microphone
     if (id === talkId) {
@@ -191,21 +230,8 @@ async function connectCall(id) {
     return false;
   }
   if (id !== talkId) return false;
-  // Two models at once is a lot for an old iPad, and nobody needs "Hey Homebase" during a call
-  if (spotter) spotter.terminate();
-  spotter = null;
-  spotterReady = false;
   setMode('talk');
   if (typeof wakeScreen === 'function') wakeScreen();
-  try {
-    await within(loadVoices(), 90000);
-  } catch (e) {
-    if (id !== talkId) return false;
-    unloadVoices();
-    call.plain = true;
-    call.note = "This device couldn't make the voices, so its built-in ones are standing in.";
-  }
-  if (id !== talkId) return false;
   call.ringing = false;
   return true;
 }
@@ -225,18 +251,16 @@ async function startCall() {
   callNext = false;
   call = { people, speaker: '', line: '', sound: null, cut: false, plain: false, note: '', ringing: true, topics: [], started: '', pictures: [], looking: null };
   drawCall();
+  const hello =
+    voiceOf(db.boss).speaker === CAST.Boss.speaker
+      ? fetch(m ? 'voices/hello-again.mp3' : 'voices/hello.mp3').then(r => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('No hello'))))
+      : Promise.reject(new Error('Another voice'));
+  hello.catch(() => {});
   if (!(await connectCall(id))) return;
-  const name = db.settings.name ? ` ${db.settings.name}` : '';
-  await sayLines(
-    [
-      {
-        agent: db.boss,
-        text: m ? `Hi${name}. We're all here, and we've read the meeting. Go ahead.` : `Hi${name}. Everyone's on the line. What do you want to talk about?`,
-        off: true
-      }
-    ],
-    id
-  );
+  // The old way of asking, because Safari had no promise here for years
+  const clip = hello.then(file => new Promise((ok, fail) => ear.ctx.decodeAudioData(file, ok, fail)));
+  await sayHello(clip, m ? HELLO_AGAIN : HELLO, id);
+  if (id !== talkId) return;
   let heardLast = Date.now(),
     failed = 0;
   while (id === talkId) {
@@ -321,6 +345,12 @@ async function sayLines(lines, id) {
   };
   // The ones answering as themselves can still be thinking while the first people talk
   for (const line of lines) if (!line.own) make(line);
+  if (!call.plain && !call.voiced) {
+    setMode('think');
+    await voicesReady(id);
+    if (id !== talkId) return;
+    call.voiced = true;
+  }
   for (const line of lines) {
     if (id !== talkId || call.cut) break;
     if (line.own) {
@@ -557,8 +587,22 @@ function showCall() {
 }
 
 /* ----- Ways in ----- */
+// The first time, the voices are 38 MB. Fetched quietly when you can see the call button, so
+// they're already here when you press it. After that sw.js has them, and this does nothing.
+let voicesFetched = false;
+function fetchVoices() {
+  if (voicesFetched || call || !keys.gemini || !canRecord() || !navigator.serviceWorker || !navigator.serviceWorker.controller) return;
+  voicesFetched = true;
+  setTimeout(async () => {
+    try {
+      for (const f of ['hello.mp3', 'hello-again.mp3', 'phonemes.js', 'speech-api.js', 'speech.js', 'speech.wasm', 'speech.data']) await fetch('voices/' + f);
+    } catch (e) {
+      voicesFetched = false; // the call fetches them itself
+    }
+  }, 1500);
+}
 const callButton = text =>
-  h('button', { className: 'to-boss to-call', onclick: startCall }, text || 'Call the team ›');
+  (fetchVoices(), h('button', { className: 'to-boss to-call', onclick: startCall }, text || 'Call the team ›'));
 function callCommand(l) {
   if (!/^(?:call|ring|phone)(?: up)? (?:the |my )?(?:ai |whole )*(?:team|office|agents|everyone|everybody)$/.test(l)) return null;
   if (call) return "You're already on a call.";
