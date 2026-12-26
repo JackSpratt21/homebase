@@ -232,7 +232,12 @@ function askTeam(text) {
   const people = m ? m.people : (picked_people ? db.agents : regulars()).map(a => a.name).filter(n => !picked_people || picked_people.has(n));
   if (!people.length) return say('Pick at least one person in the office first.');
   if (m) m.turns.push({ me: true, text });
-  else
+  const fix = toldToFix(text, m);
+  if (fix) {
+    m ? go('office', 'room') : openFilePage(fix);
+    return startFixing(fix, m ? [idOf(m)] : []);
+  }
+  if (!m)
     db.meeting = {
       topic: text,
       day: dayKey(),

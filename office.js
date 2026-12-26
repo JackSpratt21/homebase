@@ -64,7 +64,7 @@ const canAuto = (agent, m) => agent === VISUALISER ? canDraw() : doesItself(aiFo
 const nextUp = m => m.queue[0] && memberOf(m.queue[0]);
 
 function addTurn(m, agent, text, by) {
-  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent), ...(m.numbers ? { nums: numbersGiven(agent, m) } : {}), ...(combing(m) && agent !== db.boss ? { read: shareOf(m) } : {}) });
+  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent), ...(m.numbers ? { nums: numbersGiven(agent, m) } : {}), ...(combing(m) ? (agent === db.boss ? { verdict: true } : { read: shareOf(m) }) : {}) });
   if (agent === db.boss) m.combing = false;
   m.queue.shift();
   m.paused = null;
@@ -411,7 +411,7 @@ function startRound(m, people) {
 
 // Turns what the meeting agreed into a job for the team, with the boss's summary as the plan
 function toJob(m) {
-  const sum = [...m.turns].reverse().find(t => t.name === 'Boss' && !t.second),
+  const sum = m.comb && hasRead(m) ? summaryIn(m) : [...m.turns].reverse().find(t => t.name === 'Boss' && !t.second),
     mine = m.turns.filter(t => t.me).slice(1).map(t => '- ' + t.text);
   draftJob(
     `${m.kind === 'debrief' ? 'Next week, from our debrief' : m.topic}\n\nWhat we agreed in the team meeting:\n${sum ? sum.text : m.turns.filter(t => !t.me).map(t => `${t.who}: ${t.text}`).join('\n')}` +
@@ -585,6 +585,8 @@ function drawOffice(view, part) {
               say('Type what you want to discuss first.');
               return topic.focus();
             }
+            const fix = toldToFix(t, null);
+            if (fix) return openFilePage(fix), startFixing(fix);
             const people = db.agents.map(a => a.name).filter(n => pick.has(n));
             if (!people.length && !pick.has('Boss')) return say('Pick at least one person.');
             db.meeting = { topic: t, day: dayKey(), people, gemini: gemini.checked, numbers: numbers.checked, pictures: pick.has(VISUALISER.name), turns: [{ me: true, text: t }], queue: [] };
@@ -742,6 +744,7 @@ function drawOffice(view, part) {
     const reply = h('textarea', { id: 'teamReply', rows: 3, placeholder: 'Reply to the team, or ask a follow-up' });
     reply.setAttribute('aria-label', 'Your reply');
     page.append(
+      fixLine(m) || '',
       combRest(m) || '',
       h(
         'div',
@@ -789,6 +792,8 @@ function drawOffice(view, part) {
               const t = reply.value.trim();
               if (!t) return say('Type your reply first.');
               m.turns.push({ me: true, text: t });
+              const fix = toldToFix(t, m);
+              if (fix) return startFixing(fix, [idOf(m)]);
               startRound(m, m.people);
             }
           },
