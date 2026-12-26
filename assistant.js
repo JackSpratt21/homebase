@@ -171,6 +171,8 @@ function runCommand(raw) {
   if (ill !== null) return ill;
   const job = matchCommand(c);
   if (job !== null) return job;
+  const help = typeof helpCommand === 'function' ? helpCommand(c) : null; // not in the team's own app
+  if (help !== null) return help;
   const design = lookCommand(l);
   if (design !== null) return design;
   const ring = callCommand(l);

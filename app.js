@@ -305,6 +305,9 @@ const PAGES = {
   demo: drawDemo,
   sick: drawSick,
   match: drawMatch,
+  error: drawError,
+  grade: drawGrade,
+  beside: drawBeside,
   app: drawApp,
   solo: drawApp,
   radio: drawRadio,
@@ -330,6 +333,7 @@ function draw(keep) {
   (PAGES[r.page] || drawHome)(view, r.title);
   const page = view.querySelector('.page');
   if (page) page.scrollTop = top;
+  besideStrip();
   drawClock();
 }
 window.onhashchange = () => {
@@ -353,7 +357,7 @@ function act(text) {
   if (answer !== null && location.hash === from) {
     const p = route().page;
     if (p === 'home') refreshHome();
-    else if (!['team', 'office', 'person', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'games', 'jar', 'window', 'iceberg'].includes(p) && !editing) draw(true);
+    else if (!['team', 'office', 'person', 'vote', 'bets', 'settings', 'find', 'helper', 'demo', 'radio', 'games', 'jar', 'window', 'iceberg', 'error', 'grade', 'beside'].includes(p) && !editing) draw(true);
   }
   return answer;
 }
@@ -375,6 +379,9 @@ $('day').onclick = morning;
 $('toFind').onclick = () => go('find');
 $('hoover').onclick = () => say(runHoover());
 $('toSettings').onclick = () => go('settings');
+$('toBeside').onclick = () => go('beside');
+$('toGrade').onclick = () => go('grade');
+$('toError').onclick = () => go('error');
 
 setInterval(() => {
   drawClock();
