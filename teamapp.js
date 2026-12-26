@@ -251,7 +251,7 @@ $('ask').onsubmit = e => {
     text = box.value.trim();
   if (!text) return;
   const ring = callCommand(text.toLowerCase().replace(/[.!?]+$/, '')),
-    answer = ring ?? voteCommand(text) ?? betsCommand(text) ?? dataCommand(text.toLowerCase().replace(/[.!?]+$/, ''));
+    answer = ring ?? filesCommand(text.toLowerCase().replace(/[.!?]+$/, '')) ?? voteCommand(text) ?? betsCommand(text) ?? dataCommand(text.toLowerCase().replace(/[.!?]+$/, ''));
   if (answer === null) askTeam(text);
   else if (answer) say(answer);
   // Kept if it couldn't be asked yet, so it doesn't have to be typed again
