@@ -362,7 +362,7 @@ function freshData() {
   };
 }
 // Lists where each thing is synced by itself, and where the one that's open is kept
-const LISTS = { jobs: 'job', meetings: 'meeting', votes: '', memory: '', lessons: '', playbooks: '', proposals: '', facts: '' };
+const LISTS = { jobs: 'job', meetings: 'meeting', votes: '', memory: '', lessons: '', playbooks: '', proposals: '', facts: '', files: '' };
 const FACTS_KEPT = 1500; // what the data centre's charts are made of (data.js)
 // Things saved before they had an id get one made from what they are, so it's the same on every device
 function giveIds(d) {

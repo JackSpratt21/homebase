@@ -106,7 +106,7 @@ function workBefore(step) {
 }
 function messageFor(step) {
   const { goal } = db.job,
-    past = rememberedFor(goal);
+    past = rememberedFor(goal) + (step.fix ? '' : filesPrompt(`${goal} ${step.task || ''}`, 40000));
   if (step.fix) return fixMessage(step);
   if (step.kind === 'plan') {
     const team = db.agents.filter(a => a.name !== 'Tester' || db.job.type === 'answer');
@@ -297,6 +297,7 @@ function newJob() {
     suits,
     h('div', { className: 'choose' }, h('span', null, 'Start from'), startersRow(goal, type)),
     h('div', { className: 'choose' }, h('span', null, 'Make it'), type.el),
+    filesLine(),
     h('div', { className: 'row start-row' }, h('button', { className: 'solid', onclick: start }, `Give it to ${callName(db.boss)}`), soft('You see the plan before a big one starts.')),
     h('h2', null, 'Who’s free'),
     h(

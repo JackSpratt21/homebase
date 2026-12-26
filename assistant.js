@@ -179,6 +179,8 @@ function runCommand(raw) {
   if (ring !== null) return ring;
   const harte = typeof interviewCommand === 'function' ? interviewCommand(c) : null; // not in the team's own app
   if (harte !== null) return harte;
+  const papers = filesCommand(l);
+  if (papers !== null) return papers;
   const poll = voteCommand(c);
   if (poll !== null) return poll;
   const bets = betsCommand(l);

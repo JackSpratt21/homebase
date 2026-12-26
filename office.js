@@ -45,6 +45,7 @@ function latest(m) {
   return me && me !== m.turns[0] ? `\n\nWhat I just said, so answer this first: ${me.text}` : '';
 }
 function meetingPrompt(agent, m) {
+  if (combing(m)) return combPrompt(agent, m); // going through a whole file (teamfiles.js)
   const boss = agent === db.boss,
     said = meetingSoFar(m) || '(Nobody has spoken yet.)',
     team = m.people.map(n => whoIs(memberOf(n))).join('; ');
@@ -55,7 +56,7 @@ function meetingPrompt(agent, m) {
       : boss
     ? `Sum up the meeting for me: where the team agrees, where it disagrees, and what you recommend I do, in under 150 words. Name who said what when it matters. Be honest if the idea is weak.${ideasIn(m).length ? ` ${personOf(VISUALISER)} has drawn the numbered ideas and I'm looking at the pictures, so call each idea by its number and name, and say which one or two you'd do first.` : ''}`
     : `Give me your own honest opinion from your role, in under 120 words. Speak as yourself, in the first person. If you disagree with someone, say who and why. Don't repeat what others already said. If the idea is a bad one, say so plainly.`;
-  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}${rememberedIn(m)}${numbersAsk(agent, m)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
+  return `You are ${personOf(agent) || agent.name}, the ${agent.name} in my team of AIs. Your role: ${agent.brief}\n\nWe're having a team meeting. In the room: ${team}, and ${whoIs(db.boss)} running it.\n\nWhat I want your opinions on: ${m.topic}${m.kind === 'debrief' ? '' : aboutMe(m.topic)}${rememberedIn(m)}${filesPrompt(`${m.topic} ${lastFromMe(m)}`, 40000)}${numbersAsk(agent, m)}\n\nThe meeting so far:\n\n${said}${latest(m)}\n\n${job}\n\nReply in plain text only, in one short message, with no headings and no images.`;
 }
 
 // Answers by itself if its own AI is connected, or if you let Gemini stand in for the rest
@@ -63,7 +64,8 @@ const canAuto = (agent, m) => agent === VISUALISER ? canDraw() : doesItself(aiFo
 const nextUp = m => m.queue[0] && memberOf(m.queue[0]);
 
 function addTurn(m, agent, text, by) {
-  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent), ...(m.numbers ? { nums: numbersGiven(agent, m) } : {}) });
+  m.turns.push({ who: whoIs(agent), name: agent.name, text: text.trim(), ai: by || aiFor(agent), meant: aiFor(agent), ...(m.numbers ? { nums: numbersGiven(agent, m) } : {}), ...(combing(m) && agent !== db.boss ? { read: shareOf(m) } : {}) });
+  if (agent === db.boss) m.combing = false;
   m.queue.shift();
   m.paused = null;
   save();
@@ -384,7 +386,13 @@ window.addEventListener('pagehide', stopReading);
 function startRound(m, people) {
   stopReading();
   roomAt = {}; // back up to the TV
-  const rest = people.filter(n => n !== 'Boss' && memberOf(n));
+  let rest = people.filter(n => n !== 'Boss' && memberOf(n));
+  if (m.combing) {
+    // Nobody is asked to read nothing
+    const todo = combLeft(m).length;
+    if (todo) rest = [...rest.filter(n => canAuto(memberOf(n), m)), ...rest.filter(n => !canAuto(memberOf(n), m))].slice(0, todo);
+    else m.combing = false;
+  }
   m.skipped = [];
   m.paused = null;
   m.queue = [
@@ -473,6 +481,7 @@ function drawOffice(view, part) {
   if (part === 'ideas') return drawIdeas(view);
   if (/^portfolio(\/|$)/.test(part)) return drawPortfolio(view, part.slice(10));
   if (part === 'diary') return drawDiary(view);
+  if (part === 'files') return drawTeamFiles(view);
   if (/^data(\/|$)/.test(part)) return drawData(view, part.slice(5));
   if (part !== 'room') return drawFloor(view);
   const m = db.meeting;
@@ -556,6 +565,7 @@ function drawOffice(view, part) {
             ` Let ${brain()} stand in for the AIs that can't answer by themselves. Faster, but they won't be real second opinions.`
           )
         : '',
+      filesLine(),
       soft(
         keys.openrouter
           ? 'Gemini, DeepSeek, Mistral and Llama answer by themselves. For Claude, ChatGPT and the others you copy the question across and paste their answer back.'
@@ -728,6 +738,7 @@ function drawOffice(view, part) {
     const reply = h('textarea', { id: 'teamReply', rows: 3, placeholder: 'Reply to the team, or ask a follow-up' });
     reply.setAttribute('aria-label', 'Your reply');
     page.append(
+      combRest(m) || '',
       h(
         'div',
         { className: 'row' },

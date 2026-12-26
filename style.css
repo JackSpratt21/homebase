@@ -7127,3 +7127,24 @@ body.night .ice canvas {
     min-height: 44px;
   }
 }
+
+/* ----- Files for the team (teamfiles.js) ----- */
+.files-page > * {
+  max-width: 860px;
+}
+.files-page > .hq-top {
+  max-width: none;
+}
+.files-page > textarea {
+  width: 100%;
+}
+.file-text {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.files-line {
+  margin: 14px 0;
+}
