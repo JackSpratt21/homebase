@@ -97,8 +97,6 @@ const FILES = [
   'city.js',
   'iceberg.js',
   'hanken.woff2',
-  'home/lamps.webp',
-  'home/day.webp',
   'home/tiles/book.webp',
   'home/tiles/laptop.webp',
   'home/tiles/gym.webp',
@@ -108,15 +106,49 @@ const FILES = [
   'manifest.json',
   'icon.png'
 ];
+// The voices are 38 MB and never change, so they're kept here and not asked for again.
+// If one ever does change, change the number, and it's all fetched fresh.
+const VOICES = 'homebase-voices-1';
+const BIG = /\/voices\/(phonemes\.js|speech-api\.js|speech\.js|speech\.data|speech\.wasm|hello\.mp3|hello-again\.mp3)$/;
+const fetching = new Map(); // so two asking at once don't download it twice
+async function keptVoice(url) {
+  const kept = await caches.open(VOICES),
+    old = await kept.match(url);
+  if (old) return old;
+  if (!fetching.has(url))
+    fetching.set(
+      url,
+      fetch(url)
+        .then(async r => {
+          // Too full to save is fine
+          if (r.status === 200) await kept.put(url, r.clone()).catch(() => {});
+          return r;
+        })
+        .finally(() => fetching.delete(url))
+    );
+  return (await fetching.get(url)).clone();
+}
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open('homebase').then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
   );
   self.skipWaiting();
 });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e =>
+  e.waitUntil(
+    (async () => {
+      await self.clients.claim();
+      for (const name of await caches.keys()) if (/^homebase-voices-/.test(name) && name !== VOICES) await caches.delete(name);
+      // The voices used to be kept with everything else
+      const all = await caches.open('homebase');
+      for (const r of await all.keys()) if (BIG.test(r.url)) await all.delete(r);
+    })()
+  )
+);
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const url = e.request.url.split('?')[0];
+  if (BIG.test(url)) return e.respondWith(keptVoice(url));
   e.respondWith(
     // no-cache asks GitHub if the file changed, so an update never mixes old and new files
     fetch(e.request.url, { cache: 'no-cache' })
