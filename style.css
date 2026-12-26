@@ -7148,3 +7148,11 @@ body.night .ice canvas {
 .files-line {
   margin: 14px 0;
 }
+.file-project select {
+  width: auto;
+  max-width: 100%;
+}
+.said-last b {
+  display: block;
+  font-weight: 500;
+}

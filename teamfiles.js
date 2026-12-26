@@ -194,7 +194,7 @@ async function keepFile(name, { parts, left }) {
     bigTexts.set(id, texts);
     parts = parts.map(p => ({ title: p.title, size: p.text.length }));
   }
-  const f = { id, name, day: dayKey(), on: true, parts, ...(big && { big }), ...(left.length && { left: left.slice(0, 200), leftOut: left.length }) },
+  const f = { id, name, day: dayKey(), on: true, parts, ...(old && { was: [old.id, ...(old.was || [])], first: old.first || old.day, title: old.title, note: old.note }), ...(big && { big }), ...(left.length && { left: left.slice(0, 200), leftOut: left.length }) },
     before = db.files;
   db.files = [f, ...teamFiles().filter(x => x !== old)]; // a newer copy takes the old one's place
   save();
@@ -366,6 +366,7 @@ function fileCard(f) {
     'div',
     { className: 'change-card' },
     h('h3', null, f.name),
+    route().title === 'files' ? h('button', { className: 'quiet', onclick: () => openFilePage(f) }, 'See it in Projects, with what they said') : null,
     soft(`Given ${shortDate(f.day)}. ${plural(f.parts.length, 'part')}, about ${(Math.max(1, Math.round(sizeOfFiles([f]) / 1000)) * 1000).toLocaleString('en-IE')} letters.${f.leftOut ? ` ${plural(f.leftOut, 'file')} left out.` : ''}`),
     f.big ? soft(isHere(f) ? 'It’s big, so it stays on this device and isn’t copied to your others.' : 'It’s big, so it’s only on the device you gave it from. Give it here too and they can read it.') : null,
     h('label', { className: 'tick' }, on, ' The team reads it in meetings, calls, votes and projects'),
@@ -389,7 +390,7 @@ function fileCard(f) {
             if (f.big) dropBig(f.id);
             db.files = teamFiles().filter(x => x.id !== f.id);
             save();
-            draw(true);
+            route().title.startsWith('projects/') ? go('office', 'projects') : draw(true);
           }
         },
         'Take it away'
@@ -448,4 +449,4 @@ document.addEventListener('drop', e => {
   giveFiles(e.dataTransfer.files);
 });
 document.addEventListener('paste', e => givingFiles() && e.clipboardData && giveFiles(e.clipboardData.files));
-loadBig().then(got => got && givingFiles() && draw(true));
+loadBig().then(got => got && (givingFiles() || /^projects\//.test(route().title)) && draw(true));

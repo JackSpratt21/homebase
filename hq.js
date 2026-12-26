@@ -108,7 +108,8 @@ const isWorkingOn = j => !!running && j === db.job;
 function doingNow(a) {
   if (a.name === 'Tester' && testing && db.job && db.job.id === testing) return { on: true, text: 'Testing', job: db.job, step: { task: 'Opening it and pressing everything' } };
   const m = db.meeting;
-  if (m && meetingBusy && !busyNote && nextUp(m) === a) return { on: true, text: a === VISUALISER ? 'Drawing' : 'Talking', meeting: true };
+  if (m && meetingBusy && !busyNote && nextUp(m) === a) return { on: true, text: a === VISUALISER ? 'Drawing' : m.combing && a !== db.boss ? 'Reading the files' : 'Talking', meeting: true };
+  if (call && (a === db.boss || call.people.includes(a.name))) return { on: true, text: 'On the call', meeting: true };
   for (const j of openProjects()) {
     if (isHeld(j)) continue;
     const step = turnsNow(j).find(s => (s.kind ? 'Boss' : s.agent) === a.name);
@@ -117,8 +118,31 @@ function doingNow(a) {
     return { text: 'Waiting for you', job: j, step };
   }
   if (m && !meetingBusy && nextUp(m) === a) return { text: 'Waiting for you', meeting: true };
+  if (m && meetingBusy && m.queue.includes(a.name)) return { on: true, text: 'In the meeting', meeting: true };
   return null;
 }
+// What they did last, newest first: meetings, calls and files they went through, as well as projects
+const meetingsOf = a =>
+  [db.meeting, ...(db.meetings || [])]
+    .filter(m => m && !m.forgotten)
+    .map(m => ({ m, turns: m.turns.filter(t => t.name === a.name && !t.ideas) }))
+    .filter(x => x.turns.length);
+const partsRead = turns => turns.reduce((n, t) => n + (t.read || []).length, 0);
+function meetingWord({ m, turns }) {
+  const n = partsRead(turns),
+    f = n && fileById(m.comb);
+  return n ? `Read ${plural(n, 'part')} of ${f ? fileTitle(f) : titleOf(m)}` : `${m.call ? 'On a call' : m.kind === 'debrief' ? 'In' : 'In a meeting'}${m.kind === 'debrief' ? ' the weekly debrief' : ` about ${titleOf(m, 50)}`}`;
+}
+function lastDid(a) {
+  const met = meetingsOf(a).sort((x, y) => (y.m.day || '').localeCompare(x.m.day || ''))[0],
+    job = [db.job, ...(db.jobs || [])]
+      .filter(j => j && j.steps.some(s => s.out && (a === db.boss ? !!s.kind : !s.kind && s.agent === a.name)))
+      .sort((x, y) => lastMoved(y) - lastMoved(x))[0],
+    jobDay = job && lastMoved(job) ? dayKey(new Date(lastMoved(job))) : '';
+  if (met && (met.m.day || '') >= jobDay) return { text: meetingWord(met), day: met.m.day };
+  return job ? { text: `Worked on ${projectName(job, 50)}`, day: jobDay } : null;
+}
+const dayWord = d => (!d ? '' : d === dayKey() ? 'today' : daysUntil(d) === -1 ? 'yesterday' : shortDate(d));
 // Everything that can't move until I do something
 function needsMe() {
   const list = [],
@@ -405,8 +429,10 @@ function drawProjects(view) {
       'div',
       { className: 'page hq-page' },
       officeTop('projects'),
+      ...filesInOffice(),
+      ...(teamFiles().length ? [h('h2', null, 'What they are making')] : []),
+      ...(all.length ? [] : [teamFiles().length ? null : h('h1', null, 'No projects yet'), soft('Tell Gemma what you want made. She splits it up and picks who does what.'), h('button', { className: 'solid', onclick: newProject }, 'Start one')].filter(Boolean)),
       all.length ? h('div', { className: 'line-names', 'aria-hidden': 'true' }, ...LINE.map(x => h('span', null, x))) : null,
-      ...(all.length ? [] : [h('h1', null, 'No projects yet'), soft('Tell Gemma what you want made. She splits it up and picks who does what.'), h('button', { className: 'solid', onclick: newProject }, 'Start one')]),
       ...open.map((j, i) => projectLine(j, i < 4)),
       ...done.slice(0, 4).map((j, i) => projectLine(j, open.length + i < 5)),
       ...(done.length > 4 ? [h('h2', null, 'Finished earlier'), ...done.slice(4).map(row)] : []),
@@ -540,7 +566,7 @@ function drawDiary(view) {
           'aside',
           null,
           h('h2', null, 'On now'),
-          ...(working.length ? working.map(([a, now]) => person(a.name, now.step ? short(taskOf(now.step), 50) : now.text)) : [soft(asks.length ? 'Nobody. They are waiting for you.' : 'Everyone is free.')]),
+          ...(working.length ? working.map(([a, now]) => person(a.name, now.step ? short(taskOf(now.step), 50) : now.text)) : [soft(asks.length ? 'Nobody. They are waiting for you.' : 'Nobody right now.')]),
           ...(next.length ? [h('h2', null, 'Up next'), ...next.map(([, s]) => person(s.kind ? 'Boss' : s.agent, short(taskOf(s), 50)))] : [])
         )
       )
@@ -576,11 +602,9 @@ function drawPerson(view, role) {
       .map(j => ({ j, steps: j.steps.filter(s => s.out && mine(s)) }))
       .filter(x => x.steps.length),
     ai = aiFor(a),
-    said = [db.meeting, ...(db.meetings || [])]
-      .filter(m => m && !m.forgotten)
-      .map(m => ({ m, t: [...m.turns].reverse().find(t => t.name === a.name && !t.ideas) }))
-      .filter(x => x.t)
-      .slice(0, 2);
+    met = meetingsOf(a),
+    did = lastDid(a),
+    state = availability(a);
   let pictures = 0;
   view.append(
     h(
@@ -621,13 +645,15 @@ function drawPerson(view, role) {
               'button',
               { className: 'doing' + (now.on ? '' : ' waits'), onclick: () => (now.meeting ? go('office', 'room') : openProject(now.job.id)) },
               h('span', null, now.on ? 'On now' : 'Waiting for you'),
-              h('b', null, now.meeting ? 'The meeting' : short(taskOf(now.step), 110)),
-              h('i', null, now.meeting ? titleOf(db.meeting) : projectName(now.job))
+              h('b', null, now.meeting ? (now.on ? now.text : 'The meeting') : short(taskOf(now.step), 110)),
+              h('i', null, now.meeting ? (db.meeting ? titleOf(db.meeting) : '') : projectName(now.job))
             )
-          : h('p', { className: 'doing' }, h('b', null, { booked: 'Next up', out: 'Out of messages today' }[availability(a).is] || 'Free right now'), availability(a).about ? h('i', null, availability(a).about) : null),
+          : h('p', { className: 'doing' }, h('span', null, { booked: `Next up: ${state.about}`, out: 'Out of messages today' }[state.is] || 'Nothing on right now'), did ? h('b', null, did.text) : null, did ? h('i', null, `The last thing ${name} did, ${dayWord(did.day)}`) : null),
         a === VISUALISER ? null : personFacts(a),
         personStats(a),
-        a === VISUALISER ? null : h('h2', null, 'Past work'),
+        met.length ? h('h2', null, 'Meetings, calls and files') : null,
+        ...met.slice(0, 5).map(x => h('button', { className: 'said-last', onclick: () => openMeeting(x.m) }, h('b', null, meetingWord(x)), h('span', null, short(plain(x.turns[x.turns.length - 1].text), 160)), h('i', null, firstUpper(dayWord(x.m.day))))),
+        a === VISUALISER ? null : h('h2', null, 'Projects'),
         a === VISUALISER
           ? null
           : work.length
@@ -644,9 +670,8 @@ function drawPerson(view, role) {
                   )
                 )
               )
-            : soft('Nothing yet. It shows here once a project uses them.'),
-        said.length ? h('h2', null, 'Last said in a meeting') : null,
-        ...said.map(({ m, t }) => h('button', { className: 'said-last', onclick: () => openMeeting(m) }, h('span', null, short(plain(t.text), 200)), h('i', null, `${titleOf(m)}, ${shortDate(m.day)}`))),
+            : soft('None yet. They show here once a project uses them.'),
+
         ...(a === VISUALISER ? [] : growthPanel(a)),
         h('h2', null, `What ${name} is told to do`),
         h('p', null, a.brief),
