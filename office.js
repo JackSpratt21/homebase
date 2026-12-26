@@ -479,6 +479,7 @@ let roomAt = {}; // the meeting on screen and how far down you were: { m, top }
 let saidOpen = false; // the earlier answers stay open while the meeting carries on
 function drawOffice(view, part) {
   if (part === 'projects') return drawProjects(view);
+  if (/^projects\//.test(part)) return drawFilePage(view, part.slice(9));
   if (part === 'command') return drawCommand(view);
   if (part === 'doing') return drawDoing(view);
   if (part === 'ideas') return drawIdeas(view);

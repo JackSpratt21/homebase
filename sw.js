@@ -60,6 +60,7 @@ const FILES = [
   'notetaker.js',
   'memory.js',
   'teamfiles.js',
+  'filepage.js',
   'interview.js',
   'vote.js',
   'bets.js',

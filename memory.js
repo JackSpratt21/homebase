@@ -33,10 +33,13 @@ const worthKeeping = m => !m.forgotten && m.turns.some(t => !t.me && !t.ideas);
 
 // Used wherever a meeting is put away. The ones that don't fit any more leave a memory behind.
 function keepMeetings(list) {
-  const old = list.slice(MEETINGS_KEPT).filter(worthKeeping).map(memoryOf),
+  // The last time they went through a file stays as long as the file does, for its page in Projects
+  const reviews = new Set(teamFiles().map(f => list.find(m => m.comb && m.comb === f.id)).filter(Boolean)),
+    stays = (m, i) => i < MEETINGS_KEPT || reviews.has(m),
+    old = list.filter((m, i) => !stays(m, i)).filter(worthKeeping).map(memoryOf),
     ids = new Set(old.map(x => x.id));
   if (old.length) db.memory = [...old, ...(db.memory || []).filter(x => !ids.has(x.id))].slice(0, MEMORIES_KEPT);
-  return list.slice(0, MEETINGS_KEPT);
+  return list.filter(stays);
 }
 // Everything they remember, newest first, without the meetings in `leave`
 function memories(leave = []) {

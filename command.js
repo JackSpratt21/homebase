@@ -27,7 +27,8 @@ function availability(a) {
   if (next.length) return { is: 'booked', text: 'Next up', about: projectName(next[0], 40) };
   const ai = a === VISUALISER ? '' : aiFor(a);
   if (outToday().includes(a.ai) && !jobDoes(ai, {})) return { is: 'out', text: 'Out of messages today', about: '' };
-  return { is: 'free', text: 'Free', about: '' };
+  const did = lastDid(a);
+  return { is: 'free', text: 'Free', about: did ? `${did.text.charAt(0).toLowerCase()}${did.text.slice(1)} ${dayWord(did.day)}` : '' };
 }
 
 /* ----- How a project is getting on ----- */

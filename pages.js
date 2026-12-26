@@ -135,6 +135,8 @@ function drawArea(view, area) {
           start
         )
       : null;
+  // What I gave the AI team goes under the project it's for
+  const given = f => h('button', { onclick: () => openFilePage(f) }, h('b', null, fileTitle(f)), h('span', null, fileState(f)), h('span', null, 'AI team'), h('em', null, ''));
   if (area === 'Projects')
     return bandPage(
       view,
@@ -144,7 +146,7 @@ function drawArea(view, area) {
         'div',
         { className: 'project-table' },
         h('div', { className: 'heads', 'aria-hidden': 'true' }, ...['Project', 'Next step', 'Stage', 'Due'].map(t => h('span', null, t))),
-        ...items.map(i =>
+        ...items.flatMap(i => [
           h(
             'button',
             { className: (i === first ? 'now' : '') + (db.notes[i.title].stage === 'Done' ? ' over' : ''), onclick: i.open },
@@ -152,8 +154,10 @@ function drawArea(view, area) {
             h('span', null, i.next ? firstUpper(i.next) : 'Nothing left to do'),
             h('span', null, db.notes[i.title].stage || 'Idea'),
             h('em', null, i.due ? dueWord(i.due) : '')
-          )
-        )
+          ),
+          ...teamFiles().filter(f => projectOfFile(f) === i.title).map(given)
+        ]),
+        ...teamFiles().filter(f => !items.some(i => i.title === projectOfFile(f))).map(given)
       ),
       h('div', { className: 'page-links' }, link('New project', add), link('Work beside me', () => go('beside')), link('Grade it', () => go('grade')), link('Show it the error', () => go('error')), link('Job match', () => go('match')), link('Show a visitor', () => go('demo')))
     );
@@ -283,6 +287,7 @@ function drawNote(view, title, overview = false) {
   ].filter(Boolean);
   if (acts.length) page.append(h('div', { className: 'note-acts' }, ...acts));
   if (title === 'Horse app') page.append(...horsePanel());
+  if (note.folder === 'Projects' && !up) page.append(...filesOfProject(title));
   if (note.app) {
     page.append(h('div', { className: 'preview' }, runPage(note.app, note)));
     const box = keyBox(note.app, note, () => draw(true));
