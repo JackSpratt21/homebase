@@ -389,8 +389,11 @@ function startRound(m, people) {
   let rest = people.filter(n => n !== 'Boss' && memberOf(n));
   if (m.combing) {
     // Nobody is asked to read nothing
-    const todo = combLeft(m).length;
-    if (todo) rest = [...rest.filter(n => canAuto(memberOf(n), m)), ...rest.filter(n => !canAuto(memberOf(n), m))].slice(0, todo);
+    const todo = combLeft(m);
+    if (todo.length) {
+      const auto = rest.filter(n => canAuto(memberOf(n), m));
+      rest = combTurns(fileById(m.comb), todo, auto.length ? auto : rest);
+    }
     else m.combing = false;
   }
   m.skipped = [];
