@@ -29,7 +29,7 @@ function folderParts(job) {
     [
       page ? thumb(job) : null,
       h('h3', null, d.name),
-      h('h4', null, `${d.kind}, finished ${day(d.at)}`),
+      h('h4', null, `${workKind(job)}, finished ${day(d.at)}`),
       h('p', null, d.about || job.goal),
       d.live ? h('p', null, h('a', { href: d.live.url, target: '_blank', rel: 'noopener' }, d.live.url.replace('https://', ''))) : null,
       page ? h('button', { className: 'f-link', onclick: () => openFinished(job) }, 'Open it') : null,
@@ -131,7 +131,7 @@ function drawFolder(view, job) {
     book = h('div', { className: 'f-book' }, ...pages),
     prev = h('button', { className: 'f-turn back', onclick: () => turn(-1), 'aria-label': 'Back a page' }, '‹'),
     next = h('button', { className: 'f-turn on', onclick: () => turn(1), 'aria-label': 'Next page' }, '›'),
-    stage = h('div', { className: 'f-stage' }, h('button', { className: 'f-close', onclick: () => go('office', 'portfolio') }, '‹ Portfolio'), h('nav', { className: 'f-tabs', 'aria-label': 'Parts of the folder' }, ...tabs), book, prev, next),
+    stage = h('div', { className: 'f-stage' }, h('button', { className: 'f-close', onclick: () => (opensUp(job) ? go('office', 'portfolio') : goHome(job)) }, opensUp(job) ? '‹ Portfolio' : `‹ ${homeName(job) || 'Projects'}`), h('nav', { className: 'f-tabs', 'aria-label': 'Parts of the folder' }, ...tabs), book, prev, next),
     page = h('div', { className: 'page folder-page' }, h('h1', { className: 'f-title' }, job.delivered.name), stage);
   if (folderAt.id !== job.id) folderAt = { id: job.id, page: 0 };
   let one = null, // one page at a time, on a phone or an upright iPad

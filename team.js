@@ -821,7 +821,7 @@ function finished() {
     { className: 'row' },
     page.html ? h('button', { className: 'solid', onclick: () => go('app') }, 'Open it') : null,
     job.delivered
-      ? h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/' + job.id) }, 'In the portfolio')
+      ? h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/' + job.id) }, opensUp(job) ? 'In the portfolio' : 'See its folder')
       : h(
           'button',
           {

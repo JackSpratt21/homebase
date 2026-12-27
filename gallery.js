@@ -66,7 +66,7 @@ function drawGallery(view, all) {
   let at = Math.max(0, all.findIndex(j => j.id === galleryAt)),
     from = null,
     moved = 0;
-  const others = [db.job, ...(db.jobs || [])].filter(j => j && !openStep(j) && !j.delivered && j.stage !== 'dropped').length,
+  const others = [db.job, ...(db.jobs || [])].filter(j => j && !openStep(j) && !j.delivered && j.stage !== 'dropped' && opensUp(j)).length,
     works = all.map((j, i) =>
       h('button', { className: 'work', onclick: () => (Math.abs(moved) > 8 ? null : i === at ? go('office', 'portfolio/' + j.id) : show(i)), 'aria-label': `${j.delivered.name}${i ? '' : ', the newest'}` })
     ),
@@ -130,7 +130,7 @@ function drawGallery(view, all) {
     officeTop('portfolio'),
     room,
     about,
-    h('p', { className: 'gallery-foot' }, count, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/list') }, others ? `See them as a list, and ${plural(others, 'project')} not finished off` : 'See them as a list'), ownLink())
+    h('p', { className: 'gallery-foot' }, count, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/list') }, others ? `See them as a list, and ${plural(others, 'project')} not finished off` : 'See them as a list'), ownLink(), writtenLink())
   );
   page.onkeydown = e => {
     if (e.key === 'ArrowRight') show(at + 1);

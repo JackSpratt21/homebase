@@ -134,6 +134,7 @@ function drawFilePage(view, id) {
       soft(`${fileState(f)}. Given ${shortDate(f.day)}.`),
       projectPicker(f),
       fixState(f),
+      ...writtenPart(writtenForFile(f)),
       ...(review
         ? [
             h('h2', null, sum ? 'The verdict' : 'Not finished'),
@@ -179,5 +180,5 @@ const fileRow = f => h('button', { className: 'past', onclick: () => openFilePag
 const filesInOffice = () => (teamFiles().length ? [h('h2', null, 'What you gave them'), ...teamFiles().map(fileRow)] : []);
 const filesOfProject = title => {
   const list = teamFiles().filter(f => projectOfFile(f) === title);
-  return list.length ? [h('h2', null, 'With the AI team'), ...list.map(fileRow)] : [];
+  return [...(list.length ? [h('h2', null, 'With the AI team'), ...list.map(fileRow)] : []), ...writtenPart(writtenForNote(title))];
 };

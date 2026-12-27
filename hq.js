@@ -431,7 +431,7 @@ function drawProjects(view) {
   const all = [db.job, ...(db.jobs || [])].filter(Boolean).sort((a, b) => lastMoved(b) - lastMoved(a)),
     open = all.filter(j => !isOver(j)),
     stopped = open.filter(j => !isWorkingOn(j) && !isLinedUp(j) && myTurns(j).length),
-    done = all.filter(j => isOver(j) && j.stage !== 'dropped' && !j.delivered),
+    done = all.filter(j => isOver(j) && j.stage !== 'dropped' && !j.delivered && opensUp(j)),
     dropped = all.filter(j => j.stage === 'dropped'),
     row = j => h('button', { className: 'past', onclick: () => openProject(j.id) }, projectName(j, 90), h('span', { className: 'soft' }, ` · ${stateOf(j)}`));
   view.append(
@@ -447,6 +447,7 @@ function drawProjects(view) {
       ...open.map((j, i) => projectLine(j, i < 4)),
       ...done.slice(0, 4).map((j, i) => projectLine(j, open.length + i < 5)),
       ...(done.length > 4 ? [h('h2', null, 'Finished earlier'), ...done.slice(4).map(row)] : []),
+      ...writtenInOffice(),
       ...(dropped.length ? [h('h2', null, 'Abandoned'), ...dropped.map(row)] : [])
     )
   );

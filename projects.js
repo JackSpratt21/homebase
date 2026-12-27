@@ -19,7 +19,7 @@ function logJob(job, text) {
 }
 function stateOf(j) {
   if (j.stage === 'dropped') return 'Abandoned';
-  if (j.delivered && !openStep(j)) return 'In the portfolio';
+  if (j.delivered && !openStep(j) && opensUp(j)) return 'In the portfolio';
   if (!openStep(j)) return 'Finished';
   if (j.stage === 'paused') return 'Paused';
   if (waitsForMe(j)) return 'Waiting for your yes';
