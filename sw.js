@@ -7,6 +7,8 @@ const FILES = [
   'helping.css',
   'summaries.js',
   'store.js',
+  'merge.js',
+  'safe.js',
   'notes.js',
   'router.js',
   'assistant.js',

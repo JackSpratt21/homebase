@@ -1416,3 +1416,32 @@ body.look {
     padding: 0;
   }
 }
+
+/* ----- Backup, the copies kept here, and a note changed on two devices ----- */
+.copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+.copy-row p {
+  margin: 2px 0 0;
+}
+.copy-row button {
+  flex: none;
+}
+.clash {
+  margin: 20px 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-left: 3px solid #e2a65e;
+  border-radius: 4px;
+}
+.clash pre {
+  max-height: 220px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font: inherit;
+}

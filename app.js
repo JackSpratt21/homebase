@@ -71,15 +71,7 @@ const SETTINGS = {
   Publishing: () => [siteSettings()],
   'Sync and backup': () => [
     syncSettings(),
-    h('h2', null, 'Backup'),
-    soft('Save a copy now and then. If the app is deleted from this device, your notes go with it.'),
-    h(
-      'div',
-      { className: 'row' },
-      h('button', { className: 'solid', onclick: backup }, 'Save a backup'),
-      h('button', { className: 'quiet', onclick: () => $('restore').click() }, 'Restore a backup'),
-      h('input', { type: 'file', id: 'restore', accept: '.json,application/json', hidden: true, onchange: restore })
-    )
+    backupSettings()
   ],
   'For fun': () => [ghostSettings(), rareSettings(), citySettings(), lookSettings()]
 };
@@ -128,77 +120,6 @@ async function saveSettings(e) {
     say(`Could not look up "${town}". Check the Wi-Fi and try again.`);
   }
 }
-async function backup() {
-  const file = new File([JSON.stringify({ ...db, exported: dayKey() }, null, 1)], `homebase-${dayKey()}.json`, {
-    type: 'application/json'
-  });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] });
-      return;
-    } catch (e) {
-      if (e.name === 'AbortError') return;
-    }
-  }
-  const a = h('a', { href: URL.createObjectURL(file), download: file.name });
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-// Checks a backup is really Homebase's, and in one piece, before anything is replaced
-function checkBackup(d) {
-  const obj = x => x && typeof x === 'object' && !Array.isArray(x);
-  if (!obj(d) || !obj(d.notes) || !obj(d.settings)) return 'That file is not a Homebase backup.';
-  for (const [t, n] of Object.entries(d.notes))
-    if (!obj(n) || typeof n.text !== 'string' || typeof n.folder !== 'string') return `The note "${short(t, 40)}" in that backup is broken.`;
-  if (d.weights !== undefined && (!Array.isArray(d.weights) || d.weights.some(w => !obj(w) || typeof w.day !== 'string' || !(+w.kg > 0))))
-    return 'The weigh-ins in that backup are broken.';
-  if (
-    d.workouts !== undefined &&
-    (!Array.isArray(d.workouts) ||
-      d.workouts.some(w => !obj(w) || typeof w.day !== 'string' || !Array.isArray(w.sets) || w.sets.some(s => !obj(s) || typeof s.ex !== 'string' || !(+s.reps > 0))))
-  )
-    return 'The workouts in that backup are broken.';
-  return '';
-}
-async function restore(e) {
-  const f = e.target.files[0];
-  e.target.value = '';
-  if (!f) return;
-  let d;
-  try {
-    d = JSON.parse(await f.text());
-  } catch (err) {
-    return say('That file is not a Homebase backup.');
-  }
-  const wrong = checkBackup(d);
-  if (wrong) return say(wrong + ' Nothing was changed.');
-  const what = [
-    plural(Object.keys(d.notes).length, 'note'),
-    plural((d.weights || []).length, 'weigh-in'),
-    d.workouts === undefined ? 'no workout log' : plural(d.workouts.length, 'workout')
-  ].join(', ');
-  const older = d.workouts === undefined && (db.workouts || []).length;
-  if (
-    !confirm(
-      `This backup${d.exported ? ' from ' + longDate(d.exported) : ''} has ${what}. Replace everything on this device with it?` +
-        (older ? ` It was made before workouts were added, so your ${plural(db.workouts.length, 'workout')} here will be kept.` : '')
-    )
-  )
-    return;
-  try {
-    localStorage.setItem('homebase-before-restore', JSON.stringify(db)); // a way back, just in case
-  } catch (err) {
-    /* not enough room for a spare copy */
-  }
-  // A backup from before workouts existed has none, so keep the ones already on this device
-  const keepWorkouts = d.workouts === undefined && (db.workouts || []).length ? db.workouts : null;
-  db = upgrade(d);
-  if (keepWorkouts) db.workouts = keepWorkouts;
-  save();
-  go('home');
-  say(`Backup restored: ${what}.`);
-}
-
 // ----- Clock, weather and timer -----
 function drawClock() {
   const d = new Date(),
