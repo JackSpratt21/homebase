@@ -271,7 +271,7 @@ $('ring').onclick = startCall;
 // Called by sync.js when another device changed something. Never over something half typed.
 function teamSynced() {
   const typed = [...document.querySelectorAll('#view textarea')].some(x => x.value);
-  if (!meetingBusy && !running && !voting && !typed && !editingAgent && ['office', 'person', 'team', 'saved', 'note'].includes(route().page)) draw(true);
+  if (!meetingBusy && !(route().page === 'team' && isWorkingOn(db.job)) && !voting && !typed && !editingAgent && ['office', 'person', 'team', 'saved', 'note'].includes(route().page)) draw(true);
 }
 
 window.onhashchange = () => {

@@ -221,7 +221,7 @@ function ownNext() {
       .sort((a, b) => ((ownBy(a.name)[0] || {}).at || 0) - ((ownBy(b.name)[0] || {}).at || 0))[0] || null
   );
 }
-const ownBusy = () => !!(running || meetingBusy || call || testing || scouting || reviewing || trying || ownWork || editing || document.body.classList.contains('in-app'));
+const ownBusy = () => !!(runs.size || meetingBusy || call || testing || scouting || reviewing || trying || ownWork || editing || document.body.classList.contains('in-app'));
 function ownCanStart(now = Date.now()) {
   const last = ownAll()[0],
     turn = db.ownTurn;
@@ -436,7 +436,7 @@ function deleteProject(id) {
   const name = (job.delivered || {}).name || projectName(job, 60);
   if (job.delivered && job.delivered.live) return say('Take the public page down first. That’s in the full report, under sharing.');
   if (!confirm(`Delete ${name}, with everything the team wrote for it?`)) return;
-  if (db.job === job) stopTeam();
+  stopTeam(id);
   remember();
   if (db.job === job) db.job = null;
   db.jobs = db.jobs.filter(j => j.id !== id);

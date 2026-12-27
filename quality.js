@@ -118,12 +118,12 @@ async function findPages(about, signal) {
   return { urls: found.value || [], wiki: (known.value || []).filter(w => w.text) };
 }
 // An answer, and for these two which pages were really opened for it
-async function answerFor(step, signal, ai) {
-  const prompt = messageFor(step);
+async function answerFor(step, signal, ai, job) {
+  const prompt = messageFor(step, job);
   // Read as it's written, so a long page isn't mistaken for a stuck one
   const writing = orCan(ai) ? undefined : { onText: () => {}, perModel: 110000, silence: 110000 };
   if (!canLook(step)) return { text: await ask(prompt, signal, ai, JOB_TURN, writing) };
-  const { urls, wiki } = await findPages(`${step.task} ${db.job ? short(db.job.goal, 200) : ''}`, signal),
+  const { urls, wiki } = await findPages(`${step.task} ${short(job.goal, 200)}`, signal),
     rules = `\n\nRules for this one: open the pages below and any others whose address you are sure of, and answer from what they say. Put the page's full address straight after each claim. If no page you opened shows it, write [unchecked] after it. Never write an address you did not open.${urls.length ? `\n\nOpen these:\n${urls.join('\n')}` : ''}${wiki.length ? `\n\nAlready opened for you:\n${wiki.map(w => `${w.url}\n${w.text}`).join('\n\n')}` : ''}`;
   let text = '',
     opened = [];
@@ -373,34 +373,43 @@ function askForFix(job, problems) {
   logJob(job, `Tester sent it back to be fixed: ${problems[0]}`);
   save();
 }
+let pixelFree = Promise.resolve(); // Pixel tests one page at a time, because the iPad is slow
 // True when there's another turn to do
-async function checkWork(signal) {
-  const id = db.job.id,
-    { html, cut } = jobPage(db.job);
-  if (db.job.type === 'answer' || (!html && !cut)) return false;
-  if (html && !testOf(db.job)) {
-    testing = id;
-    say('Pixel is trying it out.');
-    if (route().page === 'team' && !editingAgent) draw(true);
-    officeMoved();
+async function checkWork(signal, id) {
+  const start = anyJob(id),
+    first = jobPage(start);
+  if (start.type === 'answer' || (!first.html && !first.cut)) return false;
+  if (first.html && !testOf(start)) {
+    const before = pixelFree;
+    let done;
+    pixelFree = new Promise(ok => (done = ok));
     try {
-      const t = await tryOut(html, signal);
-      if (!db.job || db.job.id !== id) return false;
-      db.job.tests = [...(db.job.tests || []), t].slice(-6);
-      logJob(db.job, `Tester tried it: ${t.problems.length ? plural(t.problems.length, 'problem') : 'nothing broke'}`);
+      await before;
+      if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
+      if (!anyJob(id)) return false;
+      testing = id;
+      say('Pixel is trying it out.');
+      if (route().page === 'team' && db.job && db.job.id === id && !editingAgent) draw(true);
+      officeMoved();
+      const t = await tryOut(jobPage(anyJob(id)).html, signal),
+        job = anyJob(id);
+      if (!job) return false;
+      job.tests = [...(job.tests || []), t].slice(-6);
+      logJob(job, `Tester tried it: ${t.problems.length ? plural(t.problems.length, 'problem') : 'nothing broke'}`);
       save();
     } finally {
-      testing = '';
+      if (testing === id) testing = '';
+      done();
     }
   }
-  const job = db.job,
+  const job = anyJob(id),
     problems = problemsWith(job);
   if (!problems.length || (job.fixes || 0) >= FIXES) return false;
   askForFix(job, problems);
-  return jobDoes(currentStep().ai);
+  return jobDoes(currentStep(job).ai, job);
 }
-const fixMessage = step =>
-  `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}\n\nThe whole job: ${db.job.goal}\n\nThe page as it is now:\n\n\`\`\`html\n${jobPage(db.job).html}\n\`\`\`\n\nIt was opened and tried for real, and this is what is wrong:\n${step.fix.map(x => `- ${x}`).join('\n')}\n\nFind the cause of each one and fix it, without breaking or removing anything that works.\n\n${houseRules(db.job)}\n\nStart with one or two short, plain sentences on what was wrong and what you changed. ${CHECK_RULES}\n\nThen the whole fixed page as one complete HTML file in a single html code block, with every line written out.\n\n${TEXT_ONLY}`;
+const fixMessage = (step, job) =>
+  `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}\n\nThe whole job: ${job.goal}\n\nThe page as it is now:\n\n\`\`\`html\n${jobPage(job).html}\n\`\`\`\n\nIt was opened and tried for real, and this is what is wrong:\n${step.fix.map(x => `- ${x}`).join('\n')}\n\nFind the cause of each one and fix it, without breaking or removing anything that works.\n\n${houseRules(job)}\n\nStart with one or two short, plain sentences on what was wrong and what you changed. ${CHECK_RULES}\n\nThen the whole fixed page as one complete HTML file in a single html code block, with every line written out.\n\n${TEXT_ONLY}`;
 
 /* ----- Things worth knowing before they become a problem. Worked out from what's saved ----- */
 function warningsOf(job) {
@@ -429,7 +438,7 @@ function warningBox(job) {
   return all.length ? h('div', { className: 'warnings' }, h('h2', null, 'Worth knowing'), ...all.slice(0, 5).map(x => h('p', null, x))) : null;
 }
 async function testNow() {
-  if (running) return say('They are still working. Wait for that first.');
+  if (isWorkingOn(db.job)) return say('They are still working on it. Wait for that first.');
   await runTeam();
 }
 function testBox(job) {
@@ -446,7 +455,7 @@ function testBox(job) {
     ...t.problems.map(x => h('p', null, x)),
     ...t.notes.map(soft),
     fixes ? soft(`The team has already fixed it ${fixes === 1 ? 'once' : `${fixes} times`} because of a test.`) : null,
-    problems.length && !running
+    problems.length && !isWorkingOn(job)
       ? h(
           'button',
           {

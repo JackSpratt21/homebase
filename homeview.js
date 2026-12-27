@@ -92,7 +92,7 @@ function homeTiles() {
     life = jobs.find(i => i.kind === 'life' && i.title !== 'Gym'),
     dig = digNow(),
     team = needsMe(),
-    working = openProjects().find(isWorkingOn),
+    working = openProjects().filter(isWorkingOn),
     item = (name, picture, i, none, area) => ({
       name,
       picture,
@@ -116,7 +116,7 @@ function homeTiles() {
       {
         name: 'AI team',
         picture: 'team',
-        under: meetingBusy ? 'In a meeting' : working ? `Working on ${projectName(working, 26)}` : team.length ? `${plural(team.length, 'thing')} need${team.length === 1 ? 's' : ''} you` : 'All free',
+        under: meetingBusy ? 'In a meeting' : working.length ? `Working on ${working.length > 1 ? `${working.length} projects` : projectName(working[0], 26)}` : team.length ? `${plural(team.length, 'thing')} need${team.length === 1 ? 's' : ''} you` : 'All free',
         rank: 999,
         open: () => go('office')
       }

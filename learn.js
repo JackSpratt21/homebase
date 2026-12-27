@@ -401,7 +401,6 @@ function drawDoing(view) {
               {
                 className: 'quiet',
                 onclick: () => {
-                  if (running) return say('They are still working on a project. Wait for that first.');
                   draftJob('', 'Say what you want made, and they will work the same way.', { playbook: p.id });
                 }
               },

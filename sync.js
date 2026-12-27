@@ -392,7 +392,7 @@ function showSynced() {
     typed = [...document.querySelectorAll('#view textarea')].some(x => x.value);
   if (page === 'home') refreshHome();
   else if (page === 'office' || page === 'person' || page === 'team') {
-    if (!meetingBusy && !running && !editingAgent && !typed) draw(true);
+    if (!meetingBusy && !(page === 'team' && isWorkingOn(db.job)) && !editingAgent && !typed) draw(true);
   } else if (!['settings', 'vote', 'helper', 'city'].includes(page)) draw(true);
 }
 

@@ -323,7 +323,7 @@ async function settleRounds() {
     save();
   }
 }
-const betsBusy = () => betting || document.hidden || navigator.onLine === false || meetingBusy || voting || running || call;
+const betsBusy = () => betting || document.hidden || navigator.onLine === false || meetingBusy || voting || runs.size || call;
 async function betsTick() {
   if ((db.bets && db.bets.off) || betsBusy()) return;
   const today = dayKey(),

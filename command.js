@@ -46,6 +46,7 @@ function healthOf(j) {
   if (!next) return problemsWith(j).length ? { is: 'risk', text: 'Has a problem', why: problemsWith(j)[0] } : { is: 'good', text: j.delivered ? 'Finished' : 'Ready to finish off', why: '' };
   if (j.stage === 'paused') return { is: 'off', text: 'Paused', why: '' };
   if (isWorkingOn(j)) return { is: 'good', text: 'Working', why: `${nameOfRole(next.kind ? 'Boss' : next.agent)} is on it` };
+  if (isLinedUp(j)) return { is: 'good', text: 'Next up', why: 'It starts when another one finishes' };
   if (stuck) return { is: 'risk', text: 'Stopped', why: stuck.trouble };
   if (left !== null && left < 0) return { is: 'risk', text: 'Late', why: `It was needed ${shortDate(j.due)}` };
   if (left !== null && left <= 2 && shareDone(j) < 0.7) return { is: 'risk', text: 'Tight', why: `Needed ${dueText(j.due)}, with ${Math.round(shareDone(j) * 100)}% of the turns done` };
