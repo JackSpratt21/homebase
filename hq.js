@@ -102,21 +102,26 @@ const projectName = (j, n = 42) => {
 };
 const nameOfRole = role => callName(memberOf(role) || { name: role });
 const taskOf = s => s.task || s.ask || (s.kind === 'plan' ? 'The plan' : 'Putting it all together');
-const isWorkingOn = j => !!running && j === db.job;
+const isWorkingOn = j => !!j && runs.has(j.id);
+const isLinedUp = j => !!j && linedUp.includes(j.id);
 
 /* ----- What everyone is doing ----- */
 function doingNow(a) {
-  if (a.name === 'Tester' && testing && db.job && db.job.id === testing) return { on: true, text: 'Testing', job: db.job, step: { task: 'Opening it and pressing everything' } };
+  if (a.name === 'Tester' && testing && anyJob(testing)) return { on: true, text: 'Testing', job: anyJob(testing), step: { task: 'Opening it and pressing everything' } };
   const m = db.meeting;
   if (m && meetingBusy && !busyNote && nextUp(m) === a) return { on: true, text: a === VISUALISER ? 'Drawing' : m.combing && a !== db.boss ? 'Reading the files' : 'Talking', meeting: true };
   if (call && (a === db.boss || call.people.includes(a.name))) return { on: true, text: 'On the call', meeting: true };
-  for (const j of openProjects()) {
-    if (isHeld(j)) continue;
-    const step = turnsNow(j).find(s => (s.kind ? 'Boss' : s.agent) === a.name);
-    if (!step) continue;
-    if (isWorkingOn(j) && jobDoes(step.ai, j)) return { on: true, text: step.kind === 'plan' ? 'Planning' : step.kind ? 'Finishing it' : 'Working', job: j, step };
-    return { text: 'Waiting for you', job: j, step };
+  const theirs = openProjects()
+      .filter(j => !isHeld(j))
+      .map(j => ({ job: j, step: turnsNow(j).find(s => (s.kind ? 'Boss' : s.agent) === a.name) }))
+      .filter(x => x.step),
+    on = theirs.filter(x => isWorkingOn(x.job) && jobDoes(x.step.ai, x.job));
+  if (on.length) {
+    const { job, step } = on[0];
+    return { on: true, text: on.length > 1 ? `On ${on.length} projects` : step.kind === 'plan' ? 'Planning' : step.kind ? 'Finishing it' : 'Working', job, step, others: on.slice(1).map(x => x.job) };
   }
+  const stuck = theirs.find(x => !isLinedUp(x.job) || !jobDoes(x.step.ai, x.job));
+  if (stuck) return { text: 'Waiting for you', ...stuck };
   if (m && !meetingBusy && nextUp(m) === a) return { text: 'Waiting for you', meeting: true };
   if (m && meetingBusy && m.queue.includes(a.name)) return { on: true, text: 'In the meeting', meeting: true };
   if (ownWork && ownWork.role === a.name) return { on: true, text: ownWork.text, own: true };
@@ -160,10 +165,12 @@ function needsMe() {
     const turns = turnsNow(j),
       hand = turns.filter(s => !jobDoes(s.ai, j));
     for (const s of hand) add(`Get ${nameOfRole(s.agent)}'s answer from ${s.ai}`, projectName(j), open, 'Do it now', j.id);
-    if (hand.length < turns.length && !isWorkingOn(j))
+    if (hand.length < turns.length && !isWorkingOn(j) && !isLinedUp(j))
       add(`Let ${turns.filter(s => !hand.includes(s)).map(s => nameOfRole(s.agent)).join(' and ')} carry on`, projectName(j), open, 'Open it', j.id);
   }
-  if (db.job && !openStep(db.job) && !db.job.stage && !db.job.delivered && !running) add('Look at what the team made', projectName(db.job), () => openProject(db.job.id), 'See it');
+  // The one in front of me, and any that finished while I was on something else
+  for (const j of allJobs())
+    if ((j === db.job || j.unseen) && !openStep(j) && !j.stage && !j.delivered && !isWorkingOn(j)) add('Look at what the team made', projectName(j), () => openProject(j.id), 'See it');
   const changes = waitingChanges().length;
   if (changes) add(changes > 1 ? `Decide on ${changes} changes to the team` : 'Decide on a change to the team', 'From the last reports', () => go('office', 'doing'), 'See them');
   const m = db.meeting,
@@ -174,16 +181,14 @@ function needsMe() {
 
 /* ----- Getting around ----- */
 function openProject(id) {
-  if (db.job && db.job.id === id) return go('team');
-  if (running) return say('They are still working on another project. Stop that one first, or wait for it.');
+  if (db.job && db.job.id === id) {
+    delete db.job.unseen;
+    return go('team');
+  }
   openJob(id);
   go('team');
 }
 function newProject() {
-  if (running) {
-    go('team');
-    return say('They are still working on this one. Stop it here first, then start another.');
-  }
   parkJob();
   go('team');
 }
@@ -356,7 +361,7 @@ function drawFloor(view) {
           'button',
           { onclick: () => openProject(j.id) },
           h('b', null, projectName(j, 34)),
-          h('span', { className: !j.stage && (waitsForMe(j) || (!isWorkingOn(j) && turnsNow(j).length)) ? 'asks' : '' }, j.stage ? 'Paused' : isWorkingOn(j) ? 'Working' : 'Needs you'),
+          h('span', { className: !j.stage && (waitsForMe(j) || (!isWorkingOn(j) && !isLinedUp(j) && turnsNow(j).length)) ? 'asks' : '' }, j.stage ? 'Paused' : isWorkingOn(j) ? 'Working' : isLinedUp(j) ? 'Next up' : 'Needs you'),
           progress(j)
         )
       )
@@ -392,7 +397,7 @@ function projectLine(j, picture) {
     over = !openStep(j),
     ask = !over && needsMe().find(x => x.id && x.id === j.id),
     turns = waitsForMe(j) ? [] : turnsNow(j),
-    what = j.stage === 'paused' ? 'Paused' : over ? `Finished ${shortDate(dayKey(new Date(lastMoved(j) || Date.now())))}` : turns.length ? short(taskOf(turns[0]), 60) : '';
+    what = j.stage === 'paused' ? 'Paused' : isLinedUp(j) ? 'Next up, when another one finishes' : over ? `Finished ${shortDate(dayKey(new Date(lastMoved(j) || Date.now())))}` : turns.length ? short(taskOf(turns[0]), 60) : '';
   return h(
     'div',
     { className: 'line' + (over ? ' over' : ask ? ' asks' : '') },
@@ -424,6 +429,7 @@ function drawProjects(view) {
   wasInOffice = true;
   const all = [db.job, ...(db.jobs || [])].filter(Boolean).sort((a, b) => lastMoved(b) - lastMoved(a)),
     open = all.filter(j => !isOver(j)),
+    stopped = open.filter(j => !isWorkingOn(j) && !isLinedUp(j) && myTurns(j).length),
     done = all.filter(j => isOver(j) && j.stage !== 'dropped' && !j.delivered),
     dropped = all.filter(j => j.stage === 'dropped'),
     row = j => h('button', { className: 'past', onclick: () => openProject(j.id) }, projectName(j, 90), h('span', { className: 'soft' }, ` · ${stateOf(j)}`));
@@ -435,6 +441,7 @@ function drawProjects(view) {
       ...filesInOffice(),
       ...(teamFiles().length ? [h('h2', null, 'What they are making')] : []),
       ...(all.length ? [] : [teamFiles().length ? null : h('h1', null, 'No projects yet'), soft('Tell Gemma what you want made. She splits it up and picks who does what.'), h('button', { className: 'solid', onclick: newProject }, 'Start one')].filter(Boolean)),
+      stopped.length > 1 ? h('button', { className: 'hq-button main', id: 'startAll', style: 'margin-top:14px', onclick: () => startAll(stopped) }, `Carry on with all ${stopped.length}`) : null,
       all.length ? h('div', { className: 'line-names', 'aria-hidden': 'true' }, ...LINE.map(x => h('span', null, x))) : null,
       ...open.map((j, i) => projectLine(j, i < 4)),
       ...done.slice(0, 4).map((j, i) => projectLine(j, open.length + i < 5)),
@@ -650,7 +657,7 @@ function drawPerson(view, role) {
               { className: 'doing' + (now.on ? '' : ' waits'), onclick: () => (now.own ? go('office', 'own') : now.meeting ? go('office', 'room') : openProject(now.job.id)) },
               h('span', null, now.on ? 'On now' : 'Waiting for you'),
               h('b', null, now.own ? now.text : now.meeting ? (now.on ? now.text : 'The meeting') : short(taskOf(now.step), 110)),
-              h('i', null, now.own ? 'Nobody asked for this one' : now.meeting ? (db.meeting ? titleOf(db.meeting) : '') : projectName(now.job))
+              h('i', null, now.own ? 'Nobody asked for this one' : now.meeting ? (db.meeting ? titleOf(db.meeting) : '') : [now.job, ...(now.others || [])].map(j => projectName(j)).join(', '))
             )
           : h('p', { className: 'doing' }, h('span', null, { booked: `Next up: ${state.about}`, out: 'Out of messages today' }[state.is] || 'Nothing on right now'), did ? h('b', null, did.text) : null, did ? h('i', null, `The last thing ${name} did, ${dayWord(did.day)}`) : null),
         a === VISUALISER ? null : personFacts(a),

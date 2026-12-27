@@ -41,10 +41,10 @@ const fixEndRules = job =>
     : '';
 
 /* ----- Starting it ----- */
-let fixWaiting = ''; // the project that starts when they've finished another one, or when I hang up
+const fixWaiting = new Set(); // the projects that start when I hang up
 function startFixing(f, topics = []) {
   const old = fixesOf(f).find(j => !isOver(j));
-  if (old && ((running && old === db.job) || fixWaiting === old.id)) return say("They're already on it.");
+  if (old && (isWorkingOn(old) || isLinedUp(old) || fixWaiting.has(old.id))) return say("They're already on it.");
   let job = old;
   if (!job) {
     const review = reviewOf(f);
@@ -72,32 +72,27 @@ function startFixing(f, topics = []) {
     db.jobFrom = null;
   }
   save();
-  if (running || call) {
-    fixWaiting = job.id;
+  if (call) {
+    fixWaiting.add(job.id);
     draw(true);
-    return say(running ? "They'll start as soon as they finish what they're on. Keep this open." : "They'll start when you hang up.");
+    return say("They'll start when you hang up.");
   }
   beginFix(job.id);
 }
+// It runs beside whatever else they're on, and the project I have open stays open
 function beginFix(id) {
-  fixWaiting = '';
-  if (!db.job || db.job.id !== id) {
-    parkJob();
-    const j = db.jobs.find(x => x.id === id);
-    if (!j) return;
-    db.jobs = db.jobs.filter(x => x !== j);
-    db.job = j;
-    save();
+  fixWaiting.delete(id);
+  const job = anyJob(id);
+  if (!job) return;
+  if (!myTurns(job).length) {
+    openProject(id);
+    return say(whoIsNext(currentSteps(job)));
   }
-  if (!myTurns().length) {
-    go('team');
-    return say(whoIsNext(currentSteps()));
-  }
-  runTeam();
+  runTeam(id);
   draw(true);
-  say("They're on it. Keep this open while they work.");
+  if (isWorkingOn(job)) say("They're on it. Keep this open while they work.");
 }
-setInterval(() => fixWaiting && !running && !call && beginFix(fixWaiting), 3000);
+setInterval(() => !call && [...fixWaiting].forEach(beginFix), 3000);
 
 /* ----- Being told to in a meeting ----- */
 const FIX_ORDER =
@@ -126,13 +121,13 @@ function fixState(f) {
   return h(
     'div',
     { className: 'row fix-state' },
-    h('span', null, over ? 'They have finished the fixes.' : fixWaiting === j.id ? `Their fixes start ${call ? 'when you hang up' : 'when they finish what they’re on'}.` : isWorkingOn(j) ? `They're fixing it now. ${stateOf(j)}.` : `The fixes have stopped. ${stateOf(j)}.`),
+    h('span', null, over ? 'They have finished the fixes.' : fixWaiting.has(j.id) ? 'Their fixes start when you hang up.' : isLinedUp(j) ? 'Their fixes start when another project finishes.' : isWorkingOn(j) ? `They're fixing it now. ${stateOf(j)}.` : `The fixes have stopped. ${stateOf(j)}.`),
     h('button', { className: 'quiet', onclick: () => openProject(j.id) }, over ? 'See the fixes' : 'See the work')
   );
 }
 const canStartFix = f => {
   const j = fixesOf(f)[0];
-  return !j || (!isOver(j) ? !isWorkingOn(j) && fixWaiting !== j.id : true);
+  return !j || (!isOver(j) ? !isWorkingOn(j) && !isLinedUp(j) && !fixWaiting.has(j.id) : true);
 };
 const fixButton = (f, main) => {
   if (!canStartFix(f)) return null;

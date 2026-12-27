@@ -170,7 +170,6 @@ function answerIdea(p, state, done) {
   say(done);
 }
 function startFrom(p, text, more = {}) {
-  if (running) return say('They are still working on a project. Wait for that, or stop it first.');
   const x = inList('proposals', p.id);
   if (x) Object.assign(x, { state: 'yes', at: Date.now() });
   draftJob(text, 'Check it, change what you like, then give it to the boss. She plans it, and you say yes to the plan.', { idea: p.id, ...more });
@@ -226,9 +225,9 @@ function proposalCard(p) {
   );
 }
 // The version picked from an experiment goes in with the project, so nobody starts again
-const trialCode = step => {
-  const p = db.job.idea && inList('proposals', db.job.idea),
-    m = p && p.made && p.made[db.job.fromTrial];
+const trialCode = (step, job) => {
+  const p = job.idea && inList('proposals', job.idea),
+    m = p && p.made && p.made[job.fromTrial];
   return m && m.html && !step.kind && stageOf(step.agent) === 2 ? `\n\nThe version from the experiment. Build on it:\n\n\`\`\`html\n${m.html.slice(0, 60000)}\n\`\`\`` : '';
 };
 

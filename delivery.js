@@ -173,6 +173,7 @@ function finishProject(id, name, about, left, report) {
   job.delivered = { ...(job.delivered || {}), at: Date.now(), name, about, left, kind: job.type === 'answer' ? 'Written work' : /<canvas|\bgame\b/i.test(jobPage(job).html + job.goal) && /\bgame|play|quiz\b/i.test(job.goal) ? 'Game' : 'Website or app' };
   logJob(job, `You finished the project${left.length ? `, knowing about ${plural(left.length, 'thing')} left` : ''}`);
   finishing = '';
+  stopTeam(id);
   parkJob();
   go('office', 'portfolio/' + id);
   say(`${name} is in the portfolio.`);
@@ -294,7 +295,6 @@ function folderList(job) {
 /* ----- The portfolio ----- */
 let portfolioFind = '';
 const reuseIt = j => {
-  if (running) return say('They are still working on another project. Wait for that, or stop it first.');
   parkJob();
   db.jobDraft = '';
   db.jobFrom = { reuse: [j.id] };
@@ -454,10 +454,10 @@ function readReuse(job, text) {
 }
 const reused = job => (job.reuse || []).map(anyJob).filter(j => j && jobPage(j).html);
 // Only the people who build get the code, because it's long
-const reuseCode = step =>
-  step.kind === 'plan' || !(step.kind || stageOf(step.agent) === 2) || (step.kind && jobPage(db.job).html)
+const reuseCode = (step, job) =>
+  step.kind === 'plan' || !(step.kind || stageOf(step.agent) === 2) || (step.kind && jobPage(job).html)
     ? ''
-    : reused(db.job)
+    : reused(job)
         .map(j => `\n\nStart from this finished page of ours, ${(j.delivered || {}).name || projectName(j)}. Keep what fits and change the rest:\n\n\`\`\`html\n${jobPage(j).html.slice(0, 60000)}\n\`\`\``)
         .join('');
 
@@ -476,7 +476,7 @@ function outsideBox(job) {
       {
         className: 'quiet',
         onclick: () => {
-          if (running) return say('Someone is writing. Wait for them, or press Stop here first.');
+          if (isWorkingOn(job)) return say('Someone is writing. Wait for them, or press Stop here first.');
           if (!who.value.trim() || !text.value.trim()) return say('Say who it is from, and paste what they gave you.');
           addOutside(job, who.value.trim(), text.value.trim());
         }

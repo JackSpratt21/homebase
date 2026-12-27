@@ -267,7 +267,7 @@ async function restore(e) {
 }
 // Replaces everything here with a backup or one of the daily copies
 async function putCopyBack(d, name) {
-  if (meetingBusy || running) return say('The team is still working. Stop them first, then try again.');
+  if (meetingBusy || runs.size) return say('The team is still working. Stop them first, then try again.');
   const what = whatsIn(d),
     older = d.workouts === undefined && (db.workouts || []).length;
   if (

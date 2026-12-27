@@ -42,8 +42,8 @@ function keepJobs(list) {
 }
 
 /* ----- Moving between them ----- */
+// Whoever is working on it carries on
 function parkJob() {
-  stopTeam();
   if (db.job) db.jobs = keepJobs([db.job, ...db.jobs.filter(j => j.id !== db.job.id)]);
   db.job = null;
   save();
@@ -54,6 +54,7 @@ function openJob(id) {
   if (!j) return say("That project isn't here any more.");
   db.jobs = db.jobs.filter(x => x !== j);
   db.job = j;
+  delete j.unseen;
   save();
   draw();
 }
@@ -68,7 +69,7 @@ function draftJob(text, done, from) {
 }
 function projectList() {
   const all = [...(db.jobs || [])].sort((a, b) => lastMoved(b) - lastMoved(a)),
-    row = j => h('button', { className: 'past', onclick: () => openJob(j.id) }, short(j.goal, 90), h('span', { className: 'soft' }, ` · ${stateOf(j)}`)),
+    row = j => h('button', { className: 'past', onclick: () => openJob(j.id) }, short(j.goal, 90), h('span', { className: 'soft' }, ` · ${isWorkingOn(j) ? 'Working on it now' : isLinedUp(j) ? 'Next up' : stateOf(j)}`)),
     open = all.filter(j => !isOver(j)),
     over = all.filter(isOver);
   return [
@@ -132,8 +133,10 @@ function standInTick(job, turns) {
 /* ----- Pausing and abandoning. Only I can do either ----- */
 function setStage(stage) {
   const job = db.job;
-  if (stage) job.stage = stage;
-  else delete job.stage;
+  if (stage) {
+    job.stage = stage;
+    stopTeam(job.id);
+  } else delete job.stage;
   logJob(job, stage === 'paused' ? 'You paused it' : stage === 'dropped' ? 'You abandoned it' : 'You started it again');
   save();
 }
@@ -301,7 +304,7 @@ function projectTools() {
               },
               'Abandon it'
             ),
-            doesItself(aiFor(db.boss)) && !running
+            doesItself(aiFor(db.boss)) && !isWorkingOn(job)
               ? h('button', { className: 'quiet', disabled: advising === job.id, onclick: askWhetherToStop }, advising === job.id ? `${callName(db.boss)} is thinking` : `Ask ${callName(db.boss)} first`)
               : null
           )
