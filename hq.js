@@ -120,11 +120,12 @@ function doingNow(a) {
     const { job, step } = on[0];
     return { on: true, text: on.length > 1 ? `On ${on.length} projects` : step.kind === 'plan' ? 'Planning' : step.kind ? 'Finishing it' : 'Working', job, step, others: on.slice(1).map(x => x.job) };
   }
+  const own = ownRuns.get(a.name);
+  if (own && !own.held) return { on: true, text: own.text, own: true };
   const stuck = theirs.find(x => !isLinedUp(x.job) || !jobDoes(x.step.ai, x.job));
   if (stuck) return { text: 'Waiting for you', ...stuck };
   if (m && !meetingBusy && nextUp(m) === a) return { text: 'Waiting for you', meeting: true };
   if (m && meetingBusy && m.queue.includes(a.name)) return { on: true, text: 'In the meeting', meeting: true };
-  if (ownWork && ownWork.role === a.name) return { on: true, text: ownWork.text, own: true };
   return null;
 }
 // What they did last, newest first: meetings, calls and files they went through, as well as projects

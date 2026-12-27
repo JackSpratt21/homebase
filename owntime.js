@@ -1,11 +1,13 @@
 // What the team does when nobody needs them. When Homebase is open and has been left alone for a while,
-// one person at a time makes a small project of their own, to try something they haven't done before.
+// anyone who's free makes a small project of their own, to try something they haven't done before. A few go at
+// once, also while others are on a project of mine. Mine comes first: whoever I need puts theirs down until it's done.
 // Pixel tests it and they get one go at fixing it. What they really made, used and got wrong is what they
 // can bring up in meetings, on calls, in votes and on projects.
 'use strict';
 
-const OWN_IDLE = 10 * 60000; // left alone this long
-const OWN_GAP = 20 * 60000; // between one project and the next, on any device
+const OWN_IDLE = 5 * 60000; // left alone this long
+const OWN_AT_ONCE = 3; // people on their own projects. Any more and the free AIs start turning us away
+const OWN_RETRY = 5 * 60000; // after one came to nothing
 const OWN_REST = 2 * 3600000; // after the AIs run out of free messages
 const OWN_CLAIM = 15 * 60000; // how long another device keeps its turn
 const OWN_KEPT = 600; // write-ups
@@ -13,7 +15,7 @@ const OWN_PAGES = 30; // the newest pages are saved with everything else and syn
 const OWN_MOST = { all: 'One each a day', 5: 'Five a day between them', 0: 'None' };
 const OWN_DEVICE = Math.random().toString(36).slice(2, 8);
 
-let ownWork = null; // { role, text } while somebody is on theirs
+const ownRuns = new Map(); // role: { text, held } for everyone who has one on the go here
 let ownTouched = Date.now();
 let ownRestUntil = 0;
 const ownMissed = new Map(); // 'day role': how many times it came to nothing
@@ -155,32 +157,54 @@ async function askQuietly(a, prompt) {
 }
 async function makeOwn(role, id) {
   const a = memberOf(role);
-  if (!a || ownWork) return null;
-  const show = text => {
-      ownWork = { role, text };
+  if (!a || ownRuns.has(role)) return null;
+  const run = { text: 'Own project', held: false },
+    show = text => {
+      run.text = text;
       officeMoved();
     },
+    // Puts it down while I need them. An answer that's already on its way is kept until they're back
+    free = async () => {
+      while (onYours(role)) {
+        if (!run.held) {
+          run.held = true;
+          officeMoved();
+        }
+        await new Promise(r => setTimeout(r, OWN_LOOK));
+      }
+      run.held = false;
+    },
     test = async html => {
-      show('Testing their own project');
-      return tryOut(html, new AbortController().signal);
+      await free();
+      show('Testing their own');
+      const t = await inTurn(() => tryOut(html, new AbortController().signal));
+      return ownTested(t);
     };
+  ownRuns.set(role, run);
   try {
-    show('On their own project');
+    show(run.text);
     db.ownTurn = { by: OWN_DEVICE, at: Date.now() };
     save();
-    const first = await askQuietly(a, ownPrompt(a)),
-      made = readOwn(first.text);
-    if (!made) throw new Error(`What ${callName(a)} made wasn't a whole page, so it was left out.`);
-    let p = { ...made, role, by: first.by, messages: 1, ...ownTested(await test(made.html)) };
+    await free();
+    let made = await ownDraft(role);
+    if (!made) {
+      const first = await askQuietly(a, ownPrompt(a)),
+        read = readOwn(first.text);
+      if (!read) throw new Error(`What ${callName(a)} made wasn't a whole page, so it was left out.`);
+      made = { ...read, by: first.by };
+      await ownDraft(role, made);
+    }
+    let p = { ...made, role, messages: 1, ...(await test(made.html)) };
     p.broke = p.problems;
     if (p.problems.length) {
-      show('Fixing their own project');
+      await free();
+      show('Fixing their own');
       try {
         const again = await askQuietly(a, ownFixPrompt(a, p)),
           fixed = readOwn(again.text);
         p.messages = 2;
         if (fixed) {
-          const after = ownTested(await test(fixed.html));
+          const after = await test(fixed.html);
           // Only kept if it's really better
           if (after.problems.length < p.problems.length)
             p = { ...p, ...after, html: fixed.html, learned: fixed.learned || p.learned };
@@ -192,12 +216,28 @@ async function makeOwn(role, id) {
     const item = { ...p, id, day: dayKey(), at: Date.now(), words: countWords(p.html) };
     db.own = [item, ...(db.own || []).filter(x => x.id !== id)];
     save();
+    await ownDraft(role, null);
     keepFacts();
     shelveOwn();
     return item;
   } finally {
-    ownWork = null;
+    ownRuns.delete(role);
     officeMoved();
+  }
+}
+const OWN_LOOK = 3000; // how often somebody looks up to see if I'm done with them
+// They still have something to do on a project of mine that's being worked on, or is next
+const onYours = role =>
+  allJobs().some(j => (isWorkingOn(j) || isLinedUp(j)) && !isHeld(j) && j.steps.some(s => !s.out && !s.skipped && !s.temp && (s.kind ? 'Boss' : s.agent) === role));
+// What they've written but not tested yet, so closing Homebase doesn't lose it. Gives it back, or saves it, or with null forgets it
+async function ownDraft(role, made) {
+  const at = `draft ${role}`;
+  try {
+    if (made) await ownShelf('readwrite', s => s.put(made, at));
+    else if (made === null) await ownShelf('readwrite', s => s.delete(at));
+    else return await ownShelf('readonly', s => s.get(at));
+  } catch (e) {
+    /* a private window, so it's only kept while this is open */
   }
 }
 const ownTested = t => ({ problems: t.problems, did: t.did });
@@ -209,29 +249,28 @@ function ownNext() {
   const today = dayKey(),
     most = ownMost(),
     done = ownAll().filter(p => p.day === today);
-  if (most === '0' || (most !== 'all' && done.length >= +most)) return null;
+  if (most === '0' || (most !== 'all' && done.length + ownRuns.size >= +most)) return null;
   return (
     everyone()
       .filter(a => {
         const id = ownDayId(a.name);
         // One I deleted today isn't made again
-        return !done.some(p => p.role === a.name) && !(db.deleted || {})[`own:${id}`] && (ownMissed.get(`${today} ${a.name}`) || 0) < 2 && waysFor(aiFor(a), {}).length;
+        return !ownRuns.has(a.name) && !onYours(a.name) && !done.some(p => p.role === a.name) && !(db.deleted || {})[`own:${id}`] && (ownMissed.get(`${today} ${a.name}`) || 0) < 2 && waysFor(aiFor(a), {}).length;
       })
       // Whoever has waited longest goes first
       .sort((a, b) => ((ownBy(a.name)[0] || {}).at || 0) - ((ownBy(b.name)[0] || {}).at || 0))[0] || null
   );
 }
-const ownBusy = () => !!(runs.size || meetingBusy || call || testing || scouting || reviewing || trying || ownWork || editing || document.body.classList.contains('in-app'));
+const ownBusy = () => !!(meetingBusy || call || scouting || reviewing || trying || editing || document.body.classList.contains('in-app'));
 function ownCanStart(now = Date.now()) {
-  const last = ownAll()[0],
-    turn = db.ownTurn;
+  const turn = db.ownTurn;
   return (
     document.visibilityState === 'visible' &&
     navigator.onLine &&
     now - ownTouched >= OWN_IDLE &&
     now >= ownRestUntil &&
     !ownBusy() &&
-    !(last && now - last.at < OWN_GAP) &&
+    [...ownRuns.values()].filter(r => !r.held).length < OWN_AT_ONCE &&
     !(turn && turn.by !== OWN_DEVICE && now - turn.at < OWN_CLAIM)
   );
 }
@@ -242,29 +281,31 @@ async function ownTick() {
   try {
     // Another device might have done today's already
     if (keys.gh) await syncNow();
-    const a = ownCanStart() && ownNext();
-    if (a)
-      try {
-        await makeOwn(a.name, ownDayId(a.name));
-      } catch (e) {
-        if (e.busy || /busy|free limit|free messages|took too long/i.test(e.message)) ownRestUntil = Date.now() + OWN_REST;
-        else {
-          const k = `${dayKey()} ${a.name}`;
-          ownMissed.set(k, (ownMissed.get(k) || 0) + 1);
-          ownRestUntil = Date.now() + OWN_GAP;
-        }
-      }
+    for (let a; ownCanStart() && (a = ownNext()); ) startOwn(a.name);
   } finally {
     ownChecking = false;
   }
+}
+async function startOwn(role) {
+  try {
+    await makeOwn(role, ownDayId(role));
+  } catch (e) {
+    if (e.busy || /busy|free limit|free messages|took too long/i.test(e.message)) ownRestUntil = Date.now() + OWN_REST;
+    else {
+      const k = `${dayKey()} ${role}`;
+      ownMissed.set(k, (ownMissed.get(k) || 0) + 1);
+      ownRestUntil = Math.max(ownRestUntil, Date.now() + OWN_RETRY);
+    }
+  }
+  ownTick(); // somebody else can have the place
 }
 setInterval(ownTick, 60000);
 setTimeout(() => shelveOwn().then(loadOwnPages), 6000);
 async function askForOwn(role) {
   const a = memberOf(role);
-  if (ownWork) return say(`${nameOfRole(ownWork.role)} is on one now. Wait for that first.`);
+  if (ownRuns.has(role)) return say(`${callName(a)} is on one already.`);
   if (!waysFor(aiFor(a), {}).length) return say('That needs an AI that answers by itself. A free Gemini key in Settings does it.');
-  say(`${callName(a)} is picking something to make. It takes a few minutes.`);
+  say(onYours(role) ? `${callName(a)} is on your project, so they'll start one when their part is done.` : `${callName(a)} is picking something to make. It takes a few minutes.`);
   try {
     const p = await makeOwn(role, `own-${noteKey()}`);
     if (p) say(`${callName(a)} made ${p.title}.`);
@@ -319,7 +360,7 @@ function ownSkills(list) {
 // On their page, when you tap their desk
 function ownPanel(a) {
   const mine = ownBy(a.name),
-    on = ownWork && ownWork.role === a.name,
+    on = ownRuns.get(a.name),
     skills = ownSkills(mine).slice(0, 8);
   return [
     h('h2', null, `${callName(a)}’s own projects`),
@@ -329,7 +370,7 @@ function ownPanel(a) {
       'div',
       { className: 'row' },
       mine.length > 6 ? h('button', { className: 'hq-button', onclick: () => go('office', 'own/who/' + a.name) }, `See all ${mine.length}`) : null,
-      h('button', { className: 'hq-button', disabled: !!on, onclick: () => askForOwn(a.name) }, on ? ownWork.text : 'Ask for one now'),
+      h('button', { className: 'hq-button', disabled: !!on, onclick: () => askForOwn(a.name) }, on ? (on.held ? 'On hold while they do yours' : on.text) : 'Ask for one now'),
       h('button', { className: 'hq-button', onclick: () => go('office', 'own') }, 'Everyone’s')
     )
   ].filter(Boolean);
@@ -360,7 +401,10 @@ function drawOwn(view, part) {
       officeTop('portfolio'),
       h('button', { className: 'quiet', onclick: () => go('office', 'portfolio') }, '‹ Portfolio'),
       h('h1', null, role ? `${nameOfRole(role)}’s own projects` : 'What they made in their own time'),
-      ownWork ? soft(`${nameOfRole(ownWork.role)} is on one now.`) : null,
+      ...[[false, 'on one now'], [true, 'going back to theirs after your project']].map(([held, what]) => {
+        const on = [...ownRuns].filter(x => x[1].held === held).map(x => nameOfRole(x[0]));
+        return on.length ? soft(`${listWords(on)} ${on.length > 1 ? 'are' : 'is'} ${what}.`) : null;
+      }),
       h('div', { className: 'row filters' }, who),
       all.length ? h('div', { className: 'past-work' }, ...all.slice(0, ownShown).map((p, i) => ownCard(p, i < 9, !role))) : soft('Nothing yet.'),
       all.length > ownShown
@@ -378,7 +422,7 @@ function drawOwn(view, part) {
         : null,
       h('h2', null, 'How many they make'),
       most.el,
-      soft('They only work while Homebase is open on a screen and nobody has touched it for ten minutes, one at a time. Each project takes one free AI message, or two if it has to be fixed. If the messages run out, they stop for two hours.')
+      soft('They only work while Homebase is open on a screen and nobody has touched it for five minutes, up to three people at once. If you give the team a project, whoever is needed for it does that first, then goes back to theirs. Each project takes one free AI message, or two if it has to be fixed. If the messages run out, they stop for two hours.')
     )
   );
 }
