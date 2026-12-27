@@ -374,17 +374,24 @@ function askForFix(job, problems) {
   save();
 }
 let pixelFree = Promise.resolve(); // Pixel tests one page at a time, because the iPad is slow
+async function inTurn(work) {
+  const before = pixelFree;
+  let done;
+  pixelFree = new Promise(ok => (done = ok));
+  try {
+    await before;
+    return await work();
+  } finally {
+    done();
+  }
+}
 // True when there's another turn to do
 async function checkWork(signal, id) {
   const start = anyJob(id),
     first = jobPage(start);
   if (start.type === 'answer' || (!first.html && !first.cut)) return false;
   if (first.html && !testOf(start)) {
-    const before = pixelFree;
-    let done;
-    pixelFree = new Promise(ok => (done = ok));
-    try {
-      await before;
+    const there = await inTurn(async () => {
       if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
       if (!anyJob(id)) return false;
       testing = id;
@@ -397,10 +404,9 @@ async function checkWork(signal, id) {
       job.tests = [...(job.tests || []), t].slice(-6);
       logJob(job, `Tester tried it: ${t.problems.length ? plural(t.problems.length, 'problem') : 'nothing broke'}`);
       save();
-    } finally {
-      if (testing === id) testing = '';
-      done();
-    }
+      return true;
+    }).finally(() => testing === id && (testing = ''));
+    if (!there) return false;
   }
   const job = anyJob(id),
     problems = problemsWith(job);
