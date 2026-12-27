@@ -307,9 +307,10 @@ function runPage(html, owner, onCheck) {
 // #solo/Title shows only the app, in a window of its own.
 // #app/Title opens a saved one, #app on its own opens the one from the current job
 function drawApp(view, title) {
-  const owner = title ? db.notes[title] : db.job,
-    html = owner && (title ? owner.app : jobPage(owner).html),
-    back = () => (title ? go(OWN_APP ? 'note' : 'orbit', title) : go('team'));
+  const mine = title && title.startsWith('own/') ? ownById(title.slice(4)) : null, // something they made in their own time
+    owner = mine || (title ? db.notes[title] : db.job),
+    html = owner && (mine ? ownHtml(mine) : title ? owner.app : jobPage(owner).html),
+    back = () => (mine ? ownOpen(mine) : title ? go(OWN_APP ? 'note' : 'orbit', title) : go('team'));
   if (!html)
     return view.append(
       h(
@@ -319,7 +320,7 @@ function drawApp(view, title) {
         h('button', { className: 'solid', onclick: () => go('home') }, 'Home')
       )
     );
-  const name = title || owner.goal,
+  const name = mine ? mine.title : title || owner.goal,
     own = route().page === 'solo';
   if (own) document.title = name;
   view.append(
@@ -331,12 +332,12 @@ function drawApp(view, title) {
         : h(
             'div',
             { className: 'app-bar' },
-            h('button', { className: 'quiet', onclick: back }, OWN_APP ? '‹ Back' : '‹ Homebase'),
+            h('button', { className: 'quiet', onclick: back }, OWN_APP || mine ? '‹ Back' : '‹ Homebase'),
             h('b', null, short(name, 40)),
             h(
               'span',
               { className: 'row' },
-              title && !navigator.standalone
+              title && !mine && !navigator.standalone
                 ? h(
                     'button',
                     {

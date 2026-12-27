@@ -261,6 +261,7 @@ function projectTools() {
     job.steps.length > 1 && job.stage !== 'dropped' ? outsideBox(job) : null,
     job.steps.length > 1 ? h('details', null, h('summary', null, 'Project folder'), soft('Everything made so far, with Word copies. Tap one to get it.'), h('button', { className: 'quiet', onclick: () => downloadFolder(job) }, 'Get the whole folder'), folderHolder(job)) : null,
     over ? null : h('details', null, h('summary', null, 'How urgent is it?'), h('div', { className: 'row' }, firstButton(job), dueBox(job))),
+    over && job.steps.length > 1 ? h('div', { className: 'row' }, deleteButton(job)) : null,
     over
       ? null
       : h(

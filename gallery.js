@@ -104,7 +104,8 @@ function drawGallery(view, all) {
           'div',
           { className: 'row' },
           jobPage(j).html ? h('button', { className: 'solid', onclick: () => openFinished(j) }, 'Open it') : null,
-          h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/' + j.id) }, 'Look through its folder')
+          h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/' + j.id) }, 'Look through its folder'),
+          deleteButton(j)
         )
       ),
       tookPanel(j, all)
@@ -129,7 +130,7 @@ function drawGallery(view, all) {
     officeTop('portfolio'),
     room,
     about,
-    h('p', { className: 'gallery-foot' }, count, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/list') }, others ? `See them as a list, and ${plural(others, 'project')} not finished off` : 'See them as a list'))
+    h('p', { className: 'gallery-foot' }, count, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/list') }, others ? `See them as a list, and ${plural(others, 'project')} not finished off` : 'See them as a list'), ownLink())
   );
   page.onkeydown = e => {
     if (e.key === 'ArrowRight') show(at + 1);

@@ -316,14 +316,14 @@ function drawPortfolio(view, part) {
         some = all.filter(j => !want || `${j.delivered.name} ${j.delivered.about} ${j.goal} ${j.delivered.kind}`.toLowerCase().includes(want));
       grid.replaceChildren(
         ...some.map(j =>
-          h(
+          h('div', null, h(
             'button',
             { onclick: () => go('office', 'portfolio/' + j.id) },
             thumb(j) || h('span', { className: 'thumb words' }, short(plain(verdictOf((j.steps.filter(s => s.out).pop() || { out: '' }).out)), 260)),
             h('b', null, j.delivered.name),
             h('span', null, short(j.delivered.about || j.goal, 130)),
             h('i', null, `${j.delivered.kind}, ${shortDate(dayKey(new Date(j.delivered.at)))}${j.delivered.live ? ', live' : ''}${j.delivered.left && j.delivered.left.length ? `, ${plural(j.delivered.left.length, 'known limit')}` : ''}`)
-          )
+          ), deleteButton(j))
         )
       );
       if (!some.length) grid.append(soft(all.length ? 'Nothing matches that.' : ''));
@@ -338,13 +338,13 @@ function drawPortfolio(view, part) {
       'div',
       { className: 'page hq-page' },
       officeTop('portfolio'),
-      all.length ? h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio') }, '‹ See them one at a time')) : null,
+      all.length ? h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio') }, '‹ See them one at a time'), ownLink()) : h('div', { className: 'row' }, ownLink()),
       all.length ? null : h('h1', null, 'Nothing finished yet'),
       all.length ? null : soft('When a project is done, open it and press Finish Project. It is checked first, then it comes here with its folder and report.'),
       all.length > 3 ? find : null,
       grid,
       ready.length ? h('h2', null, 'Done, but not finished off') : null,
-      ...ready.slice(0, 8).map(j => h('button', { className: 'past', onclick: () => openProject(j.id) }, projectName(j, 90))),
+      ...ready.slice(0, 8).map(j => h('div', { className: 'past-row' }, h('button', { className: 'past', onclick: () => openProject(j.id) }, projectName(j, 90)), deleteButton(j))),
       going ? h('p', { className: 'soft' }, `${plural(going, 'project')} still being worked on. `, h('button', { className: 'quiet', onclick: () => go('office', 'projects') }, 'See them')) : null
     )
   );
@@ -425,7 +425,8 @@ function drawDelivered(view, job) {
           }
         },
         'Take it out of the portfolio'
-      )
+      ),
+      deleteButton(job)
     )
   );
 }

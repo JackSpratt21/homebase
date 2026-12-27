@@ -12,7 +12,8 @@ const STATS = [
   ['bets', 'Bet points', 'points won on the bets'],
   ['votes', 'Votes', 'votes the others gave their answers'],
   ['seconds', 'Second opinions', 'second opinions given in meetings'],
-  ['meetings', 'Meetings', 'meetings and calls they spoke in']
+  ['meetings', 'Meetings', 'meetings and calls they spoke in'],
+  ['own', 'Own projects', 'projects they made in their own time']
 ];
 // Pixel and Iris don't take turns like the rest, so theirs count what they do instead
 const statName = (role, [key, name, what]) =>
@@ -31,7 +32,7 @@ let statSpan = 28, // days
 /* ----- Counting ----- */
 // What one person did between two days. Everything is a number, and took is a list of seconds
 function statsOf(role, from, to) {
-  const n = { turns: 0, projects: 0, words: 0, meetings: 0, seconds: 0, votes: 0, bets: 0, fixes: 0, took: [] },
+  const n = { turns: 0, projects: 0, words: 0, meetings: 0, seconds: 0, votes: 0, bets: 0, fixes: 0, own: 0, took: [] },
     inside = k => k >= from && k <= to;
   for (const f of db.facts || []) {
     if (f.kind === 'job') {
@@ -60,7 +61,8 @@ function statsOf(role, from, to) {
         n.seconds += w[1];
       }
       if (role === 'Visualiser') n.turns += f.drew || 0;
-    } else if (f.kind === 'vote') n.votes += (f.got || {})[role] || 0;
+    } else if (f.kind === 'own') n.own += Object.values(f.made).filter(x => x[0] === role).length;
+    else if (f.kind === 'vote') n.votes += (f.got || {})[role] || 0;
     else if (f.kind === 'bet') n.bets += (f.score || {})[role] || 0;
   }
   return n;
@@ -80,7 +82,7 @@ function statsStart() {
     if (f.kind === 'job') {
       for (const t of f.turns) if (t[4]) see(t[0]);
       for (const t of f.tests) see(dayOfTime(t[0]));
-    } else if (f.who || f.got || f.kind === 'bet') see(f.day);
+    } else if (f.who || f.got || ['bet', 'own'].includes(f.kind)) see(f.day);
   return first;
 }
 const spanWords = () => (statSpan === 7 ? ['the last 7 days', 'the 7 days before', 'a week ago'] : ['the last 4 weeks', 'the 4 weeks before', 'a month ago']);

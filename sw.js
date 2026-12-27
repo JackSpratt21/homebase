@@ -47,6 +47,7 @@ const FILES = [
   'tvroom.js',
   'hq.js',
   'command.js',
+  'owntime.js',
   'hq/off.jpg',
   'hq/on.jpg',
   'hq/tv7.jpg',
