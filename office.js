@@ -587,7 +587,7 @@ function drawOffice(view, part) {
               return topic.focus();
             }
             const fix = toldToFix(t, null);
-            if (fix) return openFilePage(fix), startFixing(fix);
+            if (fix) return openFilePage(fix), startFixing(fix, [], { said: t });
             const people = db.agents.map(a => a.name).filter(n => pick.has(n));
             if (!people.length && !pick.has('Boss')) return say('Pick at least one person.');
             db.meeting = { topic: t, day: dayKey(), people, gemini: gemini.checked, numbers: numbers.checked, pictures: pick.has(VISUALISER.name), turns: [{ me: true, text: t }], queue: [] };

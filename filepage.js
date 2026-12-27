@@ -134,6 +134,7 @@ function drawFilePage(view, id) {
       soft(`${fileState(f)}. Given ${shortDate(f.day)}.`),
       projectPicker(f),
       fixState(f),
+      ...versionPart(f),
       ...writtenPart(writtenForFile(f)),
       ...(review
         ? [
@@ -143,12 +144,15 @@ function drawFilePage(view, id) {
               'div',
               { className: 'row' },
               fixButton(f, !!sum),
+              writeFixesButton(f),
               h('button', { className: 'quiet', onclick: () => openMeeting(review) }, 'Open the meeting and ask more')
             ),
             h('h2', null, 'Pros and cons from each person'),
             ...saidByEach(review)
           ]
-        : []),
+        : isAnApp(f)
+          ? [h('div', { className: 'row' }, fixButton(f, false))]
+          : []),
       ...(others.length
         ? [
             h('h2', null, 'Other calls and meetings about it'),

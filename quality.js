@@ -339,6 +339,8 @@ async function tryOut(html, signal) {
 }
 
 /* ----- After the last turn: test it, and send what broke back to be fixed ----- */
+// Something to open was asked for, so writing about it isn't an answer
+const mustOpen = job => job.type !== 'answer' && (!!job.makes || job.type === 'homebase' || (/\b(?:web ?site|web ?page|web ?app|app|game|dashboard|tracker|calculator|tool|quiz|timer|portfolio)\b/i.test(job.goal) && !/^\W*(?:please\s+)?(?:write|explain|compare|research|review|summari[sz]e|find|list|plan)\b/i.test(job.goal)));
 let testing = ''; // the id of the project Pixel is on
 const testOf = job => {
   const { html } = jobPage(job);
@@ -389,8 +391,17 @@ async function inTurn(work) {
 async function checkWork(signal, id) {
   const start = anyJob(id),
     first = jobPage(start);
-  if (start.type === 'answer' || (!first.html && !first.cut)) return false;
-  if (first.html && !testOf(start)) {
+  if (start.type === 'answer') return false;
+  if (!first.html) {
+    // They wrote about it instead of making it, or the end was missing. The boss is asked for the page itself, twice at most
+    if ((!first.cut && !mustOpen(start)) || (start.fixes || 0) >= FIXES) return false;
+    start.steps.push({ agent: 'Boss', ai: aiFor(db.boss), kind: 'review', ask: `${first.cut ? 'The page was cut off before the end, so it will not open. Make it shorter, but whole.' : 'There is no page in what you gave me, only writing about it.'} Give me the finished thing now as one complete HTML file that I can open and use.`, out: '', round: Math.max(...start.steps.map((s, i) => s.round ?? i)) + 1 });
+    start.fixes = (start.fixes || 0) + 1;
+    logJob(start, first.cut ? 'The page was cut off, so it went back to the boss' : 'There was no page to open, so it went back to the boss');
+    save();
+    return jobDoes(currentStep(start).ai, start);
+  }
+  if (!testOf(start)) {
     const there = await inTurn(async () => {
       if (signal.aborted) throw new DOMException('Stopped', 'AbortError');
       if (!anyJob(id)) return false;

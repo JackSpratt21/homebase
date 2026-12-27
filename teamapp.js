@@ -237,7 +237,7 @@ function askTeam(text) {
   const fix = toldToFix(text, m);
   if (fix) {
     m ? go('office', 'room') : openFilePage(fix);
-    return startFixing(fix, m ? [idOf(m)] : []);
+    return startFixing(fix, m ? [idOf(m)] : [], { said: m ? '' : text });
   }
   if (!m)
     db.meeting = {
