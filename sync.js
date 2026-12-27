@@ -1,6 +1,6 @@
 // Sync between devices through a private GitHub Gist.
 // Each note, weigh-in, workout, meeting, vote and team project remembers when it last changed, and the newest wins.
-// If a note or setting changed on two devices since they last synced, both changes are put together (merge.js).
+// If anything changed on two devices without either seeing the other's change, both are put together, or both are kept (merge.js).
 // Deletions are remembered too, so a deleted note doesn't come back from another device.
 // API keys and the GitHub token are kept apart (homebase-keys) and are never synced.
 'use strict';
@@ -11,14 +11,17 @@ const TEAM_FILE = 'homebase-team-sync.json';
 const SYNC_FILE = OWN_APP ? TEAM_FILE : 'homebase-sync.json';
 const OTHER_APP = OWN_APP ? 'homebase' : 'homebase-team'; // where the other one saves, in the same browser
 const TEAM_KEYS = ['boss', 'agents', 'bets', 'letGo', 'ownMost', 'ownTurn'];
+const NEWEST_ONLY = ['bets', 'ownTurn']; // the app runs these by itself
+const MINE_TO_KNOW = ['settings', 'boss', 'agents', 'helpers', 'chats', 'gym', 'remembered']; // written down if only one can be kept
 // What's open (job and meeting) is up to each device. The things themselves are synced one by one, in their lists.
-const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt', 'sharedTeam', 'beside', 'bases', ...Object.entries(LISTS).flat().filter(Boolean)];
+const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt', 'sharedTeam', 'beside', 'bases', 'revs', 'gone', ...Object.entries(LISTS).flat().filter(Boolean)];
 let syncSnap = null,
   syncTimer = null,
   syncing = null,
   syncAgain = false;
 
-const noMod = x => JSON.stringify({ ...x, mod: 0 });
+const MADE_AGAIN = ['facts', 'memory']; // worked out from the others, so the newest is always right
+const noMod = x => JSON.stringify({ ...x, mod: 0, v: undefined });
 const itemsOf = (d, list) => [LISTS[list] && d[LISTS[list]], ...(d[list] || [])].filter(Boolean);
 const byItsId = l => Object.fromEntries(l.map(x => [x.id, x]));
 const shared = d => Object.keys(d).filter(k => !LOCAL_ONLY.includes(k));
@@ -29,7 +32,15 @@ function snapOf(d) {
     workouts: Object.fromEntries((d.workouts || []).map(w => [w.id, noMod(w)])),
     ...Object.fromEntries(Object.keys(LISTS).map(list => [list, Object.fromEntries(itemsOf(d, list).map(x => [x.id, noMod(x)]))])),
     rest: Object.fromEntries(shared(d).map(k => [k, JSON.stringify(d[k])])),
-    noteMods: Object.fromEntries(Object.entries(d.notes || {}).map(([t, n]) => [t, n.mod || 0]))
+    noteMods: Object.fromEntries(Object.entries(d.notes || {}).map(([t, n]) => [t, n.mod || 0])),
+    seen: Object.fromEntries(
+      [
+        ...Object.entries(d.notes || {}).map(([t, n]) => ['notes:' + t, n]),
+        ...(d.weights || []).map(w => ['weights:' + w.day, w]),
+        ...(d.workouts || []).map(w => ['workouts:' + w.id, w]),
+        ...Object.keys(LISTS).filter(l => !MADE_AGAIN.includes(l)).flatMap(l => itemsOf(d, l).map(x => [`${l}:${x.id}`, x]))
+      ].map(([id, x]) => [id, seenOf(x)])
+    )
   };
 }
 // What something was before I changed it, kept until the change is synced
@@ -48,21 +59,27 @@ function stampChanges(quiet) {
   db.mods = db.mods || {};
   db.deleted = db.deleted || {};
   db.bases = db.bases || {};
+  db.revs = db.revs || {};
+  db.gone = db.gone || {};
   const each = (kind, pairs) => {
     const seen = new Set();
     for (const [k, x] of pairs) {
       seen.add(k);
+      const id = `${kind}:${k}`;
       if (old[kind][k] !== noMod(x)) {
         const was = kind === 'notes' ? old.noteMods[k] || 0 : x.mod || 0;
         if (kind === 'notes') keepBase(`notes:${k}`, old.notes[k], was);
         x.mod = Math.max(now, was + 1); // even if this device's clock is slow
+        if (!MADE_AGAIN.includes(kind)) x.v = seenBoth(old.seen[id], x.v, db.gone[id], { [WINDOW]: x.mod });
       }
-      delete db.deleted[`${kind}:${k}`];
+      delete db.deleted[id];
+      delete db.gone[id];
     }
     for (const k in old[kind]) if (!seen.has(k)) {
       const was = (kind === 'notes' && old.noteMods[k]) || 0;
       if (kind === 'notes') keepBase(`notes:${k}`, old.notes[k], was);
       db.deleted[`${kind}:${k}`] = Math.max(now, was + 1);
+      if (old.seen[`${kind}:${k}`]) db.gone[`${kind}:${k}`] = old.seen[`${kind}:${k}`]; // what I had seen of it
     }
   };
   each('notes', Object.entries(db.notes));
@@ -71,7 +88,8 @@ function stampChanges(quiet) {
   for (const list in LISTS) each(list, itemsOf(db, list).map(x => [x.id, x]));
   for (const k of shared(db)) if (old.rest[k] !== JSON.stringify(db[k])) {
     const was = db.mods[k] || 0;
-    if (!TEAM_KEYS.includes(k)) keepBase(`rest:${k}`, old.rest[k], was);
+    if (!NEWEST_ONLY.includes(k)) keepBase(`rest:${k}`, old.rest[k], was);
+    db.revs[k] = seenBoth(seenBy(db.revs[k], was), { [WINDOW]: Math.max(now, was + 1) });
     db.mods[k] = Math.max(now, was + 1);
   }
   syncSnap = snapOf(db);
@@ -99,6 +117,21 @@ function fillIn(job, other) {
     };
   return filled ? { ...job, mod: Math.max(job.mod || 0, other.mod || 0) + 1 } : null;
 }
+const ASIDE = 'Kept from another device';
+const mergeNews = []; // what I should be told about, once it's in place
+function tellMerged() {
+  const n = mergeNews.shift();
+  if (!n) return;
+  const more = mergeNews.splice(0).length,
+    also = more ? ` The same happened to ${plural(more, 'other thing')}.` : '';
+  if (n.kind === 'aside') {
+    say(`Something changed on two devices at once. The newest is being used, and the other is written down in "${ASIDE}".${also}`);
+    return $('offer').append(h('button', { className: 'solid', onclick: () => go('note', ASIDE) }, 'See it'));
+  }
+  say(`${n.kind === 'workouts' ? n.name : `"${n.name}"`} was changed on two devices at once, so both versions are kept.${n.kind === 'workouts' ? '' : ` The other one starts with "${OTHER.trim()}"`}${n.kind === 'workouts' ? '' : '.'}${also}`);
+  const open = { jobs: () => openProject(n.copy), meetings: () => meetingById(n.copy) && openMeeting(meetingById(n.copy)), workouts: () => go('note', 'Gym') }[n.kind];
+  $('offer').append(h('button', { className: 'solid', onclick: open }, 'See the other one'));
+}
 // Puts two copies together. On a tie the other copy wins (the gist's), so devices end up the same.
 // team: only what the team has, because the rest of the other copy belongs to the other app.
 function mergeData(mine, theirs, { team = false, tie = 'theirs', bases = {}, first = false } = {}) {
@@ -113,12 +146,48 @@ function mergeData(mine, theirs, { team = false, tie = 'theirs', bases = {}, fir
       const [best, other] = newer(a.mod, b.mod) ? [a, b] : [b, a];
       return (best.steps && other.steps && fillIn(best, other)) || best;
     },
-    alive = (kind, k, x) => !deleted[`${kind}:${k}`] || (x && (x.mod || 0) > deleted[`${kind}:${k}`]);
+    gone = { ...(mine.gone || {}) },
+    news = [],
+    copies = {},
+    aside = [];
+  for (const [k, g] of Object.entries(theirs.gone || {})) if (!team || lists.includes(k.split(':')[0])) gone[k] = seenBoth(gone[k], g);
+  const lost = what => (path, value) => aside.push(`${[what, ...path].filter(Boolean).join(', ')}: ${typeof value === 'string' ? value : JSON.stringify(value)}`);
+  // Two copies of one thing. If neither has seen the other's changes they're put together
+  const put = (kind, k, a, b) => {
+    if (!a || !b || MADE_AGAIN.includes(kind)) return pick(a, b);
+    const va = seenOf(a),
+      vb = seenOf(b);
+    if (noMod(a) === noMod(b)) {
+      const x = pick(a, b),
+        v = seenBoth(va, vb);
+      return !(a.v || b.v) || sameAs(x.v, v) ? x : { ...x, v };
+    }
+    if (!a.v && !b.v) return pick(a, b);
+    if (!apart(va, vb) || kind === 'notes') return newer(a.mod, b.mod) ? a : b; // notes are done below
+    const mineFirst = (a.mod || 0) === (b.mod || 0) ? noMod(a) > noMod(b) : a.mod > b.mod,
+      r = mergeItem(kind, ...(mineFirst ? [a, b] : [b, a]), lost(kind === 'weights' ? `Weigh-in on ${shortDate(k)}` : ''));
+    if (r.copy) {
+      copies[r.copy.id] = r.copy;
+      news.push({ kind, name: kind === 'jobs' ? projectName(r.item) : kind === 'meetings' ? titleOf(r.item) : `The workout on ${shortDate(r.item.day)}`, copy: r.copy.id });
+    }
+    return r.item;
+  };
+  // Gives back the thing if it should still be there. A change made without seeing the deletion wins over it
+  const alive = (kind, k, x) => {
+    const id = `${kind}:${k}`,
+      t = deleted[id];
+    if (!x || !t || (x.mod || 0) > t) return x;
+    return gone[id] && !MADE_AGAIN.includes(kind) && !hasSeen(gone[id], seenOf(x)) ? { ...x, mod: t + 1, v: seenBoth(gone[id], seenOf(x), { [WINDOW]: t + 1 }) } : null;
+  };
   const join = (kind, a, b) => {
     const all = {};
     for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
-      const x = pick(a[k], b[k]);
-      if (alive(kind, k, x)) all[k] = x;
+      const x = alive(kind, k, put(kind, k, a[k], b[k]));
+      if (x) all[k] = x;
+    }
+    for (const id in copies) {
+      if (!all[id] && !deleted[`${kind}:${id}`]) all[id] = copies[id];
+      delete copies[id];
     }
     return all;
   };
@@ -130,11 +199,16 @@ function mergeData(mine, theirs, { team = false, tie = 'theirs', bases = {}, fir
       const id = 'notes:' + k,
         base = bases[id];
       if (a[k] && b[k] && noMod(a[k]) !== noMod(b[k])) {
-        if (base ? (b[k].mod || 0) > base.mod : first && a[k].mod && b[k].mod) out.notes[k] = mergeNote(base && base.was, a[k], b[k], !!base);
+        const va = seenOf(a[k]),
+          vb = seenOf(b[k]);
+        if (a[k].v || b[k].v ? apart(va, vb) : first && a[k].mod && b[k].mod) out.notes[k] = mergeNote(base && base.was, a[k], b[k], !!base, lost(k));
       } else if (base && !out.notes[k]) {
         // Deleted on one device and changed on the other. The change is kept
         const kept = !a[k] ? (b[k].mod || 0) > base.mod && b[k] : a[k];
-        if (kept) out.notes[k] = { ...kept, mod: Math.max(kept.mod || 0, deleted[id] || 0) + 1 };
+        if (kept) {
+          const mod = Math.max(kept.mod || 0, deleted[id] || 0) + 1;
+          out.notes[k] = { ...kept, mod, v: seenBoth(seenOf(kept), gone[id], { [WINDOW]: mod }) };
+        }
       }
     }
     const byDay = l => Object.fromEntries((l || []).map(w => [w.day, w]));
@@ -156,18 +230,25 @@ function mergeData(mine, theirs, { team = false, tie = 'theirs', bases = {}, fir
     out[list] = Object.values(all).sort((a, b) => (b.day || '').localeCompare(a.day || '') || b.id.localeCompare(a.id));
   }
   out.mods = { ...(mine.mods || {}) };
+  out.revs = { ...(mine.revs || {}) };
   for (const k of team ? TEAM_KEYS : new Set([...shared(mine), ...shared(theirs)])) {
     const a = (mine.mods || {})[k] || 0,
       b = (theirs.mods || {})[k] || 0,
-      base = !team && bases['rest:' + k];
-    if (base && k in mine && k in theirs && b > base.mod && !sameAs(mine[k], theirs[k])) {
-      out[k] = mergeValue(base.was, mine[k], theirs[k], a > b ? 'mine' : 'theirs');
+      base = bases['rest:' + k],
+      ra = seenBy((mine.revs || {})[k], a),
+      rb = seenBy((theirs.revs || {})[k], b),
+      same = k in mine && k in theirs && sameAs(mine[k], theirs[k]);
+    if (same && ((mine.revs || {})[k] || (theirs.revs || {})[k])) out.revs[k] = seenBoth(ra, rb);
+    if (k in mine && k in theirs && !same && !NEWEST_ONLY.includes(k) && a && b && apart(ra, rb)) {
+      out[k] = mergeValue(base && base.was, mine[k], theirs[k], a > b ? 'mine' : 'theirs', MINE_TO_KNOW.includes(k) ? lost(k) : null);
       out.mods[k] = Math.max(a, b) + 1;
+      out.revs[k] = seenBoth(ra, rb, { [WINDOW]: out.mods[k] });
       continue;
     }
     if (k in theirs && (!(k in mine) || !newer(a, b))) {
       out[k] = theirs[k];
       out.mods[k] = b;
+      if (!same && (theirs.revs || {})[k]) out.revs[k] = theirs.revs[k];
     }
   }
   if (team && !mine.sharedTeam) {
@@ -180,6 +261,18 @@ function mergeData(mine, theirs, { team = false, tie = 'theirs', bases = {}, fir
     out.sharedTeam = true;
   }
   out.deleted = deleted;
+  out.gone = gone;
+  if (aside.length) {
+    const old = out.notes[ASIDE],
+      lines = [...new Set(aside)].filter(l => !old || !old.text.includes(l));
+    if (lines.length) {
+      const mod = Math.max(Date.now(), ((old || {}).mod || 0) + 1, (deleted['notes:' + ASIDE] || 0) + 1),
+        text = `${old ? old.text.trimEnd() : 'When something changed on two devices at once and only one could be used, the newest was. The other is written here, so you can put it back.'}\n\n## ${shortDate(dayKey())}\n${lines.map(l => `- ${l}`).join('\n')}`;
+      out.notes = { ...out.notes, [ASIDE]: { folder: 'Life', stage: 'Idea', ...old, text, mod, v: seenBoth(old && seenOf(old), { [WINDOW]: mod }) } };
+      news.push({ kind: 'aside' });
+    }
+  }
+  mergeNews.push(...news);
   return joinTeam(out);
 }
 // Swaps the merged data in. A page that's open or an AI that's working may be holding on to a note or a
@@ -204,6 +297,7 @@ function putInPlace(merged) {
   }
   db = merged;
   syncSnap = snapOf(db);
+  if (mergeNews.length) setTimeout(tellMerged, 3000); // unless it's been said by then
   before = null; // undo goes back to a whole copy, which would undo the other device's changes too
   const area = mine && document.querySelector('#view textarea[aria-label="Note text"]');
   if (area && area.value !== db.notes[open].text) {
@@ -295,6 +389,10 @@ function teamForGist(theirs) {
     if (db.mods && db.mods[k]) out.mods[k] = db.mods[k];
   }
   for (const [k, t] of Object.entries(db.deleted || {})) if (k.split(':')[0] in LISTS) out.deleted[k] = t;
+  out.revs = { ...(theirs && theirs.revs) };
+  for (const k of TEAM_KEYS) if (db.revs && db.revs[k]) out.revs[k] = db.revs[k];
+  out.gone = { ...(theirs && theirs.gone) };
+  for (const [k, g] of Object.entries(db.gone || {})) if (k.split(':')[0] in LISTS) out.gone[k] = g;
   return out;
 }
 
@@ -340,7 +438,7 @@ async function readGist(id, file) {
 // As text to compare. The two apps save things in a different order, and that isn't a change
 function inOrder(d) {
   const sorted = o => Object.fromEntries(Object.entries(o || {}).sort((a, b) => (a[0] < b[0] ? -1 : 1)));
-  return JSON.stringify(sorted({ ...d, syncedAt: 0, notes: sorted(d.notes), mods: sorted(d.mods), deleted: sorted(d.deleted) }));
+  return JSON.stringify(sorted({ ...d, syncedAt: 0, notes: sorted(d.notes), workouts: [...(d.workouts || [])].sort((a, b) => (a.id < b.id ? -1 : 1)), mods: sorted(d.mods), deleted: sorted(d.deleted), revs: sorted(d.revs), gone: sorted(d.gone) }));
 }
 // Fetches a file, puts it together with what's here, and sends it back if that changed anything
 async function syncFile(file) {
@@ -358,15 +456,17 @@ async function syncFile(file) {
   takeOtherWindow();
   let changed = false;
   if (theirs && theirs.notes) {
-    const merged = team ? mergeData(db, giveIds(structuredClone(theirs)), { team }) : mergeData(db, upgrade(structuredClone(theirs)), { bases: db.bases, first: !keys.syncedAt });
+    const merged = team ? mergeData(db, giveIds(structuredClone(theirs)), { team, bases: db.bases }) : mergeData(db, upgrade(structuredClone(theirs)), { bases: db.bases, first: !keys.syncedAt });
     merged.weather = db.weather;
     merged.workoutDraft = db.workoutDraft;
     changed = takeIn(merged);
   }
   const out = team ? teamForGist(theirs) : { ...db, ...forGist(db), weather: null, workoutDraft: null, bases: undefined },
     files = { [file]: { content: JSON.stringify({ ...out, syncedAt: Date.now() }) } },
-    sent = team ? {} : db.bases || {}; // these are synced once this gets there
-  if (!team) db.bases = {};
+    // These are synced once this gets there. The team's own things go in its file, which is the last one sent
+    mineToSend = id => (id.startsWith('rest:') && TEAM_KEYS.includes(id.slice(5)) ? team || OWN_APP : !team),
+    sent = Object.fromEntries(Object.entries(db.bases || {}).filter(([id]) => mineToSend(id)));
+  db.bases = Object.fromEntries(Object.entries(db.bases || {}).filter(([id]) => !mineToSend(id)));
   try {
     if (!id) {
       const g = await gh('/gists', {
@@ -378,7 +478,7 @@ async function syncFile(file) {
       await gh('/gists/' + id, { method: 'PATCH', body: JSON.stringify({ files }) });
     }
   } catch (e) {
-    if (!team) db.bases = { ...db.bases, ...sent };
+    db.bases = { ...db.bases, ...sent };
     throw e;
   }
   if (Object.keys(sent).length) writeDb();
@@ -418,6 +518,7 @@ async function syncNow(loud) {
       if (changed) showSynced();
       if (loud) say(changed ? 'Synced. Changes from your other devices are in.' : 'Synced. Everything is up to date.');
       if (clashing().length > had) sayClash();
+      else tellMerged();
     } catch (e) {
       keys.syncError = e instanceof TypeError ? 'Could not reach GitHub. It will try again when you are online.' : e.message;
       saveKeys();
@@ -436,6 +537,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const other = takeOtherWindow();
   if (shareHere() || other) showSynced();
+  tellMerged();
   syncNow();
 });
 // The other app, open in another tab, saved something
@@ -524,3 +626,4 @@ function syncSettings() {
 syncSnap = snapOf(db);
 shareHere();
 if (keys.gh) setTimeout(() => syncNow(), 1500);
+else setTimeout(tellMerged, 1500);

@@ -293,6 +293,10 @@ async function putCopyBack(d, name) {
   // A backup from before workouts existed has none, so keep the ones already on this device
   if (older) next.workouts = db.workouts;
   next.bases = db.bases || {};
+  // What this device had seen still counts, so the backup wins over what's synced
+  next.gone = { ...next.gone, ...db.gone };
+  next.revs = { ...next.revs };
+  for (const k in db.revs || {}) next.revs[k] = seenBoth(next.revs[k], db.revs[k]);
   db = next;
   before = null;
   save();
