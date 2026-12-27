@@ -9,7 +9,7 @@ const KINDS = {
   answer: 'A written answer'
 };
 const PAGE_RULES =
-  "it is one HTML file with its CSS and JavaScript inside, and it works on a phone, a tablet and a PC just by opening it. Use plain JavaScript, with no React, npm or build tools, unless the job asks for them. Keep the user's data in localStorage. Never say something was tested unless you really ran it.";
+  "it is one HTML file with its CSS and JavaScript inside, and it works on a phone, a tablet and a PC just by opening it. Use plain JavaScript, with no React, npm or build tools, unless the job asks for them. Keep the user's data in localStorage. A link to another site is a normal <a href> with the full https:// address, never a guessed address or a placeholder. Never say something was tested unless you really ran it.";
 const KEY_RULES =
   "Only if it cannot work without an API key, read it with localStorage.getItem('key:NAME'), where NAME is the service, and show a small box to paste it in when it is missing. Never write a real or made-up key in the code. The boss then adds a line to the verdict for each one, like this: KEY: NAME | https://where-to-get-one";
 // Jobs about me (a portfolio, CV or LinkedIn post) get my real projects, so the team doesn't make them up
@@ -221,13 +221,35 @@ function bridge(data) {
     document.body.append(t);
     setTimeout(() => t.remove(), 3500);
   };
+  // Outside links are left for the browser to open, in a new tab. Most sites refuse to load inside a frame.
+  // This listens first (true), because a link on a card often stops the click going any further.
+  const outside = href =>
+    /^https?:\/\//i.test(href)
+      ? href
+      : /^\/\/[^/]/.test(href)
+        ? 'https:' + href
+        : /^(www\.|([\w-]+\.)+(com|ie|org|net|io|co|eu|uk|dev|ai|jobs)(?=[/?#]|$))/i.test(href)
+          ? 'https://' + href
+          : '';
+  addEventListener(
+    'click',
+    e => {
+      const a = e.target.closest && e.target.closest('a[href]'),
+        to = a && outside(a.getAttribute('href').trim());
+      if (!to) return;
+      a.href = to;
+      a.target = '_blank';
+      a.rel = 'noopener';
+    },
+    true
+  );
   addEventListener(
     'click',
     e => {
       const a = e.target.closest && e.target.closest('a[href]');
       if (!a || e.defaultPrevented) return;
       const href = a.getAttribute('href').trim();
-      if (/^(mailto|tel|data|blob|javascript):/i.test(href) || a.hasAttribute('download')) return;
+      if (/^(mailto|tel|data|blob|javascript):/i.test(href) || a.hasAttribute('download') || outside(href)) return;
       e.preventDefault();
       if (href.startsWith('#')) {
         const id = decodeURIComponent(href.slice(1)),
@@ -236,7 +258,6 @@ function bridge(data) {
         else if (!id) scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      if (/^https?:\/\//i.test(href)) return void open(href, '_blank', 'noopener');
       toast("That link goes to a page that isn't part of this app yet.");
     },
     false
@@ -261,7 +282,11 @@ function runPage(html, owner, onCheck) {
       ...owner.appData,
       ...Object.fromEntries(Object.entries(keysFor(owner)).map(([k, v]) => ['key:' + k, v]))
     }).replace(/</g, '\\u003c');
-  frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-downloads');
+  // escape-sandbox is for the sites it links to. Without it they open with their storage blocked, and many break.
+  frame.setAttribute(
+    'sandbox',
+    'allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads'
+  );
   const errors = [];
   let ready = false;
   const report = text => onCheck && onCheck(text, errors);
