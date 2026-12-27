@@ -9,7 +9,7 @@
 const TEAM_FILE = 'homebase-team-sync.json';
 const SYNC_FILE = OWN_APP ? TEAM_FILE : 'homebase-sync.json';
 const OTHER_APP = OWN_APP ? 'homebase' : 'homebase-team'; // where the other one saves, in the same browser
-const TEAM_KEYS = ['boss', 'agents', 'bets', 'letGo'];
+const TEAM_KEYS = ['boss', 'agents', 'bets', 'letGo', 'ownMost', 'ownTurn'];
 // What's open (job and meeting) is up to each device. The things themselves are synced one by one, in their lists.
 const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt', 'sharedTeam', 'beside', ...Object.entries(LISTS).flat().filter(Boolean)];
 let syncSnap = null,
@@ -161,6 +161,7 @@ function takeIn(merged) {
   db.memory = db.memory.slice(0, MEMORIES_KEPT);
   db.facts = db.facts.slice(0, FACTS_KEPT);
   db.lessons = db.lessons.slice(0, LESSONS_KEPT);
+  db.own = ownAll().slice(0, OWN_KEPT);
   if (count() !== had) stampChanges();
   localStorage.setItem(KEY, JSON.stringify(db));
   return true;

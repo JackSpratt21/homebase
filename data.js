@@ -100,6 +100,11 @@ function keepFacts() {
   for (const v of db.votes || []) if (v.id && Object.keys(v.answers || {}).length) keep({ id: 'v' + v.id, kind: 'vote', day: v.day, got: v.counted ? countUp(v).count : {} });
   for (const r of (db.bets && db.bets.rounds) || []) if (r.done) keep({ id: 'b' + r.week, kind: 'bet', day: r.done, score: Object.fromEntries(r.people.map(p => [p.name, scoreOf(r, p)])) });
   for (const p of db.proposals || []) if (p.state === 'yes' && p.at) keep({ id: 'p' + p.id, kind: 'pick', day: dayOfTime(p.at), team: ['brief', 'recruit', 'promote'].includes(p.kind) ? 1 : 0 });
+  // One fact a day for everyone's own projects: { its id: [who, words, problems found, how many are left, messages] }.
+  // It stays when the project is deleted, like the rest
+  const made = {};
+  for (const p of db.own || []) (made[p.day] = made[p.day] || {})[p.id] = [p.role, p.words, p.broke.length, p.problems.length, p.messages];
+  for (const day in made) keep({ id: 'o' + day, kind: 'own', day, made: { ...((had.get('o' + day) || {}).made || {}), ...made[day] } });
   if (!changed) return;
   db.facts = [...had.values()].sort((a, b) => b.day.localeCompare(a.day) || b.id.localeCompare(a.id)).slice(0, FACTS_KEPT);
   save();
@@ -146,6 +151,7 @@ function dataMeasures() {
     of = (...kinds) => facts.filter(f => kinds.includes(f.kind)),
     jobs = of('job'),
     turns = jobs.flatMap(f => f.turns),
+    own = of('own').flatMap(f => Object.values(f.made).map(x => ({ day: f.day, role: x[0], broke: x[2], left: x[3] }))),
     sent = of('sent').flatMap(f => Object.entries(f.ai).map(([ai, n]) => ({ day: f.day, ai, ok: n[0], no: n[1] }))),
     count = (rows, name) => {
       const n = {};
@@ -189,6 +195,16 @@ function dataMeasures() {
       rows: jobs.flatMap(f => [[f.day, 0, 1], ...(f.state === 'done' ? [[f.end, 1, 1]] : [])]),
       more: () => ['Right now, of every project', [['Finished', jobs.filter(f => f.state === 'done').length], ['Still open', jobs.filter(f => f.state === 'open').length], ['Abandoned', jobs.filter(f => f.state === 'dropped').length]]],
       empty: 'Give the team a project'
+    },
+    {
+      key: 'own',
+      name: 'Projects of their own',
+      word: 'project',
+      parts: [['Worked first time', DATA_GREEN], ['Broke, then fixed', DATA_AMBER], ['Still has a problem', DATA_PURPLE]],
+      rows: own.map(x => [x.day, x.left ? 2 : x.broke ? 1 : 0, 1]),
+      more: inside => ['By person', count(own.filter(x => inside(x.day)), x => whoNow(x.role))],
+      note: 'Made by themselves, while Homebase was open and nobody was using it.',
+      empty: 'They make these while nobody is using Homebase'
     },
     { key: 'tests', name: 'Pixel’s tests', word: 'test', parts: [['Nothing broke', DATA_GREEN], ['Found problems', DATA_AMBER]], rows: jobs.flatMap(f => f.tests.map(t => [dayOfTime(t[0]), t[1] ? 1 : 0, 1])), empty: 'Pixel tests a page when the team finishes one' },
     { key: 'fixes', name: 'Sent back to be fixed', word: 'time', parts: [['Times', DATA_AMBER]], rows: jobs.flatMap(f => f.fixes.map(x => [dayOfTime(x[0]), 0, 1])), empty: 'Nothing has been sent back' },

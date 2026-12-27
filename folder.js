@@ -33,7 +33,8 @@ function folderParts(job) {
       h('p', null, d.about || job.goal),
       d.live ? h('p', null, h('a', { href: d.live.url, target: '_blank', rel: 'noopener' }, d.live.url.replace('https://', ''))) : null,
       page ? h('button', { className: 'f-link', onclick: () => openFinished(job) }, 'Open it') : null,
-      h('button', { className: 'f-link', onclick: () => go('office', `portfolio/${job.id}/more`) }, 'The full report, files and sharing')
+      h('button', { className: 'f-link', onclick: () => go('office', `portfolio/${job.id}/more`) }, 'The full report, files and sharing'),
+      deleteButton(job, 'f-link')
     ],
     [h('h3', null, 'How it was done'), h('h4', null, plural(tookOf(job).days, 'day') + ', start to finish'), ...(log.length ? log.map(([when, what]) => folderRow(when, short(what, 110), 'when')) : [h('p', null, 'Nothing was written down as it went.')])]
   ]);

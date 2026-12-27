@@ -5300,7 +5300,8 @@ body.night .ice canvas {
   gap: 26px 22px;
   margin: 18px 0;
 }
-.folio > button {
+.folio > div > button:first-child {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -7155,4 +7156,24 @@ body.night .ice canvas {
 .said-last b {
   display: block;
   font-weight: 500;
+}
+
+/* ----- What they make in their own time, and deleting projects (owntime.js) ----- */
+.past-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.past-row .past {
+  flex: 1;
+  min-width: 0;
+}
+.past-row .quiet {
+  flex: none;
+}
+.own-one .preview iframe {
+  height: 56vh;
+}
+.filters + .past-work {
+  margin-top: 16px;
 }

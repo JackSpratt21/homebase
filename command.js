@@ -22,12 +22,13 @@ function leadOf(people) {
 // What each person is up to, from the real state of the projects
 function availability(a) {
   const now = doingNow(a);
-  if (now) return { is: now.on ? 'busy' : 'waits', text: now.on ? now.text : 'Waiting for you', about: now.job ? projectName(now.job, 40) : 'the meeting' };
+  if (now && !now.own) return { is: now.on ? 'busy' : 'waits', text: now.on ? now.text : 'Waiting for you', about: now.job ? projectName(now.job, 40) : 'the meeting' };
   const next = openProjects().filter(j => !isHeld(j) && j.steps.some(s => !s.out && !s.skipped && (s.kind ? 'Boss' : s.agent) === a.name));
   if (next.length) return { is: 'booked', text: 'Next up', about: projectName(next[0], 40) };
   const ai = a === VISUALISER ? '' : aiFor(a);
   if (outToday().includes(a.ai) && !jobDoes(ai, {})) return { is: 'out', text: 'Out of messages today', about: '' };
   const did = lastDid(a);
+  if (now) return { is: 'free', text: 'Free', about: 'on a project of their own' };
   return { is: 'free', text: 'Free', about: did ? `${did.text.charAt(0).toLowerCase()}${did.text.slice(1)} ${dayWord(did.day)}` : '' };
 }
 
