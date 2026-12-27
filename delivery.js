@@ -459,7 +459,7 @@ const reuseCode = (step, job) =>
   step.kind === 'plan' || !(step.kind || stageOf(step.agent) === 2) || (step.kind && jobPage(job).html)
     ? ''
     : reused(job)
-        .map(j => `\n\nStart from this finished page of ours, ${(j.delivered || {}).name || projectName(j)}. Keep what fits and change the rest:\n\n\`\`\`html\n${jobPage(j).html.slice(0, 60000)}\n\`\`\``)
+        .map(j => `\n\nStart from this finished page of ours, ${(j.delivered || {}).name || projectName(j)}. Keep what fits and change the rest:\n\n\`\`\`html\n${jobPage(j).html.slice(0, job.makes ? 250000 : 60000)}\n\`\`\``)
         .join('');
 
 /* ----- Something another AI or a person made, pasted in ----- */

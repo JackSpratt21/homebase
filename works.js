@@ -28,7 +28,7 @@ function homeOf(j) {
   if (kind === 'none') return {};
   if (kind === 'note' && myProjects().includes(picked)) return withNote(picked);
   const byId = id => teamFiles().find(f => f.id === id || (f.was || []).includes(id)),
-    own = (kind === 'file' && byId(picked)) || (typeof j.fixes === 'string' && byId(j.fixes));
+    own = (kind === 'file' && byId(picked)) || (typeof j.fixes === 'string' && byId(j.fixes)) || (j.makes && byId(j.makes));
   if (own) return withFile(own);
   const words = new Set(wordsIn(`${(j.delivered || {}).name || ''} ${j.goal.slice(0, 400)}`)),
     f = teamFiles().find(x => namedIn(fileTitle(x), words));

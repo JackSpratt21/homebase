@@ -436,10 +436,10 @@ function drawTeamFiles(view) {
   );
 }
 function filesCommand(l) {
-  const told = l.match(/^(?:tell|get|ask) (?:the |my )?(?:ai )?(?:team|them|lads) to ((?:fix|sort) .+)/),
+  const told = l.match(/^(?:tell|get|ask) (?:the |my )?(?:ai )?(?:team|them|lads) to ((?:fix|sort|make|build|create|apply|put|implement) .+)/),
     fix = told && toldToFix(told[1], null);
   if (fix) {
-    startFixing(fix);
+    startFixing(fix, [], { said: told[1] });
     return $('reply').textContent;
   }
   if (!/^(?:(?:open|show|show me|go to) )?(?:the )?(?:team(?:'s|s)? files|files for the team)$|^(?:give|send|upload)(?: some| a| the)? files?(?: to)?(?: the)? team$|^give the team (?:a |some )?files?$/.test(l)) return null;
