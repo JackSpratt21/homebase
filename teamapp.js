@@ -131,6 +131,7 @@ function drawSavedNote(view, title) {
       draw(true);
     };
     page.append(body);
+    if (note.clash) page.append(clashBox(title));
   }
   page.append(
     h(
@@ -215,6 +216,7 @@ function drawSettings(view) {
       brainSettings(),
       opinionSettings(),
       syncSettings(),
+      backupSettings(),
       siteSettings()
     )
   );

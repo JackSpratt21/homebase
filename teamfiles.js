@@ -455,4 +455,8 @@ document.addEventListener('drop', e => {
   giveFiles(e.dataTransfer.files);
 });
 document.addEventListener('paste', e => givingFiles() && e.clipboardData && giveFiles(e.clipboardData.files));
-loadBig().then(got => got && (givingFiles() || /^projects\//.test(route().title)) && draw(true));
+loadBig().then(async got => {
+  if (!got) return;
+  if (document.readyState === 'loading') await new Promise(done => addEventListener('DOMContentLoaded', done, { once: true })); // app.js loads after this
+  if (givingFiles() || /^projects\//.test(route().title)) draw(true);
+});

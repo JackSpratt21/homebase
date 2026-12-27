@@ -286,6 +286,7 @@ function drawNote(view, title, overview = false) {
       })
   ].filter(Boolean);
   if (acts.length) page.append(h('div', { className: 'note-acts' }, ...acts));
+  if (note.clash) page.append(clashBox(title));
   if (title === 'Horse app') page.append(...horsePanel());
   if (note.folder === 'Projects' && !up) page.append(...filesOfProject(title));
   if (note.app) {

@@ -478,19 +478,49 @@ function upgrade(saved) {
   return giveIds(joinTeam(d));
 }
 let db = freshData();
+let lastSaved = null; // the saved text as this window last saw it, to notice when another window changed it
+let brokenSave = ''; // saved data that couldn't be opened. Nothing is written over it until safe.js has put it away
 try {
-  const saved = JSON.parse(localStorage.getItem(KEY));
-  if (saved && saved.notes) db = upgrade(saved);
+  lastSaved = localStorage.getItem(KEY);
 } catch (e) {
-  /* first run, or storage is blocked */
+  /* storage is blocked */
+}
+if (lastSaved)
+  try {
+    db = upgrade(JSON.parse(lastSaved));
+    if (!isNotes(db.notes)) throw new Error('No notes in it');
+  } catch (e) {
+    db = freshData();
+    brokenSave = lastSaved;
+  }
+function isNotes(n) {
+  return !!n && typeof n === 'object' && !Array.isArray(n) && Object.values(n).every(x => x && typeof x.text === 'string');
 }
 function save() {
   try {
-    if (typeof stampChanges === 'function') stampChanges(); // for syncing between devices
-    localStorage.setItem(KEY, JSON.stringify(db));
+    if (typeof stampChanges === 'function') {
+      stampChanges(); // for syncing between devices
+      takeOtherWindow();
+    }
   } catch (e) {
-    document.getElementById('reply').textContent =
-      'Could not save that. This browser is blocking storage or it is full, so save a backup in Settings now.';
+    console.error(e); // what's here still has to be saved
+  }
+  writeDb();
+}
+// Everything that saves goes through here. If there's no room, safe.js keeps it somewhere bigger
+function writeDb() {
+  if (brokenSave) return false;
+  const text = JSON.stringify(db);
+  if (text === lastSaved && !(typeof spareUsed !== 'undefined' && spareUsed)) return true;
+  try {
+    localStorage.setItem(KEY, text);
+    lastSaved = text;
+    if (typeof spareDone === 'function') spareDone();
+    return true;
+  } catch (e) {
+    if (typeof keepSpare === 'function') keepSpare(text);
+    else console.error(e);
+    return false;
   }
 }
 

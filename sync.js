@@ -1,5 +1,6 @@
 // Sync between devices through a private GitHub Gist.
 // Each note, weigh-in, workout, meeting, vote and team project remembers when it last changed, and the newest wins.
+// If a note or setting changed on two devices since they last synced, both changes are put together (merge.js).
 // Deletions are remembered too, so a deleted note doesn't come back from another device.
 // API keys and the GitHub token are kept apart (homebase-keys) and are never synced.
 'use strict';
@@ -11,7 +12,7 @@ const SYNC_FILE = OWN_APP ? TEAM_FILE : 'homebase-sync.json';
 const OTHER_APP = OWN_APP ? 'homebase' : 'homebase-team'; // where the other one saves, in the same browser
 const TEAM_KEYS = ['boss', 'agents', 'bets', 'letGo', 'ownMost', 'ownTurn'];
 // What's open (job and meeting) is up to each device. The things themselves are synced one by one, in their lists.
-const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt', 'sharedTeam', 'beside', ...Object.entries(LISTS).flat().filter(Boolean)];
+const LOCAL_ONLY = ['weather', 'workoutDraft', 'mods', 'deleted', 'notes', 'weights', 'workouts', 'syncedAt', 'sharedTeam', 'beside', 'bases', ...Object.entries(LISTS).flat().filter(Boolean)];
 let syncSnap = null,
   syncTimer = null,
   syncing = null,
@@ -27,33 +28,54 @@ function snapOf(d) {
     weights: Object.fromEntries((d.weights || []).map(w => [w.day, noMod(w)])),
     workouts: Object.fromEntries((d.workouts || []).map(w => [w.id, noMod(w)])),
     ...Object.fromEntries(Object.keys(LISTS).map(list => [list, Object.fromEntries(itemsOf(d, list).map(x => [x.id, noMod(x)]))])),
-    rest: Object.fromEntries(shared(d).map(k => [k, JSON.stringify(d[k])]))
+    rest: Object.fromEntries(shared(d).map(k => [k, JSON.stringify(d[k])])),
+    noteMods: Object.fromEntries(Object.entries(d.notes || {}).map(([t, n]) => [t, n.mod || 0]))
   };
 }
+// What something was before I changed it, kept until the change is synced
+function keepBase(id, was, mod) {
+  if (!keys.gh || id in db.bases) return;
+  const from = was ? JSON.parse(was) : null;
+  if (from && id.startsWith('notes:')) delete from.app; // too big to keep twice
+  db.bases[id] = { was: from, mod };
+}
 // Called by save(): stamps whatever changed since the last save
-function stampChanges() {
+function stampChanges(quiet) {
   for (const list in LISTS) for (const x of itemsOf(db, list)) x.id = x.id || noteKey();
   if (!syncSnap) return (syncSnap = snapOf(db));
   const now = Date.now(),
     old = syncSnap;
   db.mods = db.mods || {};
   db.deleted = db.deleted || {};
+  db.bases = db.bases || {};
   const each = (kind, pairs) => {
     const seen = new Set();
     for (const [k, x] of pairs) {
       seen.add(k);
-      if (old[kind][k] !== noMod(x)) x.mod = now;
+      if (old[kind][k] !== noMod(x)) {
+        const was = kind === 'notes' ? old.noteMods[k] || 0 : x.mod || 0;
+        if (kind === 'notes') keepBase(`notes:${k}`, old.notes[k], was);
+        x.mod = Math.max(now, was + 1); // even if this device's clock is slow
+      }
       delete db.deleted[`${kind}:${k}`];
     }
-    for (const k in old[kind]) if (!seen.has(k)) db.deleted[`${kind}:${k}`] = now;
+    for (const k in old[kind]) if (!seen.has(k)) {
+      const was = (kind === 'notes' && old.noteMods[k]) || 0;
+      if (kind === 'notes') keepBase(`notes:${k}`, old.notes[k], was);
+      db.deleted[`${kind}:${k}`] = Math.max(now, was + 1);
+    }
   };
   each('notes', Object.entries(db.notes));
   each('weights', (db.weights || []).map(w => [w.day, w]));
   each('workouts', (db.workouts || []).map(w => [w.id, w]));
   for (const list in LISTS) each(list, itemsOf(db, list).map(x => [x.id, x]));
-  for (const k of shared(db)) if (old.rest[k] !== JSON.stringify(db[k])) db.mods[k] = now;
+  for (const k of shared(db)) if (old.rest[k] !== JSON.stringify(db[k])) {
+    const was = db.mods[k] || 0;
+    if (!TEAM_KEYS.includes(k)) keepBase(`rest:${k}`, old.rest[k], was);
+    db.mods[k] = Math.max(now, was + 1);
+  }
   syncSnap = snapOf(db);
-  syncSoon();
+  if (!quiet) syncSoon();
 }
 
 // Two devices can each finish a turn of the same job. The newer copy is kept, with the other one's answers added.
@@ -79,7 +101,7 @@ function fillIn(job, other) {
 }
 // Puts two copies together. On a tie the other copy wins (the gist's), so devices end up the same.
 // team: only what the team has, because the rest of the other copy belongs to the other app.
-function mergeData(mine, theirs, { team = false, tie = 'theirs' } = {}) {
+function mergeData(mine, theirs, { team = false, tie = 'theirs', bases = {}, first = false } = {}) {
   const out = { ...mine },
     lists = Object.keys(LISTS),
     deleted = { ...(mine.deleted || {}) };
@@ -101,7 +123,20 @@ function mergeData(mine, theirs, { team = false, tie = 'theirs' } = {}) {
     return all;
   };
   if (!team) {
-    out.notes = join('notes', mine.notes || {}, theirs.notes || {});
+    const a = mine.notes || {},
+      b = theirs.notes || {};
+    out.notes = join('notes', a, b);
+    for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const id = 'notes:' + k,
+        base = bases[id];
+      if (a[k] && b[k] && noMod(a[k]) !== noMod(b[k])) {
+        if (base ? (b[k].mod || 0) > base.mod : first && a[k].mod && b[k].mod) out.notes[k] = mergeNote(base && base.was, a[k], b[k], !!base);
+      } else if (base && !out.notes[k]) {
+        // Deleted on one device and changed on the other. The change is kept
+        const kept = !a[k] ? (b[k].mod || 0) > base.mod && b[k] : a[k];
+        if (kept) out.notes[k] = { ...kept, mod: Math.max(kept.mod || 0, deleted[id] || 0) + 1 };
+      }
+    }
     const byDay = l => Object.fromEntries((l || []).map(w => [w.day, w]));
     out.weights = Object.values(join('weights', byDay(mine.weights), byDay(theirs.weights))).sort((a, b) =>
       a.day.localeCompare(b.day)
@@ -123,7 +158,13 @@ function mergeData(mine, theirs, { team = false, tie = 'theirs' } = {}) {
   out.mods = { ...(mine.mods || {}) };
   for (const k of team ? TEAM_KEYS : new Set([...shared(mine), ...shared(theirs)])) {
     const a = (mine.mods || {})[k] || 0,
-      b = (theirs.mods || {})[k] || 0;
+      b = (theirs.mods || {})[k] || 0,
+      base = !team && bases['rest:' + k];
+    if (base && k in mine && k in theirs && b > base.mod && !sameAs(mine[k], theirs[k])) {
+      out[k] = mergeValue(base.was, mine[k], theirs[k], a > b ? 'mine' : 'theirs');
+      out.mods[k] = Math.max(a, b) + 1;
+      continue;
+    }
     if (k in theirs && (!(k in mine) || !newer(a, b))) {
       out[k] = theirs[k];
       out.mods[k] = b;
@@ -141,17 +182,74 @@ function mergeData(mine, theirs, { team = false, tie = 'theirs' } = {}) {
   out.deleted = deleted;
   return joinTeam(out);
 }
-// Puts merged data in place. Returns false if there was nothing new in it.
-function takeIn(merged) {
-  const before = JSON.stringify(db);
-  if (JSON.stringify(merged) === before) return false;
-  try {
-    localStorage.setItem(KEY + '-before-sync', before); // a way back, just in case
-  } catch (e) {
-    /* no room for a spare copy */
+// Swaps the merged data in. A page that's open or an AI that's working may be holding on to a note or a
+// project, so those stay the same objects and only what's in them changes.
+function putInPlace(merged) {
+  const refill = (old, now) => {
+    if (!old || !now || old === now) return now;
+    const fresh = { ...now };
+    for (const k in old) delete old[k];
+    return Object.assign(old, fresh);
+  };
+  const open = typeof editing !== 'undefined' && editing ? route().title : '',
+    mine = open && db.notes[open];
+  // Deleted somewhere else while I'm writing in it
+  if (mine && !merged.notes[open]) merged.notes[open] = { ...mine, mod: Math.max(Date.now(), ((merged.deleted || {})['notes:' + open] || 0) + 1) };
+  for (const t in merged.notes) merged.notes[t] = refill(db.notes[t], merged.notes[t]);
+  for (const list in LISTS) {
+    const had = byItsId(itemsOf(db, list)),
+      to = LISTS[list];
+    if (to && merged[to]) merged[to] = refill(had[merged[to].id], merged[to]);
+    merged[list] = merged[list].map(x => refill(had[x.id], x));
   }
   db = merged;
   syncSnap = snapOf(db);
+  before = null; // undo goes back to a whole copy, which would undo the other device's changes too
+  const area = mine && document.querySelector('#view textarea[aria-label="Note text"]');
+  if (area && area.value !== db.notes[open].text) {
+    // Keep my place, counted from whichever end didn't change
+    const old = area.value,
+      text = db.notes[open].text,
+      at = area.selectionStart,
+      moved = old.slice(0, at) === text.slice(0, at) ? at : Math.max(0, text.length - (old.length - at)),
+      top = area.scrollTop;
+    area.value = text;
+    if (document.activeElement === area) area.setSelectionRange(moved, moved);
+    area.scrollTop = top;
+  }
+}
+// Another window of the same app saved something since this one last looked. Without this, the last to save would win everything
+function takeOtherWindow() {
+  if (brokenSave) return false;
+  let text, theirs;
+  try {
+    text = localStorage.getItem(KEY);
+    if (!text || text === lastSaved) return false;
+    theirs = JSON.parse(text);
+  } catch (e) {
+    return false;
+  }
+  if (!theirs || !isNotes(theirs.notes)) return false;
+  lastSaved = text;
+  const had = JSON.stringify(db),
+    merged = mergeData(db, giveIds(theirs));
+  // What it has already synced is synced. What only I have isn't
+  const bases = { ...(theirs.bases || {}) };
+  for (const [id, b] of Object.entries(db.bases || {})) {
+    const k = id.slice(id.indexOf(':') + 1),
+      note = id.startsWith('notes:'),
+      at = d => Math.max((d.deleted || {})[id] || 0, (note ? (d.notes[k] || {}).mod : (d.mods || {})[k]) || 0);
+    if (!(id in bases) && at(db) > at(theirs)) bases[id] = b;
+  }
+  merged.bases = bases;
+  if (JSON.stringify(merged) === had) return false;
+  putInPlace(merged);
+  return true;
+}
+// Puts merged data in place and saves it. Returns false if there was nothing new in it.
+function takeIn(merged) {
+  if (JSON.stringify(merged) === JSON.stringify(db)) return false;
+  putInPlace(merged);
   // Two teams' lists together can be over the limit. What's dropped is stamped, so it goes everywhere.
   const count = () => Object.keys(LISTS).map(l => db[l].length).join();
   const had = count();
@@ -163,7 +261,7 @@ function takeIn(merged) {
   db.lessons = db.lessons.slice(0, LESSONS_KEPT);
   db.own = ownAll().slice(0, OWN_KEPT);
   if (count() !== had) stampChanges();
-  localStorage.setItem(KEY, JSON.stringify(db));
+  writeDb();
   return true;
 }
 // Homebase and the team's app in the same browser can read each other's team without the gist
@@ -210,6 +308,7 @@ async function gh(path, opts = {}) {
     }
   });
   if (r.status === 401) throw new Error('GitHub did not accept the token. Make a new one and paste it in Settings.');
+  if (r.status === 404 && opts.gone) return null;
   if (r.status === 403 || r.status === 404)
     throw new Error("GitHub wouldn't let this app use your gists. Make sure the token has the gist box ticked.");
   if (!r.ok) throw new Error(`GitHub had a problem (${r.status}). It will try again later.`);
@@ -227,11 +326,16 @@ async function findGist(file) {
   return '';
 }
 async function readGist(id, file) {
-  const g = await gh('/gists/' + id),
-    f = g.files[file];
+  const g = await gh('/gists/' + id, { gone: true });
+  if (!g) return undefined; // the whole gist was deleted
+  const f = g.files[file];
   if (!f) return null;
   const text = f.truncated ? await (await fetch(f.raw_url)).text() : f.content;
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    throw new Error("The synced copy on GitHub couldn't be read, so nothing was changed here or there. It will try again.");
+  }
 }
 // As text to compare. The two apps save things in a different order, and that isn't a change
 function inOrder(d) {
@@ -242,25 +346,42 @@ function inOrder(d) {
 async function syncFile(file) {
   const team = file !== SYNC_FILE;
   let id = await findGist(file);
-  const theirs = id ? await readGist(id, file) : null;
+  let theirs = id ? await readGist(id, file) : null;
+  if (theirs === undefined) {
+    // Look for another one, and make a new one if there isn't
+    keys[gistKey(file)] = '';
+    id = await findGist(file);
+    theirs = (id && (await readGist(id, file))) || null;
+  }
+  // Anything changed since the last save, so it isn't taken for the old copy. The other window's changes too
+  stampChanges(true);
+  takeOtherWindow();
   let changed = false;
   if (theirs && theirs.notes) {
-    const merged = team ? mergeData(db, giveIds(structuredClone(theirs)), { team }) : mergeData(db, upgrade(structuredClone(theirs)));
+    const merged = team ? mergeData(db, giveIds(structuredClone(theirs)), { team }) : mergeData(db, upgrade(structuredClone(theirs)), { bases: db.bases, first: !keys.syncedAt });
     merged.weather = db.weather;
     merged.workoutDraft = db.workoutDraft;
     changed = takeIn(merged);
   }
-  const out = team ? teamForGist(theirs) : { ...db, ...forGist(db), weather: null, workoutDraft: null },
-    files = { [file]: { content: JSON.stringify({ ...out, syncedAt: Date.now() }) } };
-  if (!id) {
-    const g = await gh('/gists', {
-      method: 'POST',
-      body: JSON.stringify({ description: `${team ? 'The AI team' : APP_NAME} sync (private)`, public: false, files })
-    });
-    keys[gistKey(file)] = id = g.id;
-  } else if (!theirs || inOrder(theirs) !== inOrder(out)) {
-    await gh('/gists/' + id, { method: 'PATCH', body: JSON.stringify({ files }) });
+  const out = team ? teamForGist(theirs) : { ...db, ...forGist(db), weather: null, workoutDraft: null, bases: undefined },
+    files = { [file]: { content: JSON.stringify({ ...out, syncedAt: Date.now() }) } },
+    sent = team ? {} : db.bases || {}; // these are synced once this gets there
+  if (!team) db.bases = {};
+  try {
+    if (!id) {
+      const g = await gh('/gists', {
+        method: 'POST',
+        body: JSON.stringify({ description: `${team ? 'The AI team' : APP_NAME} sync (private)`, public: false, files })
+      });
+      keys[gistKey(file)] = id = g.id;
+    } else if (!theirs || inOrder(theirs) !== inOrder(out)) {
+      await gh('/gists/' + id, { method: 'PATCH', body: JSON.stringify({ files }) });
+    }
+  } catch (e) {
+    if (!team) db.bases = { ...db.bases, ...sent };
+    throw e;
   }
+  if (Object.keys(sent).length) writeDb();
   return changed;
 }
 // Shows what came in, but never over something half typed or while somebody is working
@@ -288,6 +409,7 @@ async function syncNow(loud) {
   }
   syncing = (async () => {
     try {
+      const had = clashing().length;
       let changed = await syncFile(SYNC_FILE);
       if (!OWN_APP && (await syncFile(TEAM_FILE))) changed = true;
       keys.syncedAt = Date.now();
@@ -295,6 +417,7 @@ async function syncNow(loud) {
       saveKeys();
       if (changed) showSynced();
       if (loud) say(changed ? 'Synced. Changes from your other devices are in.' : 'Synced. Everything is up to date.');
+      if (clashing().length > had) sayClash();
     } catch (e) {
       keys.syncError = e instanceof TypeError ? 'Could not reach GitHub. It will try again when you are online.' : e.message;
       saveKeys();
@@ -311,12 +434,26 @@ async function syncNow(loud) {
 // Checks for changes when you open the app, come back to it, and every two minutes
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (shareHere()) showSynced();
+  const other = takeOtherWindow();
+  if (shareHere() || other) showSynced();
   syncNow();
 });
 // The other app, open in another tab, saved something
 addEventListener('storage', e => {
   if (e.key === OTHER_APP && e.newValue && shareHere()) showSynced();
+  // Another window of this one. It has my changes already, or gets them when I next save
+  if (e.key === KEY && e.newValue && e.newValue !== lastSaved) {
+    const draft = JSON.stringify(db.workoutDraft);
+    let theirs;
+    try {
+      theirs = JSON.parse(e.newValue).workoutDraft || null; // only one workout at a time
+    } catch (err) {
+      return;
+    }
+    const other = takeOtherWindow();
+    db.workoutDraft = theirs;
+    if (other || draft !== JSON.stringify(theirs)) showSynced();
+  }
 });
 setInterval(() => document.visibilityState === 'visible' && syncNow(), 120000);
 
@@ -344,6 +481,7 @@ function syncSettings() {
       'Keeps your iPad, PC and laptop the same, through a private gist on your GitHub. Your API keys and this token are never synced. Paste the same token on each device.'
     ),
     h('div', { className: 'form one' }, h('label', null, 'GitHub token', token)),
+    ...clashing().map(t => clashBox(t)),
     keys.gh ? soft(keys.syncError ? `Problem: ${keys.syncError}` : when || 'Connected.') : null,
     h(
       'details',
