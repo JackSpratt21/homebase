@@ -170,13 +170,13 @@ const anyJob = id => [db.job, ...(db.jobs || [])].find(j => j && j.id === id);
 function finishProject(id, name, about, left, report) {
   const job = anyJob(id);
   if (!job) return;
-  job.delivered = { ...(job.delivered || {}), at: Date.now(), name, about, left, kind: job.type === 'answer' ? 'Written work' : /<canvas|\bgame\b/i.test(jobPage(job).html + job.goal) && /\bgame|play|quiz\b/i.test(job.goal) ? 'Game' : 'Website or app' };
+  job.delivered = { ...(job.delivered || {}), at: Date.now(), name, about, left, kind: !opensUp(job) ? workKind(job) : /<canvas|\bgame\b/i.test(jobPage(job).html + job.goal) && /\bgame|play|quiz\b/i.test(job.goal) ? 'Game' : 'Website or app' };
   logJob(job, `You finished the project${left.length ? `, knowing about ${plural(left.length, 'thing')} left` : ''}`);
   finishing = '';
   stopTeam(id);
   parkJob();
   go('office', 'portfolio/' + id);
-  say(`${name} is in the portfolio.`);
+  say(opensUp(job) ? `${name} is in the portfolio.` : homeName(job) ? `${name} is with ${homeName(job)}.` : `${name} is in Projects, under Fixes and written work.`);
   if (report && !anyJob(id).review) reviewProject(id);
 }
 const deliveredOnes = () => [db.job, ...(db.jobs || [])].filter(j => j && j.delivered && j.stage !== 'dropped').sort((a, b) => b.delivered.at - a.delivered.at);
@@ -306,8 +306,8 @@ const reuseIt = j => {
 // the folder's plain page with everything on it, or all of them as a list
 function drawPortfolio(view, part) {
   const [id, more] = part.split('/'),
-    all = deliveredOnes(),
-    one = id && all.find(j => j.id === id);
+    all = inPortfolio(),
+    one = id && deliveredOnes().find(j => j.id === id);
   if (one) return more ? drawDelivered(view, one) : drawFolder(view, one);
   if (all.length && id !== 'list') return drawGallery(view, all);
   const grid = h('div', { className: 'folio' }),
@@ -330,7 +330,7 @@ function drawPortfolio(view, part) {
     },
     find = h('input', { type: 'search', value: portfolioFind, placeholder: 'Find a project', oninput: () => ((portfolioFind = find.value), fill()) }),
     going = openProjects().length,
-    ready = [db.job, ...(db.jobs || [])].filter(j => j && !openStep(j) && !j.delivered && j.stage !== 'dropped');
+    ready = [db.job, ...(db.jobs || [])].filter(j => j && !openStep(j) && !j.delivered && j.stage !== 'dropped' && opensUp(j));
   find.setAttribute('aria-label', 'Find a project');
   fill();
   view.append(
@@ -338,9 +338,9 @@ function drawPortfolio(view, part) {
       'div',
       { className: 'page hq-page' },
       officeTop('portfolio'),
-      all.length ? h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio') }, '‹ See them one at a time'), ownLink()) : h('div', { className: 'row' }, ownLink()),
+      all.length ? h('div', { className: 'row' }, h('button', { className: 'quiet', onclick: () => go('office', 'portfolio') }, '‹ See them one at a time'), ownLink(), writtenLink()) : h('div', { className: 'row' }, ownLink(), writtenLink()),
       all.length ? null : h('h1', null, 'Nothing finished yet'),
-      all.length ? null : soft('When a project is done, open it and press Finish Project. It is checked first, then it comes here with its folder and report.'),
+      all.length ? null : soft('This is for things you can open, like websites and apps. When one is done, open it and press Finish Project. It is checked first, then it comes here with its folder and report.'),
       all.length > 3 ? find : null,
       grid,
       ready.length ? h('h2', null, 'Done, but not finished off') : null,
@@ -357,7 +357,7 @@ function drawDelivered(view, job) {
     h(
       'div',
       { className: 'page hq-page' },
-      officeTop('portfolio'),
+      officeTop(opensUp(job) ? 'portfolio' : 'projects'),
       h('button', { className: 'quiet', onclick: () => go('office', 'portfolio/' + job.id) }, '‹ Its folder'),
       h(
         'div',
@@ -367,7 +367,8 @@ function drawDelivered(view, job) {
           null,
           h('h1', null, d.name),
           h('p', null, d.about || job.goal),
-          soft(`${d.kind}. Finished ${shortDate(dayKey(new Date(d.at)))}.`),
+          soft(`${workKind(job)}. Finished ${shortDate(dayKey(new Date(d.at)))}.`),
+          opensUp(job) ? null : homePicker(job),
           h(
             'div',
             { className: 'row' },
@@ -411,7 +412,7 @@ function drawDelivered(view, job) {
             'Keep how this was done, to use again'
           ),
       h('details', null, h('summary', null, 'Everything in the folder'), soft('Tap one to get it by itself.'), folderList(job)),
-      h(
+      opensUp(job) && h(
         'button',
         {
           className: 'quiet',

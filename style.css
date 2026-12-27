@@ -7177,3 +7177,11 @@ body.night .ice canvas {
 .filters + .past-work {
   margin-top: 16px;
 }
+
+/* ----- Fixes and written work, under the project they belong to (works.js) ----- */
+.written-home {
+  display: block;
+  margin: 18px 0 2px;
+  font-weight: 600;
+  text-align: left;
+}

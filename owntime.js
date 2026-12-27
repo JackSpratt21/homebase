@@ -441,7 +441,10 @@ function deleteProject(id) {
   if (db.job === job) db.job = null;
   db.jobs = db.jobs.filter(j => j.id !== id);
   save();
-  if (route().page === 'office') go('office', route().title.startsWith('portfolio/list') ? 'portfolio/list' : 'portfolio');
+  const { page, title } = route();
+  if (page === 'note' || (page === 'office' && title.startsWith('projects'))) draw(true);
+  else if (page === 'office' && opensUp(job)) go('office', title.startsWith('portfolio/list') ? 'portfolio/list' : 'portfolio');
+  else if (page === 'office') goHome(job);
   else go('office', 'projects');
   deletedWords(`Deleted ${name}.`);
 }

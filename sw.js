@@ -64,6 +64,7 @@ const FILES = [
   'memory.js',
   'teamfiles.js',
   'filepage.js',
+  'works.js',
   'fixing.js',
   'interview.js',
   'vote.js',
