@@ -527,6 +527,7 @@ function answerBox(s, open) {
     { open: !!open },
     h('summary', null, s.agent, h('span', { className: 'soft' }, ` ${s.by || s.ai}`), sureTag(s.out)),
     body,
+    ...(s.also || []).map(x => h('details', null, h('summary', null, 'Another answer, from your other device', h('span', { className: 'soft' }, ` ${x.by || ''}`)), h('div', { className: 'md', innerHTML: markdown(x.out) }))),
     linkList(s),
     copy
   );
