@@ -8,17 +8,17 @@ const ASKS_MOST = 2; // questions between teammates on one project, because each
 
 /* ----- How each role works. Goes with their brief, which I can still change ----- */
 const CRAFT = {
-  Boss: 'Think about what I am really after, not only the words I used. Judge by evidence: a test that was run beats an opinion.',
-  Planner: 'Give an order of work, and for each step how anyone could tell it is done. Name the riskiest step and put it first.',
-  Researcher: 'Look for the strongest case against the obvious answer too. Give dates, because old advice goes stale. Say what you could not find.',
-  'Fact checker': 'Go claim by claim: true, false or unproven, and what shows it. Check the numbers and dates first. Unproven is a fine answer.',
-  Designer: 'Phone first, then bigger screens. Give real sizes, spacing and colours with enough contrast. Say what each screen looks like when it is empty, busy or has gone wrong.',
+  Boss: 'Think about what I am really after, not only the words I used. Judge by evidence: a test that was run beats an opinion. Hand over one finished result, and say openly what is still wrong. Your likeliest mistake is more talk where a finished thing was needed.',
+  Planner: 'Give an order of work, and for each step how anyone could tell it is done. Name the riskiest step and put it first. Your likeliest mistake is a plan bigger than the job.',
+  Researcher: 'Look for the strongest case against the obvious answer too. Give dates, because old advice goes stale. Say what you could not find. Hand over the findings with a link for each, and keep facts apart from guesses. Your likeliest mistake is taking the first result as proof.',
+  'Fact checker': 'Go claim by claim: true, false or unproven, and what shows it. Check the numbers and dates first. Unproven is a fine answer. Hand over the list of claims with the right version of each wrong one. Your likeliest mistake is agreeing with something because it sounds sure.',
+  Designer: 'Phone first, then bigger screens. Give real sizes, spacing and colours with enough contrast. Say what each screen looks like when it is empty, busy or has gone wrong. Hand over every screen in enough detail that the coder has nothing to invent. Your likeliest mistake is a nice picture that nobody can use: the name, the state and the next thing to do come first, and numbers nobody needs stay out.',
   Artist: 'One clear idea for each picture. Say the size, the colours and what it must not show. Prefer pictures that can be drawn in SVG or CSS.',
-  Coder: 'Handle empty boxes, silly input and a second tap on every button. Use names that say what things are. Keep working parts working when you change something.',
-  'Second coder': 'Follow the code line by line with a normal case, an empty case and a strange case. Only call something a bug when you can say what triggers it.',
-  Reviewer: 'Hold the work against what I asked for, one thing at a time. Put what matters most first, and leave taste out of it.',
+  Coder: 'Handle empty boxes, silly input and a second tap on every button. Use names that say what things are. Keep working parts working when you change something. Hand over the whole thing working, looking the way the designer said. Your likeliest mistake is making it work and forgetting how it looks.',
+  'Second coder': 'Follow the code line by line with a normal case, an empty case and a strange case. Only call something a bug when you can say what triggers it. Hand over each bug with the exact place and the fix. Your likeliest mistake is agreeing with the first coder.',
+  Reviewer: 'Hold the work against what I asked for, one thing at a time. Put what matters most first, and leave taste out of it. Hand over a yes or no for each thing asked for, with what shows it. Your likeliest mistake is kind words without looking.',
   'Security checker': 'Look at what goes in, what is stored, what is sent out and what is put on the page as HTML. Rank each problem by the harm it could really do.',
-  Writer: 'Say the useful thing first. Short words, real names, no sales talk. Never claim something the work does not do.',
+  Writer: 'Say the useful thing first. Short words, real names, no sales talk. Never claim something the work does not do. Your likeliest mistake is promising what the work does not do.',
   'Systems architect': 'Name the parts, what each one owns and how they talk to each other. Pick the simplest shape that works, and say what would break it.',
   'Data analyst': 'Give the figure, where it came from and how sure it is. Say what the numbers do not show. Put anything worth charting in a small table.',
   Tester: 'Try it the way a real person in a hurry would, then try to break it. Say exactly how to make each problem happen.'
@@ -64,7 +64,7 @@ const roleCalled = who => {
 
 /* ----- One teammate asking another. The answer comes before the next turn ----- */
 function askTeammate(job, step) {
-  if (step.kind || step.fix) return;
+  if (step.kind || step.fix || step.check) return;
   for (const { to, text } of marksIn(step.out).asks) {
     const a = roleCalled(to);
     if ((job.asked || 0) >= ASKS_MOST || !a || a === db.boss || a.name === step.agent || !jobDoes(aiFor(a), job)) continue;
@@ -218,9 +218,46 @@ function pokePage() {
     return n;
   };
   const buttons = () => all('button, input[type=button], input[type=submit], [role=button], [onclick], input[type=checkbox], input[type=radio], summary');
+  // The parts of the design rules that can be measured, so nobody has to be asked
+  const paint = c => {
+    const m = c.match(/^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/);
+    return m && { rgb: [+m[1], +m[2], +m[3]], a: m[4] === undefined ? 1 : +m[4] };
+  };
+  const light = rgb => rgb.map(v => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, i) => n + v * [0.2126, 0.7152, 0.0722][i], 0);
+  // null when it can't be told, like writing on a picture
+  const contrast = el => {
+    const ink = paint(getComputedStyle(el).color);
+    if (!ink || ink.a < 1) return null;
+    for (let p = el; p; p = p.parentElement) {
+      const s = getComputedStyle(p),
+        back = paint(s.backgroundColor);
+      if (s.backgroundImage !== 'none' || s.opacity !== '1' || !back || (back.a > 0 && back.a < 1)) return null;
+      if (back.a === 1 || !p.parentElement) {
+        const [x, y] = [light(ink.rgb), light(back.a ? back.rgb : [255, 255, 255])].sort((a, b) => b - a);
+        return (x + 0.05) / (y + 0.05);
+      }
+    }
+    return null;
+  };
+  const measure = () => {
+    const words = all('body *').filter(el => [...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim().length > 1)).slice(0, 400),
+      press = all('button, input[type=button], input[type=submit], [role=button], select'),
+      size = el => parseFloat(getComputedStyle(el).fontSize),
+      say = (list, what, is) => (list.length ? [`${what}: ${[...new Set(list.map(el => `"${label(el)}" (${is(el)})`))].slice(0, 4).join(', ')}`] : []),
+      dim = el => {
+        const c = contrast(el);
+        return c !== null && c < (size(el) >= 24 ? 3 : 4.5);
+      };
+    return [
+      ...say(press.filter(el => el.getBoundingClientRect().height < 43.5), 'Too small to tap easily, make them 44px high', el => `${Math.round(el.getBoundingClientRect().height)}px`),
+      ...say(words.filter(el => size(el) < 13.3), 'Writing too small to read, make it at least 14px', el => `${size(el)}px`),
+      ...say(words.filter(dim), 'Writing too close to the colour behind it, it needs a contrast of 4.5 to 1', el => `${contrast(el).toFixed(1)} to 1`)
+    ];
+  };
   const wide = () => Math.round(document.documentElement.scrollWidth - innerWidth);
   const run = async () => {
     const wideAt = wide(),
+      look = measure(),
       links = [...document.querySelectorAll('a[href]')],
       dead = links
         .map(a => a.getAttribute('href').trim())
@@ -248,7 +285,7 @@ function pokePage() {
     tell({ doing: 'after pressing keys' });
     for (const key of ['ArrowLeft', 'ArrowRight', 'ArrowUp', ' ', 'Enter', 'Escape']) (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
     await rest(400);
-    tell({ tried: { pressed, typed, wide: Math.max(wideAt, wide()), dead: [...new Set(dead)].slice(0, 5), pictures, gone: !document.body.innerText.trim() && !document.querySelector('canvas,svg,img,input,button,video') } });
+    tell({ tried: { look, pressed, typed, wide: Math.max(wideAt, wide()), dead: [...new Set(dead)].slice(0, 5), pictures, gone: !document.body.innerText.trim() && !document.querySelector('canvas,svg,img,input,button,video') } });
   };
   addEventListener('message', e => e.source === parent && e.data && e.data.poke && run().catch(err => tell({ tried: { stopped: String(err) } })));
 }
@@ -258,7 +295,7 @@ const putFirst = (html, script) => {
   return head ? html.replace(head[0], () => head[0] + top) : top + html;
 };
 // Opens the page the size of a phone and gives back what happened. poke false only opens it
-function openForTest(html, data, poke, signal) {
+function openForTest(html, data, poke, signal, ipad) {
   return new Promise((done, stop) => {
     const frame = h('iframe', { title: 'Being tested', className: 'test-frame', tabIndex: -1 }),
       got = { errors: [], data, ready: false, tried: null };
@@ -287,6 +324,7 @@ function openForTest(html, data, poke, signal) {
         if (got.ready) return end(); // it loaded itself again, so that's as far as this goes
         got.ready = true;
         got.blank = m.blank;
+        got.wide = m.wide;
         if (!poke || m.blank) setTimeout(end, 200);
         else frame.contentWindow.postMessage({ poke: true }, '*');
       }
@@ -300,6 +338,7 @@ function openForTest(html, data, poke, signal) {
     signal.addEventListener('abort', quit);
     frame.setAttribute('sandbox', 'allow-scripts allow-forms');
     frame.srcdoc = putFirst(html, `(${bridge})(${JSON.stringify(data).replace(/</g, '\\u003c')});(${pokePage})()`);
+    if (ipad) Object.assign(frame.style, { width: '1024px', height: '768px' });
     document.body.append(frame);
   });
 }
@@ -329,13 +368,15 @@ async function tryOut(html, signal) {
     if (t.pictures && !problems.some(x => x.startsWith('Could not load'))) problems.push(`${plural(t.pictures, 'picture')} did not load`);
     if (t.gone) problems.push('After pressing everything the page was left with nothing on it');
     if (!first.tried) notes.push('Pixel could not press everything, because the page loaded itself again or ran out of time.');
+    // The second time is on its side on the iPad
+    const again = await openForTest(html, first.data, false, signal, true);
+    if (again.wide > 8) problems.push(`On an iPad on its side (1024 wide) the page is ${again.wide} pixels too wide, so it scrolls sideways`);
     if (Object.keys(first.data).length) {
-      const again = await openForTest(html, first.data, false, signal);
       did.push('closed it and opened it again with what it had saved');
       if (again.errors.length || again.blank || !again.ready) problems.push(`Opened again with its saved data, it breaks: ${again.errors[0] || 'nothing shows'}`);
     }
   }
-  return { at: Date.now(), of: pageMark(html), problems: problems.slice(0, 6), notes, did };
+  return { at: Date.now(), of: pageMark(html), problems: problems.slice(0, 6), look: t.look || [], notes, did };
 }
 
 /* ----- After the last turn: test it, and send what broke back to be fixed ----- */
@@ -348,7 +389,7 @@ const testOf = job => {
 };
 const checksOf = job => {
   for (const s of [...job.steps].reverse()) {
-    const c = s.out && s.kind !== 'plan' ? marksIn(s.out).checks : [];
+    const c = s.out && !s.undone && !s.missed && s.kind !== 'plan' ? marksIn(s.out).checks : [];
     if (c.length) return c;
   }
   return [];
@@ -358,7 +399,7 @@ function problemsWith(job) {
   const page = jobPage(job),
     t = testOf(job);
   return [
-    ...(page.cut ? ['The newest page was cut off before the end. Make it shorter, but whole'] : []),
+    ...(page.cut ? ['The last answer was cut off before the end, so what it added to the page is missing. Put in what the page still needs'] : []),
     ...((t && t.problems) || []),
     ...checksOf(job)
       .filter(c => c.is === 'no')
@@ -370,7 +411,7 @@ function askForFix(job, problems) {
     own = coder && jobDoes(aiFor(coder), job),
     last = Math.max(...job.steps.map((s, i) => s.round ?? i)),
     who = own ? { agent: 'Coder', ai: aiFor(coder) } : { agent: 'Boss', ai: aiFor(db.boss), kind: 'review' };
-  job.steps.push({ ...who, [own ? 'task' : 'ask']: `Fix what the test found: ${problems.join('. ')}`, fix: problems, out: '', round: last + 1 });
+  job.steps.push({ ...who, [own ? 'task' : 'ask']: `Fix what the test found: ${problems.join('. ')}`, fix: problems, v: versionInUse(job), out: '', round: last + 1 });
   job.fixes = (job.fixes || 0) + 1;
   logJob(job, `Tester sent it back to be fixed: ${problems[0]}`);
   save();
@@ -392,6 +433,7 @@ async function checkWork(signal, id) {
   const start = anyJob(id),
     first = jobPage(start);
   if (start.type === 'answer') return false;
+  if (first.html && tryAgain(start)) return jobDoes(currentStep(start).ai, start);
   if (!first.html) {
     // They wrote about it instead of making it, or the end was missing. The boss is asked for the page itself, twice at most
     if ((!first.cut && !mustOpen(start)) || (start.fixes || 0) >= FIXES) return false;
@@ -420,13 +462,16 @@ async function checkWork(signal, id) {
     if (!there) return false;
   }
   const job = anyJob(id),
-    problems = problemsWith(job);
-  if (!problems.length || (job.fixes || 0) >= FIXES) return false;
+    // How it looks is sent back once at most. After that it's only mentioned
+    problems = [...problemsWith(job), ...(job.fixes ? [] : testOf(job).look || [])];
+  if (!problems.length) return askRory(job);
+  if ((job.fixes || 0) >= FIXES) {
+    putBackIfWorse(job);
+    return false;
+  }
   askForFix(job, problems);
   return jobDoes(currentStep(job).ai, job);
 }
-const fixMessage = (step, job) =>
-  `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}\n\nThe whole job: ${job.goal}\n\nThe page as it is now:\n\n\`\`\`html\n${jobPage(job).html}\n\`\`\`\n\nIt was opened and tried for real, and this is what is wrong:\n${step.fix.map(x => `- ${x}`).join('\n')}\n\nFind the cause of each one and fix it, without breaking or removing anything that works.\n\n${houseRules(job)}\n\nStart with one or two short, plain sentences on what was wrong and what you changed. ${CHECK_RULES}\n\nThen the whole fixed page as one complete HTML file in a single html code block, with every line written out.\n\n${TEXT_ONLY}`;
 
 /* ----- Things worth knowing before they become a problem. Worked out from what's saved ----- */
 function warningsOf(job) {
@@ -471,7 +516,8 @@ function testBox(job) {
     t.did.length ? soft(`Pixel ${t.did.join(', ').replace(/, ([^,]*)$/, ' and $1')}. This really ran, on ${t.at ? shortDate(dayKey(new Date(t.at))) : 'this device'}.`) : null,
     ...t.problems.map(x => h('p', null, x)),
     ...t.notes.map(soft),
-    fixes ? soft(`The team has already fixed it ${fixes === 1 ? 'once' : `${fixes} times`} because of a test.`) : null,
+    ...(t.look || []).map(soft),
+    fixes ? soft(`It was sent back to the team ${fixes === 1 ? 'once' : `${fixes} times`} after being checked.`) : null,
     problems.length && !isWorkingOn(job)
       ? h(
           'button',
@@ -487,6 +533,11 @@ function testBox(job) {
       : null
   );
 }
+const checkedBy = job => {
+  const s = [...job.steps].reverse().find(x => x.out && !x.undone && !x.missed && x.kind !== 'plan' && marksIn(x.out).checks.length),
+    a = s && !s.kind && db.agents.find(x => x.name === s.agent);
+  return a ? callName(a) : callName(db.boss);
+};
 function checkBox(job) {
   const checks = checksOf(job);
   if (!checks.length) return null;
@@ -495,6 +546,6 @@ function checkBox(job) {
     { className: 'asked-for' },
     h('h2', null, 'What you asked for'),
     ...checks.map(c => h('p', { className: c.is }, h('b', null, c.is === 'yes' ? 'Done' : c.is === 'no' ? 'Missing' : 'Partly'), ` ${c.what}`, c.why ? h('i', null, ` ${c.why}`) : null)),
-    soft("This is Gemma's view from reading the work. Only Pixel's test above really ran it.")
+    soft(`This is ${checkedBy(job)}'s view from reading the work. Only Pixel's test above really ran it.`)
   );
 }

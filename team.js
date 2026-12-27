@@ -107,17 +107,18 @@ function workBefore(step, job) {
 function messageFor(step, job = db.job) {
   const { goal } = job,
     past = rememberedFor(goal) + (step.fix ? '' : foundIn(job) + filesPrompt(typeof job.fixes === 'string' && step.task ? step.task : `${goal} ${step.task || ''}`, onFile(job) ? 60000 : 40000));
-  if (step.fix) return fixMessage(step, job);
+  if (step.check) return checkMessage(step, job);
+  if ((step.fix || (step.ask && step.kind === 'review')) && job.type !== 'answer' && jobPage(job).html) return changeMessage(step, job);
   if (step.kind === 'plan') {
     const team = db.agents.filter(a => a.name !== 'Tester' || job.type === 'answer');
     const list = team.map(a => `${a.name}${personOf(a) ? `, called ${personOf(a)}` : ''}${a.title ? `, ${a.title}` : ''} (${a.ai}): ${a.brief}${recordLine(a.name)}${ownRecord(a.name, goal)}`).join('\n');
     return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}${learnedFor('Boss', goal)}\n\nThe job: ${goal}\n\nYour team:\n${list}${past}${step.ask ? `\n\nYour last plan:\n${step.had}\n\nWhat I want changed in it: ${step.ask}` : ''}\n\nGive each agent you need one clear task, in the order they should work. Agents with the same number work at the same time, so only share a number when neither needs the other's answer. An agent can have a second turn, for example to fix what others found. Every turn uses up one of my free messages, so leave out anyone who isn't needed: one or two turns for something small, and more than six only for something big.${fixPlanRules(job)}${job.type === 'answer' ? '' : ' Pixel opens and tests the finished page for free after your last turn, so give nobody that task.'}\n\n- If facts matter and we don't have them, send someone to find them before anything is built on them.\n- If a lot rests on one decision, have two people answer it separately under the same number, or have one argue against it before it is built.\n- If nobody on the team knows the subject, you can bring in a specialist for one task. Say what they know in brackets, like this: New Accessibility expert (screen readers and colour contrast): check the page\n- What they've done so far is counted from real work. Use it to choose between people who both fit, and remember that small counts prove little.
+- Each task names what that person hands over and how anyone can tell it's done, like "a table of 10 firms with a link for each" and not "research firms".
 - Stay inside what I asked for. If something extra would help, put it in Approach as a question for me.\n\n${houseRules(job)}\n\nReply in plain text. ${BRIEF_RULES}${playbookPrompt(job)}${reuseOffer(job)}${reused(job).length ? `\n\nThis builds on our finished ${reused(job).map(j => (j.delivered || {}).name || projectName(j)).join(' and ')}. The coder gets its code.` : ''}\n\nIf I name the people to use, use only them. Then one numbered line per agent and nothing else. Start each with their role, even if I used their name, like this:\n1. Coder: write it\n2. Second coder: find the bugs\n2. Reviewer: check it does the job\n3. Coder: fix what they found${step.unread ? `\n\nYour last answer didn't have any lines like that, so I couldn't read it. This was it:\n${short(step.unread, 3000)}\n\nWrite it again with the numbered lines.` : ''}`;
   }
   if (step.kind === 'review') {
-    const page = step.ask && jobPage(job).html, // the keys are never in here
-      opens = mustOpen(job) ? '\n\nThis job is for something I can open. A document about it, a plan or a list of changes is no use to me, so the whole HTML file has to be in this answer.' : '';
-    const work = reuseCode(step, job) + (page ? `\n\nThe page as it is now:\n\n\`\`\`html\n${page}\n\`\`\`${outsideSince(job)}` : workBefore(step, job));
+    const opens = mustOpen(job) ? '\n\nThis job is for something I can open. A document about it, a plan or a list of changes is no use to me, so the whole HTML file has to be in this answer.' : '';
+    const work = reuseCode(step, job) + workBefore(step, job);
     return `You are the boss of a team made of different AIs. ${db.boss.brief}${craftOf('Boss')}${learnedFor('Boss', goal)}\n\nThe job: ${goal}${step.ask ? '' : past}${work}\n\n${step.ask ? `What I need now: ${step.ask}` : 'Put this together into the finished thing. Fix what the team found, and write any missing parts yourself.'} Stay inside what I asked for.\n\n${houseRules(job)}\n\nStart with your verdict in a few short, plain sentences: what it does, and anything that is missing or does not work. I am going to open it, not build it, so give me no setup steps, no list of who did what and nothing to install. ${CHECK_RULES}\n\nThen, if the job makes something to use, give the whole thing as one complete HTML file in a single html code block, with every line written out. If it is a written job, give the finished text instead.${opens}${fixEndRules(job)}\n\n${TEXT_ONLY}`;
   }
   return `You are the ${step.agent} on a team made of different AIs. ${agentOf(step)?.brief || ''}${craftOf(step.agent)}${learnedFor(step.agent, `${goal} ${step.task}`)}${step.temp ? '' : experienceOf([{ name: step.agent }], `${goal} ${step.task}`)}\n\nThe whole job: ${goal}${past}\n\n${step.from ? 'Your job now' : 'The boss wants you to'}: ${step.task}${reuseCode(step, job)}${trialCode(step, job)}${workBefore(step, job)}\n\nDo your part only. The next agent will read your answer, so be clear and complete.\n\n${LINE_RULES}\n\n${houseRules(job)}\n\n${TEXT_ONLY}`;
@@ -345,7 +346,7 @@ function accept(step, text, by, links, took, job = db.job) {
     job.launch = { brief: readBrief(text), ok: onFile(job) || tasks.length < ASK_FIRST };
     readReuse(job, text);
   }
-  step.out = text;
+  step.out = takeChange(job, step, text);
   step.at = Date.now();
   delete step.trouble;
   if (by) step.by = by;
@@ -462,6 +463,11 @@ async function runTeam(id = db.job.id) {
       const text = whoIsNext(left);
       tell(text);
       if (!inFront()) speak(`On ${name}, ${text}`);
+      return;
+    }
+    if (didntChange(job())) {
+      tell("The change didn't work, so you still have the version from before.");
+      if (!inFront()) speak(`The change to ${name} didn't work, so you still have the version from before.`);
       return;
     }
     const wrong = problemsWith(job()).length;
@@ -786,17 +792,20 @@ function askBoss(ask) {
   if (f && isAnApp(f)) return startFixing(f, [], { said: ask });
   const last = Math.max(...db.job.steps.map(s => roundOf(s)));
   if (db.job.delivered) delete db.job.delivered.left; // it's worked out again for the new version
+  const v = newestV(db.job) + 1,
+    onto = versionInUse(db.job);
+  delete db.job.putBack;
   if (typeof db.job.fixes === 'number') db.job.fixes = 0; // a new version gets its own tries. On fixes to a file it's the file
-  db.job.steps.push({ agent: 'Boss', ai: aiFor(db.boss), kind: 'review', ask, out: '', round: last + 1 });
+  db.job.steps.push({ agent: 'Boss', ai: aiFor(db.boss), kind: 'review', ask, v, onto, out: '', round: last + 1 });
   logJob(db.job, `You asked for a change: ${ask}`);
   save();
   carryOn();
 }
 function finished() {
   const job = db.job,
-    parts = job.steps.filter(s => s.out && s.kind !== 'plan').reverse(),
+    parts = job.steps.filter(s => s.out && !s.undone && s.kind !== 'plan').reverse(),
     page = jobPage(job),
-    boss = parts.find(s => s.kind === 'review');
+    boss = parts.find(s => s.kind === 'review' && !s.missed) || parts.find(s => s.kind === 'review');
   const toNote = () => {
     const name = cleanTitle(firstUpper(job.goal)).slice(0, 50).trim(),
       old = findNote(name);
@@ -922,13 +931,14 @@ function finished() {
     fix.hidden = !errors.length || problemsWith(job).length > 0;
     fix.onclick = () =>
       askBoss(
-        `It does not work properly. The browser says: ${errors.join(' | ')}. Find the cause and give me the whole fixed page.`
+        `It does not work properly. The browser says: ${errors.join(' | ')}. Find the cause and fix it.`
       );
   });
   return [
     h('h1', null, testing === job.id ? 'Being tested' : problemsWith(job).length ? 'Finished, with a problem' : 'Ready to use'),
     soft(job.goal),
     page.cut ? soft('The newest version was cut off, so this is the one before it.') : null,
+    changeNews(job),
     buttons,
     finishing === job.id ? finishPanel(job) : null,
     keyBox(page.html, job, draw),
@@ -936,6 +946,7 @@ function finished() {
     check,
     fix,
     h('div', { className: 'preview' }, preview),
+    versionsBox(job),
     checkBox(job),
     warningBox(job),
     reviewBox(job),

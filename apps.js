@@ -17,7 +17,7 @@ const PROJECT_LINKS = {
   'Homebase dashboard': 'https://jackspratt21.github.io/homebase/ (code: https://github.com/JackSpratt21/homebase)'
 };
 function aboutMe(goal) {
-  if (!/\b(portfolio|my projects|cv|resume|résumé|linkedin|about me|showcase|personal (site|website))\b/i.test(goal))
+  if (!/\b(portfolio|my projects|cv|resume|résumé|linkedin|about me|showcase|personal (site|website)|personali[sz]\w*|my (\w+ )?(skills?|experience|background|strengths)|(towards?|suits?|fits?|match(es)?) me|internships?)\b/i.test(goal))
     return '';
   const list = inFolder('Projects')
     .filter(t => !db.notes[t].parent && !db.notes[t].app && db.notes[t].stage !== 'Idea')
@@ -32,11 +32,13 @@ function aboutMe(goal) {
       return `### ${t}${PROJECT_LINKS[t] ? `\nLink: ${PROJECT_LINKS[t]}` : ''}\n${text}`;
     });
   return list.length
-    ? `\n\nMy real projects. Use these, with their real names, details and links, and don't invent others. Every project link must go to the real link given here or open a section on the same page, never to another page of the site:\n\n${list.join('\n\n')}${db.settings.name ? `\n\nMy name: ${db.settings.name}` : ''}\nMy GitHub: https://github.com/JackSpratt21`
+    ? `\n\nMy real projects. Use these, with their real names, details and links, and don't invent others. Only say I have a skill if it shows in them. Every project link must go to the real link given here or open a section on the same page, never to another page of the site:\n\n${list.join('\n\n')}${db.settings.name ? `\n\nMy name: ${db.settings.name}` : ''}\nMy GitHub: https://github.com/JackSpratt21`
     : '';
 }
+// The changes I asked for count too. "Personalise it to me" was no use when only the first words were read
+const jobWords = job => [job.goal || '', ...job.steps.filter(s => s.kind === 'review' && s.ask && !s.undone).map(s => s.ask)].join('\n');
 const houseRules = job =>
-  aboutMe(job.goal || '').trimStart() + (aboutMe(job.goal || '') ? '\n\n' : '') +
+  aboutMe(jobWords(job)).trimStart() + (aboutMe(jobWords(job)) ? '\n\n' : '') +
   houseRulesOnly(job);
 const houseRulesOnly = job =>
   job.type === 'answer'
@@ -154,7 +156,7 @@ const verdictOf = text => {
 function jobPage(job) {
   let cut = false;
   for (const s of [...job.steps].reverse()) {
-    const p = s.out && s.kind !== 'plan' && findPage(s.out);
+    const p = s.out && !s.undone && s.kind !== 'plan' && findPage(s.out);
     if (p && !p.cut) return { html: p.html, cut };
     if (p) cut = true;
   }
@@ -267,6 +269,7 @@ function bridge(data) {
       () =>
         tell({
           ready: true,
+          wide: Math.round(document.documentElement.scrollWidth - innerWidth),
           blank:
             !document.body.innerText.trim() && !document.querySelector('canvas,svg,img,input,button,video')
         }),

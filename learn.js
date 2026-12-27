@@ -38,7 +38,7 @@ function learnedFor(role, goal) {
 
 /* ----- Ways of working that went well ----- */
 function playbookFrom(job, title, when) {
-  const steps = job.steps.filter(s => !s.kind && !s.fix && !s.from && !s.outside && s.out && !s.skipped).map(s => ({ role: s.agent, task: short(s.task, 160), round: s.round, ...(s.temp && { knows: s.brief }) }));
+  const steps = job.steps.filter(s => !s.kind && !s.fix && !s.check && !s.from && !s.outside && s.out && !s.skipped).map(s => ({ role: s.agent, task: short(s.task, 160), round: s.round, ...(s.temp && { knows: s.brief }) }));
   if (!steps.length) return null;
   return newItem('playbooks', { title: cutTo(title, 70), when: cutTo(when || job.goal.split('\n')[0], 200), type: job.type, steps, from: job.id });
 }
